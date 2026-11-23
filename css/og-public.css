@@ -63,9 +63,15 @@
 .qrd-date{font-size:14px;color:var(--qrd-ink-2);margin-top:4px;}
 
 .qrd-stage{display:flex;align-items:center;justify-content:center;padding:clamp(24px,5vh,64px) clamp(20px,4vw,64px);
-  background-color:var(--pub-bg);background-image:radial-gradient(#E4E4E7 1px,transparent 1px);background-size:24px 24px;}
+  background-color:var(--pub-bg);background-image:radial-gradient(#E4E4E7 1px,transparent 1px);background-size:24px 24px;
+  min-height:0;container-type:size;}
+/* The card is never taller than the space it has: its width (= the square
+   code + ~80px for the countdown bar, status line and padding) is capped by
+   the stage's height, so the page fits the screen without scrolling. */
 .qrd-card{background:var(--pub-surface);border:1px solid var(--pub-border);border-radius:20px;box-shadow:var(--pub-shadow-lg);
-  padding:clamp(20px,2.4vw,32px);width:clamp(300px,34vw,480px);}
+  padding:clamp(20px,2.4vw,32px);width:clamp(300px,34vw,480px);
+  width:min(clamp(300px,34vw,480px),100cqw,max(200px,calc(100cqh - 80px)));}
+.qrd[data-stale="1"] .qrd-card{width:min(clamp(300px,34vw,480px),100cqw,max(200px,calc(100cqh - 130px)));}
 .qrd-frame{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#fff;}
 .qrd-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;
   opacity:0;transition:opacity .25s ease;}
@@ -100,17 +106,41 @@
 
 /* Portrait screens, tablets and phones: brand bar on top, code first */
 @media (max-width:900px),(orientation:portrait){
-  .qrd{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start;}
+  /* One screen, no scrolling: header and instructions take their natural
+     height, the code gets everything in between and scales to fit it. */
+  .qrd{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;}
   .qrd-panel{display:contents;}
-  .qrd-brand{grid-row:1;grid-column:1;background:var(--qrd-accent);color:var(--qrd-ink);padding:18px clamp(16px,4vw,40px);}
+  .qrd-brand{grid-row:1;grid-column:1;background:var(--qrd-accent);color:var(--qrd-ink);padding:16px clamp(16px,4vw,40px);}
   .qrd-clock{grid-row:1;grid-column:1;justify-self:end;align-self:center;border-top:none;padding:0 clamp(16px,4vw,40px);text-align:right;}
   .qrd-clock .qrd-time{font-size:clamp(20px,4vw,30px);}
-  .qrd-stage{grid-row:2;grid-column:1;padding:28px 16px 12px;background:var(--pub-bg);}
-  .qrd-card{width:min(460px,100%);}
+  .qrd-stage{grid-row:2;grid-column:1;padding:clamp(12px,2.5vh,28px) 16px clamp(6px,1vh,12px);background:var(--pub-bg);}
+  .qrd-card{width:min(460px,100cqw,max(200px,calc(100cqh - 80px)));}
+  .qrd[data-stale="1"] .qrd-card{width:min(460px,100cqw,max(200px,calc(100cqh - 130px)));}
   .qrd-info{grid-row:3;grid-column:1;display:flex;flex-direction:column;align-items:center;text-align:center;
-    background:var(--qrd-accent);color:var(--qrd-ink);margin:16px;border-radius:16px;padding:28px 20px;}
-  .qrd-title{margin:14px auto 20px;font-size:clamp(22px,5vw,32px);}
-  .qrd-steps{text-align:left;}
+    background:var(--qrd-accent);color:var(--qrd-ink);margin:clamp(8px,1.5vh,16px) 16px 16px;border-radius:16px;
+    padding:clamp(16px,2.6vh,28px) 20px;}
+  .qrd-title{margin:clamp(8px,1.4vh,14px) auto clamp(12px,2vh,20px);font-size:clamp(22px,min(5vw,3.6vh),32px);}
+  .qrd-steps{text-align:left;gap:clamp(10px,1.8vh,20px);}
+}
+/* Shorter portrait screens: a compact instructions panel (just the heading
+   and the three step titles) so the code itself stays large. */
+@media (max-width:900px) and (max-height:900px),(orientation:portrait) and (max-height:900px){
+  .qrd-eyebrow{display:none;}
+  .qrd-info{padding:clamp(12px,2vh,20px) 18px;}
+  .qrd-title{margin:0 auto clamp(10px,1.6vh,14px);font-size:clamp(20px,3.2vh,26px);}
+  .qrd-steps{gap:8px;}
+  .qrd-steps li{align-items:center;}
+  .qrd-steps b{width:26px;height:26px;font-size:12px;}
+  .qrd-steps strong{margin-top:0;font-size:14.5px;}
+  .qrd-steps span{display:none;}
+  .qrd-brand{padding-top:12px;padding-bottom:12px;}
+}
+/* Short landscape screens (e.g. a tablet on its side): tighter left panel */
+@media (min-width:901px) and (orientation:landscape) and (max-height:760px){
+  .qrd-panel{gap:20px;padding:24px clamp(24px,3vw,48px);}
+  .qrd-title{font-size:clamp(24px,4.6vh,38px);margin:12px 0 18px;}
+  .qrd-steps{gap:12px;}
+  .qrd-clock{padding-top:14px;}
 }
 @media (max-width:560px){
   .qrd-brand-name{font-size:16px;}
