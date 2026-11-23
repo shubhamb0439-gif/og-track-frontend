@@ -211,7 +211,10 @@
      this is the one place in this feature that actually needs !important to
      win against that. */
   body.aida-fullscreen-modal-open .aida-launcher-btn{display:none !important;}
-  .aida-launcher-orb{width:56px;height:56px;object-fit:contain;display:block}
+  .aida-launcher-orb{width:56px;height:56px;object-fit:contain;display:block;position:relative}
+  /* AidaOrb in the launcher: the orb body fills the old 56px icon; the SVG's
+   6-unit margin hangs outside it. */
+.aida-launcher-orb .aida-orb{position:absolute;left:-2.2727%;top:-2.2556%;width:103.0303%;height:103.7594%;pointer-events:none;}
 
   .aida-overlay{display:none;position:fixed;inset:0;z-index:900;overflow:hidden;}
   .aida-overlay.open{display:flex;}
@@ -225,8 +228,10 @@
    none of these class names or @keyframes can collide with the rest of
    this file) from the exact dashboard.css/logo.js the user supplied. ── */
 #aida-overlay {
-    --bg:#ebe7de;
-    --panel:#ebe7de;
+    /* AIDA standard surface (grey/beige). A company colour tints it — see
+       AidaOrb.tintSurface() and #aida-overlay.aida-surface--branded below. */
+    --bg:#EAE6DF;
+    --panel:#EAE6DF;
     --line:#d7d3c6;
     --charcoal:#424242;
     --red:#B7252D;
@@ -260,8 +265,8 @@
      two chat-bubble colors swap with each other, and the brand red stays
      the brand red in both themes, same as any normal dark theme. */
   #aida-overlay[data-aida-theme="dark"] {
-    --bg:#17161a;
-    --panel:#1f1e23;
+    --bg:#1C1B19;
+    --panel:#262420;
     --line:#38363d;
     --charcoal:#d8d6da;
     --readbadge:#3a2226;
@@ -330,7 +335,7 @@
 
 #aida-overlay .logo-btn {
     position:relative;
-    width:var(--logo-size); height:auto; aspect-ratio:179/173;
+    width:var(--logo-size); height:auto; aspect-ratio:264/266;
     background:none; border:none; padding:0; margin:0;
     cursor:pointer;
     display:flex; align-items:center; justify-content:center;
@@ -379,7 +384,29 @@
     100%{ transform:rotateY(0deg) scale(1); opacity:1; }
   }
 
-#aida-overlay .logo-btn svg { width:100%; height:100%; display:block; }
+/* AidaOrb (css/og-aida-orb.css): the button's box is the logo itself
+   (264×266 of the SVG); the SVG's 6-unit margin (and its ripples)
+   hangs outside it, so no state ever changes the layout. */
+#aida-overlay .logo-btn .aida-orb {
+    position:absolute;
+    left:-2.2727%; top:-2.2556%;     /* -6/264, -6/266 */
+    width:103.0303%; height:103.7594%; /* 272/264, 276/266 */
+    pointer-events:none;
+  }
+/* "Didn't catch that" hint under the orb — absolutely placed, no layout shift. */
+#aida-overlay .aida-orb-hint {
+    position:absolute; left:50%; top:calc(100% - 4px);
+    transform:translate(-50%,4px);
+    white-space:nowrap;
+    padding:6px 14px; border-radius:999px;
+    border:1px solid #C98B7A; background:var(--panel); color:var(--text);
+    font-size:13px; letter-spacing:.2px;
+    box-shadow:0 1px 4px rgba(0,0,0,.06);
+    opacity:0; pointer-events:none;
+    transition:opacity .3s ease, transform .3s ease;
+    z-index:2;
+  }
+#aida-overlay .aida-orb-hint.show { opacity:1; transform:translate(-50%,0); }
 
 #aida-overlay .modal-backdrop {
     position:fixed; inset:0;
@@ -727,6 +754,18 @@
     margin-right:auto; background:var(--chat-assistant-bg); color:var(--chat-assistant-text); border-bottom-left-radius:4px;
   }
 #aida-overlay .chat-msg-thinking{ display:flex; align-items:center; gap:4px; padding:14px; }
+/* Messages take the brand colour exactly like the AIDA mini chat
+   (css/og-aida-mini.css): the user's bubbles, the send button and the input
+   focus. --aida-accent / --aida-on-accent are set on #aida-overlay from the
+   page's --red when the overlay is built (aidaApplyChatAccent). AIDA's own
+   bubbles stay neutral. Without the variables, the old look stays. */
+#aida-overlay .chat-msg-user{
+    background:var(--aida-accent,var(--chat-user-bg)); color:var(--aida-on-accent,var(--chat-user-text));
+    border-color:var(--aida-accent,var(--line));
+  }
+#aida-overlay .msg-input:focus{ border-color:var(--aida-accent,#1a1a1a); }
+#aida-overlay .msg-send-btn{ background:var(--aida-accent,#1a1a1a); color:var(--aida-on-accent,#fff); }
+#aida-overlay .msg-send-btn:hover{ background:var(--aida-accent,#333); filter:brightness(.9); }
 #aida-overlay .aida-thinking-dot{
     width:6px; height:6px; border-radius:50%; background:var(--chat-assistant-text); opacity:.4;
     animation:aidaThinkingBounce 1.1s ease-in-out infinite;
@@ -833,91 +872,8 @@
     50%{ opacity:.35; }
   }
 
-#aida-overlay .logo-btn .middle-layer, #aida-overlay .logo-btn .middle-layer-alt {
-    fill:var(--logo-middle); opacity:1;
-    transition:fill .9s ease, opacity .45s ease, transform .6s ease;
-    transform-box:view-box; transform-origin:84.7197px 84.287px;
-  }
-#aida-overlay .logo-btn .logo-outer{ fill:var(--logo-outer); transition:fill .3s ease; }
-#aida-overlay .logo-btn .icon-x rect, #aida-overlay .logo-btn .icon-plus path, #aida-overlay .logo-btn .icon-wave rect{
-    fill:var(--logo-icon); transition:fill .3s ease;
-  }
-
-
-#aida-overlay .logo-btn.is-listening .middle-layer { transform:rotate(-93.2deg); }
-
-#aida-overlay .logo-btn .middle-layer-alt { display:none; }
-
-#aida-overlay .logo-btn.is-connecting .middle-layer {
-    animation:aidaHubBreathePulse .9s ease-in-out infinite;
-  }
-
-@keyframes aidaHubBreathePulse{
-    0%, 100%{ transform:scale(1); filter:brightness(1); }
-    50%{ transform:scale(1.045); filter:brightness(1.32); }
-  }
-
-#aida-overlay .logo-btn.is-speaking {
-    animation:aidaHubAidaSpeak 1.6s ease-in-out infinite;
-  }
-
-@keyframes aidaHubAidaSpeak{
-    0%, 100%{ transform:scale(1); }
-    50%{ transform:scale(1.03); }
-  }
-
-#aida-overlay .icon-x, #aida-overlay .icon-plus, #aida-overlay .icon-wave {
-    transition:opacity .3s ease, transform .3s ease;
-  }
-
-#aida-overlay .icon-x {
-    opacity:1; transform:rotate(0deg) scale(1);
-    transform-box:fill-box; transform-origin:center;
-    transition:transform .4s ease, opacity .3s ease;
-  }
-
-#aida-overlay .icon-plus { display:none; }
-
-#aida-overlay .icon-wave { opacity:0; transition:opacity .3s ease; }
-
-#aida-overlay .logo-btn.is-connecting .icon-x { transform:rotate(45deg) scale(1); }
-
-#aida-overlay .logo-btn.is-connected .icon-x {
-    opacity:1; transform:rotate(45deg) scale(1);
-    transition:opacity .2s ease, transform .35s ease .2s;
-  }
-
-#aida-overlay .logo-btn.is-listening .icon-x {
-    opacity:0; transform:rotate(45deg) scale(1);
-    transition:opacity .3s ease;
-  }
-
-#aida-overlay .logo-btn.is-listening .icon-wave {
-    opacity:1;
-    transition:opacity .3s ease .3s;
-  }
-
-#aida-overlay .wave-bar {
-    transform-origin:center;
-    animation:aidaHubWaveBar 900ms ease-in-out infinite;
-  }
-
-#aida-overlay .wave-bar:nth-child(1) { animation-delay:0ms; }
-
-#aida-overlay .wave-bar:nth-child(2) { animation-delay:120ms; }
-
-#aida-overlay .wave-bar:nth-child(3) { animation-delay:240ms; }
-
-#aida-overlay .wave-bar:nth-child(4) { animation-delay:120ms; }
-
-#aida-overlay .wave-bar:nth-child(5) { animation-delay:0ms; }
-
-@keyframes aidaHubWaveBar{
-    0%,100%{ transform:scaleY(.35); }
-    50%{ transform:scaleY(1); }
-  }
-
-#aida-overlay .icon-hit { cursor:pointer; }
+/* (The old speech-bubble mark's ✕ / + / wave styles lived here; the logo is now
+   AidaOrb — see css/og-aida-orb.css.) */
 
 #aida-overlay .hint {
     margin-top:clamp(10px, 2.5vh, 22px);
@@ -1828,6 +1784,10 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 <link rel="stylesheet" href="/css/og-masteradmin.css">
 <link rel="stylesheet" href="/css/og-aida-mini.css">
 <script src="/js/og-aida-mini.js"></script>
+<link rel="stylesheet" href="/css/og-aida-orb.css">
+<script src="/js/og-aida-orb.js"></script>
+<link rel="stylesheet" href="/css/og-aida-morph.css">
+<script src="/js/og-aida-morph.js"></script>
 </head>
 <body>
 
@@ -3344,38 +3304,27 @@ let aidaFlowCanvasPanelMode='node'; // 'node' | 'runs' | 'runDetail' — what th
 let aidaFlowCanvasLayout={trigger:{x:60,y:160},steps:[]}; // x/y per node — view-only, persisted in localStorage, NEVER sent to the backend
 let aidaFlowDirty=false; // true once the draft has real (non-position) edits since the last load/save — drives the "Unsaved changes" badge
 
-// ── AIDA logo — the interactive 3-layer speech-bubble mark, verbatim from
-// the user's logo.js. Kept in its own render function so the SVG can be
-// swapped without touching the behavior below.
+// ── AIDA logo — the "Moonlit Ribbon" orb (AidaOrb: js/og-aida-orb.js +
+// css/og-aida-orb.css), inside the same #logoBtn button as before so the
+// hold-for-menu / zoom behaviour below is unchanged. Its state (disconnected,
+// connecting, idle, talking, responding, error) is driven by the hub below
+// through window.aidaHubOrb; the transparent .aida-orb-hit circle over the orb
+// body is the tap-to-connect target (was #iconHit). Master admin isn't a
+// company, so the orb always uses the standard AIDA grey/beige.
 function logoMarkup() {
-  return `<button class="logo-btn" id="logoBtn" aria-label="Hold to open menu" aria-haspopup="true" aria-expanded="false">
-      <svg viewBox="0 0 179 173" xmlns="http://www.w3.org/2000/svg">
-        <path d="M84.5 0C131.168 0 169 37.8319 169 84.5C169 99.6872 164.989 113.936 157.975 126.252C157.997 126.382 158.014 126.517 158.015 126.656L158.016 126.876L157.925 127.076C157.835 127.273 157.764 127.571 157.695 127.935C157.688 127.976 157.678 128.019 157.67 128.064L168.562 172.503L127.184 159.705C127.042 159.729 126.893 159.723 126.745 159.681C126.456 159.597 126.229 159.496 126.013 159.341L125.979 159.317L125.949 159.291C125.922 159.268 125.889 159.247 125.858 159.231C125.844 159.224 125.833 159.219 125.826 159.216L124.591 158.893C112.661 165.336 99.0097 169 84.5 169C37.8319 169 0 131.168 0 84.5C0 37.8319 37.8319 0 84.5 0Z" fill="#2b2b2b" class="logo-outer"/>
-        <path class="middle-layer" id="middleLayer" d="M84.7197 25.3936C117.725 25.3936 144.481 51.7607 144.481 84.2861C144.481 116.812 117.725 143.18 84.7197 143.18C73.4569 143.18 62.9223 140.108 53.9297 134.771L54.8389 135.703L22.8389 142.867L32.5322 113.006C27.7074 104.51 24.958 94.7142 24.958 84.2861C24.9583 51.7607 51.7142 25.3936 84.7197 25.3936Z"/>
-        <path class="middle-layer-alt" id="middleLayerAlt" transform="translate(24.958,25.394)" d="M59.7617 0C26.7562 2.0319e-06 0.000248955 26.3671 0 58.8926C0 91.4182 26.756 117.786 59.7617 117.786C71.0246 117.786 81.5591 114.715 90.5518 109.377L89.6426 110.31L121.643 117.474L111.949 87.6123C116.774 79.1163 119.523 69.3206 119.523 58.8926C119.523 26.3671 92.7673 0 59.7617 0Z"/>
-        <g class="icon-x" id="iconX">
-          <rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(45 84 84)"/>
-          <rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(-45 84 84)"/>
-        </g>
-        <g class="icon-plus" id="iconPlus">
-          <path d="M91.3214 46.4093C94.0828 46.4094 96.3214 48.648 96.3214 51.4093V71.8029H116.715C119.476 71.8029 121.715 74.0416 121.715 76.8029V92.1964C121.715 94.9579 119.476 97.1964 116.715 97.1964H96.3214V116.715C96.3214 119.476 94.0828 121.715 91.3214 121.715H75.9279C73.1665 121.715 70.9279 119.476 70.9279 116.715V97.1964H51.4093C48.6479 97.1964 46.4093 94.9579 46.4093 92.1964V76.8029C46.4095 74.0416 48.648 71.8029 51.4093 71.8029H70.9279V51.4093C70.9279 48.6479 73.1665 46.4093 75.9279 46.4093H91.3214Z" fill="#111111"/>
-        </g>
-        <g class="icon-wave" id="iconWave">
-          <rect class="wave-bar" x="52" y="59" width="8" height="50" rx="4" fill="#111111"/>
-          <rect class="wave-bar" x="66" y="59" width="8" height="50" rx="4" fill="#111111"/>
-          <rect class="wave-bar" x="80" y="59" width="8" height="50" rx="4" fill="#111111"/>
-          <rect class="wave-bar" x="94" y="59" width="8" height="50" rx="4" fill="#111111"/>
-          <rect class="wave-bar" x="108" y="59" width="8" height="50" rx="4" fill="#111111"/>
-        </g>
-        <circle class="icon-hit" id="iconHit" cx="84" cy="84" r="45" fill="transparent" style="pointer-events:auto;"></circle>
-      </svg>
-    </button>`;
+  return `<button class="logo-btn" id="logoBtn" aria-label="AIDA is not connected. Tap to connect, hold to open menu" aria-haspopup="true" aria-expanded="false"></button>`;
 }
 function renderLogo(container) {
   container.insertAdjacentHTML('afterbegin', logoMarkup());
-  return document.getElementById('logoBtn');
+  const btn=document.getElementById('logoBtn');
+  window.aidaHubOrb=AidaOrb.create({
+    container:btn,
+    state:'disconnected',
+    theme:aidaThemeIsDark()?'dark':'light',
+    hit:true
+  });
+  return btn;
 }
-
 
 // ── Ported from index.html (tenant app) — AIDA particle background +
 // particle face + FloatingCard glass-card system. Self-contained: only
@@ -4092,6 +4041,7 @@ function applyAidaTheme(){
   var dark=aidaThemeIsDark();
   var overlay=document.getElementById('aida-overlay');
   if(overlay) overlay.setAttribute('data-aida-theme',dark?'dark':'light');
+  if(window.aidaHubOrb) window.aidaHubOrb.setTheme(dark?'dark':'light');
   var btn=document.getElementById('aidaThemeToggle');
   if(btn){
     btn.innerHTML=AIDA_THEME_ICONS[dark?'dark':'light'];
@@ -4694,7 +4644,7 @@ var AidaFaceFlow=(function(){
     orbitWrap=document.getElementById('orbitWrap');
     backdrop=document.getElementById('backdrop');
     hintText=document.getElementById('hintText');
-    iconHit=document.getElementById('iconHit');
+    iconHit=logoBtn.querySelector('.aida-orb-hit');
     connPill=document.getElementById('connPill');
     connText=document.getElementById('connText');
     modalBackdrop=document.getElementById('modalBackdrop');
@@ -4735,7 +4685,7 @@ var AidaFaceFlow=(function(){
       orbitWrap.classList.add('open');
       backdrop.classList.add('open');
       logoBtn.setAttribute('aria-expanded','true');
-      hintText.style.opacity='0';
+      if(hintText) hintText.style.opacity='0'; // the hint line may be absent from the markup
       connPill.style.opacity='0';
       menuItems.forEach(function(el,i){ el.tabIndex=0; el.style.transitionDelay=(i*25)+'ms'; });
     }
@@ -4745,7 +4695,7 @@ var AidaFaceFlow=(function(){
       orbitWrap.classList.remove('open');
       backdrop.classList.remove('open');
       logoBtn.setAttribute('aria-expanded','false');
-      hintText.style.opacity='1';
+      if(hintText) hintText.style.opacity='1';
       connPill.style.opacity='1';
       menuItems.forEach(function(el){ el.tabIndex=-1; });
     }
@@ -4866,7 +4816,7 @@ var AidaFaceFlow=(function(){
     }
     function appendAidaUrlPreview(cardHandle,url){
       if(!cardHandle||!cardHandle.el) return;
-      const body=cardHandle.el.querySelector('.fcard-body');
+      const body=cardHandle.el.querySelector('.fcard-body, .amx-text');
       if(!body) return;
       cardHandle.el.classList.add('has-url-preview');
       // Drives the header's "open in new tab" button (only shown on cards
@@ -5041,7 +4991,7 @@ var AidaFaceFlow=(function(){
     // one, so a normal text-only reply's card is untouched.
     function enhanceAidaCardChart(cardHandle,text){
       if(!cardHandle||!cardHandle.el||!AIDA_CHART_FENCE_RE.test(text||'')) return;
-      const body=cardHandle.el.querySelector('.fcard-body');
+      const body=cardHandle.el.querySelector('.fcard-body, .amx-text');
       if(!body) return;
       body.innerHTML=renderAidaMessageHTML(text);
       hydrateAidaCharts(cardHandle.el);
@@ -5378,13 +5328,139 @@ var AidaFaceFlow=(function(){
       if(row) openAidaConversation(row.getAttribute('data-conv-id'));
     });
 
-    // ── Connect / listen / speak — real mic + real upload, same visual timing ──
+    // ── Connect / listen / speak — real mic + real upload ──
     var connectionState='disconnected';
     var isListening=false;
-    var isSpeaking=false;
-    var speakTimer=null;
-    var SPEAK_MS=2600;
+    var SPEAK_MS=2600; // how long a reply with no voice audio shows "responding"
+    var CONNECT_ANIM_MS=3400; // the orb's connecting animation (css/og-aida-orb.css)
+    var ERROR_MS=3000;
     var mediaStream=null, mediaRecorder=null, recordedChunks=[];
+
+    // ── AIDA orb state (AidaOrb, created in renderLogo) ──
+    //   disconnected --tap--> connecting --(connected + animation done)--> idle
+    //   idle --Space down--> talking --Space up--> thinking --reply--> responding --ends--> idle
+    //   (thinking is the screen's own state: the orb rests, the morph shows dots)
+    //   talking --no mic / no speech / STT failed--> error --3s--> idle
+    //   any --mic lost / logout--> disconnected
+    var orb=window.aidaHubOrb;
+    var orbHint=document.getElementById('aidaOrbHint');
+    var orbTimer=null;
+    var ORB_BTN_WORDS={connecting:'connecting',idle:'ready',talking:'listening',thinking:'thinking',responding:'responding',error:"didn't catch that"};
+    // The AIDA screen around the orb (js/og-aida-morph.js): morph container,
+    // reply cards, wordmark + status, Show text / Voice only switch.
+    var morph=window.AidaMorph?AidaMorph.create({
+      overlay:document.getElementById('aida-overlay'),
+      anchor:orbitWrap,
+      orbHost:document.getElementById('logoContainer'),
+      orbSizeEl:logoBtn,
+      userKey:function(){
+        if(typeof currentUser!=='undefined'&&currentUser) return currentUser.id||currentUser.email;
+        if(typeof adminInfo!=='undefined'&&adminInfo) return 'admin:'+(adminInfo.id||adminInfo.email);
+        return '';
+      },
+      getVoiceLevel:typeof _aidaVoiceLevel==='function'?_aidaVoiceLevel:null,
+      announce:function(t){ orb.announce(t); },
+      brandColor:typeof aidaCompanyBrandColor==='function'?aidaCompanyBrandColor():null,
+      showChrome:false // no wordmark/status pill or Show text / Voice only switch on this screen
+    }):null;
+    var screenState='disconnected';
+    function setOrb(state,opts){
+      clearTimeout(orbTimer);
+      if(orbHint) orbHint.classList.remove('show'); // errors now show in the morph
+      screenState=state;
+      orb.setState(state==='thinking'?'idle':state,opts);
+      if(morph) morph.setState(state,opts);
+      logoBtn.setAttribute('aria-label',state==='disconnected'
+        ?'AIDA is not connected. Tap to connect, hold to open menu'
+        :'AIDA, '+ORB_BTN_WORDS[state]+'. Hold to open menu');
+    }
+    // Back to idle — only if still connected and nothing else has taken over.
+    function settleOrb(){
+      if(connectionState!=='connected'||isListening) return;
+      setOrb(aidaSpeaking?'responding':'idle');
+    }
+    // Shows the morph's error pill ("Didn't catch that. Hold Space and try
+    // again." unless a more specific message is given), then idle after 3s.
+    function showOrbError(msg){
+      if(connectionState!=='connected') return;
+      setOrb('error',msg?{message:msg}:undefined);
+      orbTimer=setTimeout(settleOrb,ERROR_MS);
+    }
+
+    // Reply to a spoken request. Text mode: a card opens from the orb (any
+    // audio still plays). Voice only: no card — the golden wave shows once the
+    // audio starts; if no audio comes, the text is shown after all so the
+    // reply is never lost. Returns the card handle (or null).
+    var replyWatch=null;
+    function aidaHubShowReply(text,hasAudio){
+      clearTimeout(replyWatch);
+      if(!morph) return showAidaResponseCard(text,{fromLips:true});
+      if(morph.getReplyMode()==='voice'&&hasAudio){
+        replyWatch=setTimeout(function(){
+          if(screenState==='thinking'&&!aidaSpeaking){ morph.showReply(text); settleOrb(); }
+        },8000);
+        return null; // stay "thinking" until the audio starts
+      }
+      if(screenState==='thinking'&&connectionState==='connected'&&!isListening) setOrb(aidaSpeaking?'responding':'idle');
+      return morph.showReply(text);
+    }
+    // Reply audio started/stopped (called from _aidaSetSpeaking).
+    window._aidaHubOnSpeaking=function(on){
+      if(connectionState!=='connected'||isListening) return;
+      if(orb.getState()==='error') return; // the error keeps its 3s; settleOrb() then picks responding/idle
+      if(on) setOrb('responding');
+      else if(orb.getState()==='responding') setOrb('idle');
+    };
+
+    // Live mic level → ribbons while talking (throttled to animation frames).
+    var micSrc=null, micAnalyser=null, micBuf=null, micRaf=0, micLevel=0;
+    function startMicLevel(){
+      if(!mediaStream||!window.requestAnimationFrame) return;
+      try{
+        var ctx=_aidaGetVoiceCtx();
+        if(!micSrc||micSrc.mediaStream!==mediaStream){
+          micSrc=ctx.createMediaStreamSource(mediaStream);
+          micAnalyser=ctx.createAnalyser();
+          micAnalyser.fftSize=512;
+          micSrc.connect(micAnalyser); // analysis only — never routed to the speakers
+          micBuf=new Float32Array(micAnalyser.fftSize);
+        }
+      }catch(e){ return; }
+      micLevel=0;
+      cancelAnimationFrame(micRaf);
+      (function tick(){
+        micAnalyser.getFloatTimeDomainData(micBuf);
+        var sum=0;
+        for(var i=0;i<micBuf.length;i++) sum+=micBuf[i]*micBuf[i];
+        var target=Math.min(1,Math.sqrt(sum/micBuf.length)*5);
+        micLevel+=(target-micLevel)*(target>micLevel?.5:.15); // fast attack, slow release
+        orb.setLevel(micLevel);
+        if(morph) morph.setLevel(micLevel);
+        micRaf=requestAnimationFrame(tick);
+      })();
+    }
+    function stopMicLevel(){
+      cancelAnimationFrame(micRaf); micRaf=0;
+      orb.setLevel(null);
+      if(morph) morph.setLevel(null);
+    }
+
+    // Connection lost (mic unplugged / permission revoked) or logout.
+    function setDisconnected(){
+      if(isListening){ isListening=false; logoBtn.classList.remove('is-listening'); mobileMicBtn.classList.remove('is-listening'); }
+      stopMicLevel();
+      if(mediaRecorder&&mediaRecorder.state!=='inactive'){ mediaRecorder.onstop=null; try{ mediaRecorder.stop(); }catch(e){} }
+      mediaRecorder=null;
+      if(mediaStream){ mediaStream.getTracks().forEach(function(t){ t.onended=null; t.stop(); }); mediaStream=null; }
+      micSrc=null;
+      connectionState='disconnected';
+      logoBtn.classList.remove('is-connecting','is-connected');
+      connPill.classList.remove('connecting','connected');
+      connText.textContent='Tap to connect';
+      clearTimeout(replyWatch);
+      if(morph) morph.clearCards();
+      setOrb('disconnected');
+    }
 
     async function startConnecting(){
       if(connectionState!=='disconnected') return;
@@ -5392,6 +5468,7 @@ var AidaFaceFlow=(function(){
       connPill.classList.add('connecting');
       connText.textContent='Connecting...';
       logoBtn.classList.add('is-connecting');
+      setOrb('connecting');
       // Unlock the AudioContext HERE, inside this real click — not later when
       // the first voice chunk arrives over the socket (see the ElevenLabs
       // playback code below): a context created off a socket event, after
@@ -5403,6 +5480,10 @@ var AidaFaceFlow=(function(){
       catch(e){ console.warn('[AIDA] mic permission denied or unavailable:',e); }
       var elapsed=Date.now()-start;
       if(elapsed<2000) await new Promise(function(r){ setTimeout(r,2000-elapsed); });
+      if(connectionState!=='connecting'){ // logged out meanwhile
+        if(mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream=null; }
+        return;
+      }
       connectionState='connected';
       logoBtn.classList.remove('is-connecting');
       connPill.classList.remove('connecting');
@@ -5410,26 +5491,22 @@ var AidaFaceFlow=(function(){
       connText.textContent='Connected';
       logoBtn.classList.add('is-connected');
       if(!micOk) showAidaToast("Mic access denied — allow it to talk to AIDA");
+      if(mediaStream) mediaStream.getAudioTracks().forEach(function(t){
+        t.onended=function(){ if(connectionState!=='disconnected') setDisconnected(); };
+      });
+      // Let the connecting animation finish (it ends lit), then settle in idle.
+      orbTimer=setTimeout(function(){ if(orb.getState()==='connecting') settleOrb(); },Math.max(0,CONNECT_ANIM_MS-(Date.now()-start)));
     }
 
-    function startSpeaking(){
-      clearTimeout(speakTimer);
-      isSpeaking=true;
-      logoBtn.classList.add('is-speaking');
-      speakTimer=setTimeout(stopSpeaking,SPEAK_MS);
-    }
-    function stopSpeaking(){
-      clearTimeout(speakTimer);
-      if(!isSpeaking) return;
-      isSpeaking=false;
-      logoBtn.classList.remove('is-speaking');
-    }
     function startListening(){
       if(connectionState!=='connected'||isListening) return;
-      stopSpeaking();
       isListening=true;
       logoBtn.classList.add('is-listening');
       mobileMicBtn.classList.add('is-listening');
+      if(morph) morph.flush();
+      clearTimeout(replyWatch);
+      setOrb('talking');
+      startMicLevel();
       recordedChunks=[];
       // Fresh per-turn — decides later whether the server's own filler chunk
       // still needs to play, or whether a local one already covered it.
@@ -5438,11 +5515,12 @@ var AidaFaceFlow=(function(){
       // within the time the user is still talking, so it's ready the
       // instant they stop — this must never block starting the recording.
       _aidaEnsureFillersLoaded();
+      mediaRecorder=null;
       try{
         mediaRecorder=new MediaRecorder(mediaStream);
         mediaRecorder.ondataavailable=function(e){ if(e.data.size>0) recordedChunks.push(e.data); };
         mediaRecorder.start();
-      }catch(e){ console.warn('[AIDA] MediaRecorder failed to start:',e); }
+      }catch(e){ mediaRecorder=null; console.warn('[AIDA] MediaRecorder failed to start:',e); }
     }
     function stopListening(){
       if(!isListening) return;
@@ -5453,19 +5531,22 @@ var AidaFaceFlow=(function(){
       isListening=false;
       logoBtn.classList.remove('is-listening');
       mobileMicBtn.classList.remove('is-listening');
-      startSpeaking();
+      stopMicLevel();
       if(mediaRecorder&&mediaRecorder.state!=='inactive'){
+        setOrb('thinking'); // waiting for the reply
         var mimeType=mediaRecorder.mimeType||'audio/webm';
         mediaRecorder.onstop=function(){ sendAidaVoiceInput(new Blob(recordedChunks,{type:mimeType})); };
         mediaRecorder.stop();
+      }else{
+        // Nothing was recorded at all — no mic, or the recorder never started.
+        showOrbError(mediaStream?null:'No mic input. Check your microphone and try again.');
       }
     }
-
     // Deliberately a raw fetch, not authFetch — authFetch forces
     // Content-Type: application/json, which would strip the multipart
     // boundary FormData needs.
     async function sendAidaVoiceInput(blob){
-      if(!blob||!blob.size) return;
+      if(!blob||!blob.size){ showOrbError(); return; } // recorded nothing
       _aidaVoiceCurrentTurnId=null;
       _aidaSetSpeaking(false);
       AidaFaceFlow.requestStarted();
@@ -5484,19 +5565,28 @@ var AidaFaceFlow=(function(){
         }
         clearAidaModelError();
         if(data.conversationId) aidaActiveConversationId=data.conversationId;
+        // Speech-to-text heard nothing usable: orb error + hint. The rest of
+        // the turn (AIDA's own reply) still goes ahead exactly as before.
+        var noSpeech=!String(data.transcript||'').trim();
+        if(noSpeech) showOrbError();
         aidaMessages.push({role:'user',content:data.transcript||'(unrecognized)'});
         aidaMessages.push({role:'assistant',content:data.reply||'(no response)',toolCalls:Array.isArray(data.toolCalls)?data.toolCalls:null,turnId:data.turnId||null,provider:data.provider||null,model:data.model||null});
         // The spoken reply also lands in a floating card, so it can be
         // re-read or copied. Errors below still surface as a toast since
         // there's no reply to show when the request fails outright.
-        var _card=showAidaResponseCard(data.reply||'(no response)',{fromLips:true});
-        enhanceAidaCardChart(_card,data.reply);
-        var _url=aidaExtractUrl(data.reply);
-        if(_url) appendAidaUrlPreview(_card,_url);
+        // No speech heard: the error pill says so; no reply card on top of it
+        // (the reply is still in the chat history).
+        var _card=noSpeech?null:aidaHubShowReply(data.reply||'(no response)',!!data.turnId);
+        if(_card){
+          enhanceAidaCardChart(_card,data.reply);
+          var _url=aidaExtractUrl(data.reply);
+          if(_url) appendAidaUrlPreview(_card,_url);
+        }
         if(data.turnId){ _aidaVoiceCurrentTurnId=data.turnId; _aidaWatchForSilence(data.turnId); }
         AidaFaceFlow.responseArrived(!!data.turnId);
       }catch(e){
         AidaFaceFlow.failed();
+        showOrbError();
         showAidaToast(e.message||'Something went wrong — please try again.');
       }
     }
@@ -5528,6 +5618,7 @@ var AidaFaceFlow=(function(){
       var tag=(ae&&ae.tagName)||'';
       if(tag==='INPUT'||tag==='TEXTAREA'||(ae&&ae.isContentEditable)) return;
       e.preventDefault();
+      pttSpace=true; // this press is push-to-talk (see onSpaceUp)
       // Interrupt: if AIDA is currently speaking (or has chunks/filler still
       // arriving for the turn that's in flight), cut local playback right
       // now and tell the backend to stop sending more for it, then start
@@ -5541,13 +5632,19 @@ var AidaFaceFlow=(function(){
       }
       startListening();
     }
+    var pttSpace=false;
     function onSpaceUp(e){
       if(e.code!=='Space'&&e.key!==' ') return;
+      // A push-to-talk release must not also activate a focused button
+      // (a reply card's Copy/Close, the reply-mode switch…).
+      if(pttSpace){ e.preventDefault(); pttSpace=false; }
       stopListening();
     }
     document.addEventListener('keydown',onSpaceDown);
     document.addEventListener('keyup',onSpaceUp);
     window.addEventListener('blur',function(){ if(aidaOverlayOpen) stopListening(); });
+    // Tab hidden mid-hold: release too, so the orb never sticks in "talking".
+    document.addEventListener('visibilitychange',function(){ if(document.hidden) stopListening(); });
 
     logoBtn.addEventListener('pointerdown',function(e){ e.preventDefault(); beginPress(); });
     logoBtn.addEventListener('pointerup',cancelPress);
@@ -6058,8 +6155,7 @@ var AidaFaceFlow=(function(){
       if(isListening){ stopListening(); }
     };
     window._aidaHubOnLogout=function(){
-      connectionState='disconnected';
-      if(mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream=null; }
+      setDisconnected(); // stops the mic; the orb's tails swing back down
     };
   };
 })();
@@ -7615,11 +7711,30 @@ function _aidaHubRelTime(iso){
 // port of the reference dashboard.css/dashboard.js/logo.js, wired to real
 // data (adminInfo, pending signups, signOut) and real mic capture instead of
 // the reference's static placeholders.
+// Messages on master admin use the standard AIDA grey/beige, never a brand
+// colour (master admin isn't a company): the user's bubbles, the send button
+// and the input focus take the AIDA beige with dark text. Company pages
+// (index.html) use each company's own saved colour instead.
+var AIDA_STANDARD_ACCENT='#D9C7A6', AIDA_STANDARD_ON_ACCENT='#2B2A28';
+function aidaApplyChatAccent(ov){
+  ov.style.setProperty('--aida-accent',AIDA_STANDARD_ACCENT);
+  ov.style.setProperty('--aida-on-accent',AIDA_STANDARD_ON_ACCENT);
+}
 function ensureAidaOverlay(){
   if(!document.getElementById('aida-launcher-btn')){
     const btn=document.createElement('button');
     btn.id='aida-launcher-btn';btn.className='aida-launcher-btn';btn.title='Ask AIDA';
-    btn.innerHTML='<img class="aida-launcher-orb" src="/images/aida-logo.svg" alt="AIDA">';
+    btn.setAttribute('aria-label','Ask AIDA');
+    const _orbHost=document.createElement('span');
+    _orbHost.className='aida-launcher-orb';
+    btn.appendChild(_orbHost);
+    const _launcherOrb=AidaOrb.create({container:_orbHost,state:'idle',animate:false,
+      theme:document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light'});
+    _launcherOrb.svg.setAttribute('aria-hidden','true');
+    // Follow the page's own light/dark switch.
+    new MutationObserver(function(){
+      _launcherOrb.setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light');
+    }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
     // Opens the AIDA mini chat; the talking UI is one click away from its header.
     btn.onclick=()=>(window.AidaMini?AidaMini.toggle():openAidaOverlay());
     document.body.appendChild(btn);
@@ -7627,6 +7742,7 @@ function ensureAidaOverlay(){
   if(!document.getElementById('aida-overlay')){
     const ov=document.createElement('div');
     ov.id='aida-overlay';ov.className='aida-overlay';
+    aidaApplyChatAccent(ov);
     ov.innerHTML=`
       <canvas class="aida-particles" id="aidaParticles" aria-hidden="true"></canvas>
       <div class="page-enter-fade"></div>
@@ -7822,6 +7938,7 @@ function ensureAidaOverlay(){
 
         <div class="orbit-wrap" id="orbitWrap">
           <div id="logoContainer"></div>
+          <div class="aida-orb-hint" id="aidaOrbHint" aria-hidden="true"></div>
 
           <div class="menu-item" data-pos="tr" data-side="right" role="menuitem" tabindex="-1" data-action="profile" aria-label="Profile">
             <div class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg></div>
@@ -7849,8 +7966,6 @@ function ensureAidaOverlay(){
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></svg>
         </button>
 
-        <div class="hint" id="hintText">Hold the icon for menu</div>
-        <div class="hint" id="voiceHintText">Press space to talk to Aida</div>
         <div class="footer">&copy; OG Plus Services Pvt Ltd</div>
       </div>`;
     document.body.appendChild(ov);
@@ -8315,6 +8430,7 @@ function _aidaSetSpeaking(on){
   if(aidaSpeaking===on) return;
   aidaSpeaking=on;
   if(on) AidaFaceFlow.speechStarted(); else AidaFaceFlow.speechEnded();
+  if(window._aidaHubOnSpeaking) window._aidaHubOnSpeaking(on); // orb: responding ↔ idle
 }
 
 async function _aidaPlayVoiceChunk(turnId,audioBase64){

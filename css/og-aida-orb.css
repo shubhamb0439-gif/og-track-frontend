@@ -1,0 +1,128 @@
+/* ============================================================================
+   AidaOrb — the flat 2D AIDA logo (markup: js/og-aida-orb.js)
+   All motion lives here, keyed off one state class on the root <svg>:
+   .aida-orb.s-disconnected | s-connecting | s-idle | s-talking | s-responding
+   | s-error  (+ s-reset for one frame when a one-shot animation restarts).
+   ============================================================================ */
+
+/* Default palette = the AIDA beige. A company colour (aida-orb--branded) only
+   changes these tokens; the charcoal, cream and grey never change. */
+.aida-orb{
+  --aida-glow:#D9C7A6;     /* orb line, inner wedge, spinner */
+  --aida-highlight:#F1E2C4;
+  --aida-ripple:#C9B48C;   /* talking / responding rings */
+  --aida-ribbon:#E0CBA4;
+  --aida-core:#F6E6C6;
+  --aida-outline:#D9D3C9;  /* dark mode ring + tail outline */
+  overflow:visible;
+  display:block;
+}
+@supports (color: color-mix(in oklch, red 50%, white)){
+  .aida-orb.aida-orb--branded{
+    --aida-glow:color-mix(in oklch, var(--aida-brand) 75%, white);
+    --aida-highlight:color-mix(in oklch, var(--aida-brand) 35%, white);
+    --aida-ripple:color-mix(in oklch, var(--aida-brand) 85%, #8E887F);
+    --aida-ribbon:color-mix(in oklch, var(--aida-brand) 60%, white);
+    --aida-core:color-mix(in oklch, var(--aida-brand) 45%, white);
+  }
+}
+/* (The component also writes the same five values inline from JS.) */
+
+/* Company accent: orb line, inner wedge, spinner, ripples. */
+.aida-orb .orbLine{ stroke:var(--aida-glow,#D9C7A6); transition:stroke .6s ease; }
+.aida-orb .wedge{ fill:var(--aida-glow,#D9C7A6); transition:fill .6s ease; }
+.aida-orb .spin{ stroke:var(--aida-glow,#D9C7A6); }
+.aida-orb .rip{ stroke:var(--aida-ripple,#C9B48C); }
+
+/* Dark mode: a thin light outline round ring + tail (light mode: none). */
+.aida-orb .outline{ display:none; stroke:var(--aida-outline,#D9D3C9); transition:stroke .6s ease; }
+.aida-orb.aida-orb--dark .outline{ display:inline; }
+
+.aida-orb .aida-orb-hit{ pointer-events:all; cursor:pointer; }
+
+/* Screen-reader-only live region that announces state changes. */
+.aida-orb-sr{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0;
+}
+
+/* ── Base motion ──────────────────────────────────────────────────────── */
+.aida-orb .ribA,.aida-orb .ribB,.aida-orb .ribs{transform-origin:130px 145px}
+.aida-orb .spin,.aida-orb .rip,.aida-orb .shake{transform-origin:130px 130px}
+.aida-orb .tailA,.aida-orb .tailB{transform-origin:130px 130px;transition:transform .7s cubic-bezier(.34,1.4,.64,1)}
+.aida-orb .rip,.aida-orb .spin{opacity:0}
+.aida-orb .ribs{transition:opacity .5s ease, transform .5s ease}
+
+/* The waves roll continuously, clipped to the orb: cream left (one
+   wavelength = 140 every 6s), grey right (180 every 9s); both bob ±3. The
+   translate distances equal the wavelengths, so the loop is seamless. */
+.aida-orb .aida-waveA{ animation:aida-flowL 6s linear infinite; }
+.aida-orb .aida-waveB{ animation:aida-flowR 9s linear infinite; }
+@keyframes aida-flowL{ from{transform:translateX(0)} to{transform:translateX(-140px)} }
+@keyframes aida-flowR{ from{transform:translateX(-180px)} to{transform:translateX(0)} }
+.aida-orb .aida-bob{ animation:aida-bob 5s ease-in-out infinite; }
+@keyframes aida-bob{ 0%,100%{transform:translateY(-3px)} 50%{transform:translateY(3px)} }
+
+@keyframes aidaOrb-spin{to{transform:rotate(360deg)}}
+
+/* idle: just the flowing waves above */
+
+/* disconnected: both tails point straight down; the waves stop, low and faded */
+.aida-orb.s-disconnected .tailA{transform:rotate(43deg)}
+.aida-orb.s-disconnected .tailB{transform:rotate(-47deg)}
+.aida-orb.s-disconnected .ribs{opacity:.3;transform:scaleY(.4)}
+.aida-orb.s-disconnected .aida-waveA,
+.aida-orb.s-disconnected .aida-waveB,
+.aida-orb.s-disconnected .aida-bob{animation-play-state:paused}
+
+/* connecting: a thin beige arc spins round the ring, then the tails swing
+   back up and the waves rise to full height */
+@keyframes aidaOrb-cSpinFade{0%,55%{opacity:1}75%,100%{opacity:0}}
+@keyframes aidaOrb-cTailA{0%,50%{transform:rotate(43deg)}66%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}84%,100%{transform:rotate(0deg)}}
+@keyframes aidaOrb-cTailB{0%,50%{transform:rotate(-47deg)}66%{transform:rotate(7deg)}75%{transform:rotate(-3deg)}84%,100%{transform:rotate(0deg)}}
+@keyframes aidaOrb-cRibs{0%,55%{opacity:.3;transform:scaleY(.4)}85%{opacity:1;transform:scaleY(1.12)}100%{opacity:1;transform:scaleY(1)}}
+.aida-orb.s-connecting .spin{animation:aidaOrb-spin 1s linear infinite, aidaOrb-cSpinFade 3.4s ease forwards}
+.aida-orb.s-connecting .tailA{animation:aidaOrb-cTailA 3.4s ease-in-out forwards}
+.aida-orb.s-connecting .tailB{animation:aidaOrb-cTailB 3.4s ease-in-out forwards}
+.aida-orb.s-connecting .ribs{animation:aidaOrb-cRibs 3.4s ease-out forwards}
+
+/* talking: the waves roll faster and jump with the voice; thin rings move inward */
+@keyframes aidaOrb-voice{0%{transform:scaleY(1)}12%{transform:scaleY(1.55)}25%{transform:scaleY(.8)}40%{transform:scaleY(1.75)}55%{transform:scaleY(.9)}70%{transform:scaleY(1.4)}85%{transform:scaleY(.75)}100%{transform:scaleY(1)}}
+@keyframes aidaOrb-ripIn{0%{transform:scale(1.42);opacity:0}35%{opacity:.75}100%{transform:scale(1);opacity:0}}
+.aida-orb.s-talking .aida-waveA{animation-duration:2.2s}
+.aida-orb.s-talking .aida-waveB{animation-duration:3.2s}
+.aida-orb.s-talking .ribA{animation:aidaOrb-voice 1.1s ease-in-out infinite}
+.aida-orb.s-talking .ribB{animation:aidaOrb-voice 1.3s ease-in-out .2s infinite}
+.aida-orb.s-talking .rip1{animation:aidaOrb-ripIn 1.8s ease-in infinite}
+.aida-orb.s-talking .rip2{animation:aidaOrb-ripIn 1.8s ease-in .6s infinite}
+.aida-orb.s-talking .rip3{animation:aidaOrb-ripIn 1.8s ease-in 1.2s infinite}
+/* Live mic level (setLevel): the waves follow the real voice instead. */
+.aida-orb.s-talking.aida-orb--live .ribA{animation:none;transform:scaleY(calc(.8 + var(--aida-level,0)));transition:transform .08s linear}
+.aida-orb.s-talking.aida-orb--live .ribB{animation:none;transform:scaleY(calc(.85 + var(--aida-level,0) * .8));transition:transform .1s linear}
+
+/* responding: the waves roll faster in a steady speaking rhythm; thin rings move outward */
+@keyframes aidaOrb-speak{0%,100%{transform:scaleY(.95)}25%{transform:scaleY(1.35)}50%{transform:scaleY(1.05)}75%{transform:scaleY(1.45)}}
+@keyframes aidaOrb-ripOut{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.42);opacity:0}}
+.aida-orb.s-responding .aida-waveA{animation-duration:3s}
+.aida-orb.s-responding .aida-waveB{animation-duration:4.5s}
+.aida-orb.s-responding .ribA{animation:aidaOrb-speak .9s ease-in-out infinite}
+.aida-orb.s-responding .ribB{animation:aidaOrb-speak 1.15s ease-in-out .15s infinite reverse}
+.aida-orb.s-responding .rip1{animation:aidaOrb-ripOut 2.1s ease-out infinite}
+.aida-orb.s-responding .rip2{animation:aidaOrb-ripOut 2.1s ease-out .7s infinite}
+.aida-orb.s-responding .rip3{animation:aidaOrb-ripOut 2.1s ease-out 1.4s infinite}
+
+/* error: gentle shake; orb line + inner wedge turn muted clay; waves flatten */
+@keyframes aidaOrb-shake{0%,100%{transform:translateX(0)}15%{transform:translateX(-7px)}30%{transform:translateX(6px)}45%{transform:translateX(-5px)}60%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+.aida-orb.s-error .shake{animation:aidaOrb-shake .6s ease-in-out 2}
+.aida-orb.s-error .orbLine{stroke:#C98B7A}
+.aida-orb.s-error .wedge{fill:#C98B7A}
+.aida-orb.s-error .ribs{opacity:.45;transform:scaleY(.2)}
+
+/* Still logo (e.g. the floating launcher icon): the state's look, no motion. */
+.aida-orb.aida-orb--static *{animation:none !important;transition:none !important}
+
+@media (prefers-reduced-motion: reduce){
+  .aida-orb .aida-waveA, .aida-orb .aida-waveB, .aida-orb .aida-bob{ animation:none; }
+  .aida-orb *{animation-duration:0.01s !important;animation-iteration-count:1 !important;transition:none !important}
+  .aida-orb.aida-orb--live .ribA,.aida-orb.aida-orb--live .ribB{transform:none !important}
+}
