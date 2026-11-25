@@ -283,6 +283,56 @@
     --logo-icon:#ebe7de;
   }
 
+  /* ── AIDA screen colours ─────────────────────────────────────────────────
+     One set of tokens read by the background, the particle canvas
+     (AidaParticles, via getComputedStyle), the top-right buttons and the
+     footer. AidaOrb.applyScreenTheme() (js/og-aida-orb.js) writes the
+     company's row from AIDA_THEMES as --aida-l-* (light: soft company tint)
+     and --aida-d-* (dark: one neutral warm near-black for everyone) on
+     #aida-overlay before it is shown, so there's no flash of other colours;
+     .aida-surface--branded maps them in by the sun/moon toggle. */
+  @property --aida-bg-center { syntax:'<color>'; inherits:true; initial-value:#F7F4EF; }
+  @property --aida-bg-edge   { syntax:'<color>'; inherits:true; initial-value:#E6E1D8; }
+  #aida-overlay {
+    --aida-bg-center:var(--bg);
+    --aida-bg-edge:var(--bg);
+    --aida-text:var(--text-dim);
+    --aida-btn-bg:var(--panel);
+    --aida-btn-border:var(--line);
+    --aida-btn-icon:var(--charcoal);
+    background:radial-gradient(ellipse at 50% 45%, var(--aida-bg-center) 0%, var(--aida-bg-edge) 80%);
+    /* company / theme switches crossfade (registered colours animate) */
+    transition:--aida-bg-center .5s ease, --aida-bg-edge .5s ease;
+  }
+  #aida-overlay.aida-surface--branded {
+    --aida-bg-center:var(--aida-l-bg-center);
+    --aida-bg-edge:var(--aida-l-bg-edge);
+    --aida-particle:var(--aida-l-particle);
+    --aida-particle-line:var(--aida-l-particle-line);
+    --aida-text:var(--aida-l-text);
+    --aida-btn-bg:var(--aida-l-btn-bg);
+    --aida-btn-border:var(--aida-l-btn-border);
+    --aida-btn-icon:var(--aida-l-btn-icon);
+    --bg:var(--aida-l-bg-edge);
+    --panel:var(--aida-l-panel);
+  }
+  #aida-overlay.aida-surface--branded[data-aida-theme="dark"] {
+    --aida-bg-center:var(--aida-d-bg-center);
+    --aida-bg-edge:var(--aida-d-bg-edge);
+    --aida-particle:var(--aida-d-particle);
+    --aida-particle-line:var(--aida-d-particle-line);
+    --aida-text:var(--aida-d-text);
+    --aida-btn-bg:var(--aida-d-btn-bg);
+    --aida-btn-border:var(--aida-d-btn-border);
+    --aida-btn-icon:var(--aida-d-btn-icon);
+    --bg:var(--aida-d-bg-edge);
+    --panel:var(--aida-d-panel);
+  }
+  @media (prefers-reduced-motion: reduce){
+    #aida-overlay, #aida-overlay .footer, #aida-overlay .aida-close-btn, #aida-overlay .aida-layout-btn,
+    #aida-overlay .aida-popup-btn, #aida-overlay .aida-theme-btn { transition:none !important; }
+  }
+
 #aida-overlay .stage {
     position:relative;
     width:100%; height:100%;
@@ -1012,7 +1062,8 @@
     position:absolute; bottom:14px; left:0; right:0;
     display:flex; justify-content:center;
     font-size:11px;
-    color:var(--text-dim);
+    color:var(--aida-text);
+    transition:color .5s ease;
     letter-spacing:.2px;
   }
 
@@ -1513,7 +1564,8 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
    and popup/theme toggles next to it — follows dark mode automatically. */
 #aida-overlay .aida-layout-btn{
   position:absolute;top:16px;right:64px;width:36px;height:36px;border-radius:50%;
-  border:1px solid var(--line);background:var(--panel);color:var(--charcoal);cursor:pointer;z-index:80;
+  border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);cursor:pointer;z-index:80;
+  transition:background-color .5s ease,border-color .5s ease,color .5s ease;
   box-shadow:0 1px 4px rgba(0,0,0,.08);
   display:flex;align-items:center;justify-content:center;padding:0;
 }
@@ -1528,7 +1580,8 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
    the layout toggle above, one slot further from the close button. */
 #aida-overlay .aida-popup-btn{
   position:absolute;top:16px;right:108px;width:36px;height:36px;border-radius:50%;
-  border:1px solid var(--line);background:var(--panel);color:var(--charcoal);cursor:pointer;z-index:80;
+  border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);cursor:pointer;z-index:80;
+  transition:background-color .5s ease,border-color .5s ease,color .5s ease;
   box-shadow:0 1px 4px rgba(0,0,0,.08);
   display:flex;align-items:center;justify-content:center;padding:0;
 }
@@ -1540,7 +1593,8 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 /* Dark-mode toggle — one slot further out again. */
 #aida-overlay .aida-theme-btn{
   position:absolute;top:16px;right:152px;width:36px;height:36px;border-radius:50%;
-  border:1px solid var(--line);background:var(--panel);color:var(--charcoal);cursor:pointer;z-index:80;
+  border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);cursor:pointer;z-index:80;
+  transition:background-color .5s ease,border-color .5s ease,color .5s ease;
   box-shadow:0 1px 4px rgba(0,0,0,.08);
   display:flex;align-items:center;justify-content:center;padding:0;
 }
@@ -4042,6 +4096,7 @@ function applyAidaTheme(){
   var overlay=document.getElementById('aida-overlay');
   if(overlay) overlay.setAttribute('data-aida-theme',dark?'dark':'light');
   if(window.aidaHubOrb) window.aidaHubOrb.setTheme(dark?'dark':'light');
+  if(window.AidaParticles&&AidaParticles.refreshColors) AidaParticles.refreshColors();
   var btn=document.getElementById('aidaThemeToggle');
   if(btn){
     btn.innerHTML=AIDA_THEME_ICONS[dark?'dark':'light'];
@@ -4067,8 +4122,9 @@ window.toggleAidaThemeSetting=function(){
 // can't cap devicePixelRatio, has no reduced-motion handling and can't drive
 // individual particles along paths. Every number lives here.
 var AIDA_PARTICLES={
-  colorLight:'#6e6e6e',
+  colorLight:'#6e6e6e',                 // only without screen tokens (see --aida-particle / --aida-particle-line)
   colorDark:'#c8c8c8',
+  colorFadeMs:500,                     // company / theme colour change crossfade
   // Screen area per visible idle particle → ~75 on 1920×1080, scaling with
   // the window. (1 per 5,500px² would be ~377 at 1080p, far from the 70–80
   // asked for originally, so the count target wins.)
@@ -4080,7 +4136,10 @@ var AIDA_PARTICLES={
   linkDistance:120,                  // px; links fade from linkOpacity to 0 at this distance
   linkOpacity:.5,
   linkWidth:1,
-  speed:1,                           // px per frame at 60fps, random direction, bounces off edges
+  speed:1,                           // (legacy; idle drift now uses speedMin/speedMax)
+  speedMin:5, speedMax:15,           // px per SECOND — each dot its own speed and random direction; bounces off edges
+  twinkleShare:.15,                  // share of dots that gently fade in and out
+  twinkleMinMs:2800, twinkleMaxMs:5600,
   attractDistance:150,                // px around the cursor — where the pull starts
   attractSpeed:.7,                    // px per frame of pull towards the cursor (gentle — just a slight gather, not a drag)
   attractEase:30,                     // pull ramps from 0 to full strength over this many px, just outside repelDistance
@@ -4140,6 +4199,7 @@ var AidaParticles=(function(){
   // (until then just the visible idle particles).
   var TOTAL=0;
   var PX,PY,VX,VY,RR,SX,SY,QX,QY,DLY,DUR,PR,P0,HX,HY,BX,BY;
+  var SPD,TWP,TWO;        // per dot: drift speed (px/frame), fade period + phase (0 = steady)
   var IDLE;               // 1 = one of the floaters the user sees while idle
   var VI=[];              // indices of those floaters
   var face=null;          // {X,Y,WT,ISD,ED,anchors} in source pixels, once loaded
@@ -4151,11 +4211,42 @@ var AidaParticles=(function(){
 
   function reduced(){ return !!(reduceMq&&reduceMq.matches); }
   function color(){ return document.documentElement.getAttribute('data-theme')==='dark'?P.colorDark:P.colorLight; }
+
+  // Dot / link colours from the AIDA screen tokens (--aida-particle /
+  // --aida-particle-line on #aida-overlay, which follow the company and the
+  // sun/moon toggle); without them, the plain grey (color()). Changes
+  // crossfade over colorFadeMs; refreshColors() re-reads them.
+  function hexRgb(v){ var m=/#([0-9a-f]{6})/i.exec(v||''); if(!m) return null; var n=parseInt(m[1],16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+  function targetColors(){
+    var ov=document.getElementById('aida-overlay');
+    if(ov&&ov.classList.contains('aida-surface--branded')){
+      var cs=getComputedStyle(ov), d=hexRgb(cs.getPropertyValue('--aida-particle')), l=hexRgb(cs.getPropertyValue('--aida-particle-line'));
+      if(d) return {dot:d,line:l||d};
+    }
+    var c=hexRgb(color());
+    return {dot:c,line:c};
+  }
+  var colFrom=null, colTo=null, colT0=0;
+  function liveColors(){
+    if(!colTo) colTo=targetColors();
+    var t=colFrom?Math.min(1,(performance.now()-colT0)/P.colorFadeMs):1;
+    if(t>=1) colFrom=null;
+    function mix(a,b){ return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)]; }
+    return colFrom?{dot:mix(colFrom.dot,colTo.dot),line:mix(colFrom.line,colTo.line)}:colTo;
+  }
+  function refreshColors(snap){
+    var next=targetColors();
+    // Still frames (reduced motion, hidden tab, not running) just switch.
+    if(!colTo||snap||!running||document.hidden||!wantsLoop()){ colFrom=null; colTo=next; }
+    else{ colFrom=liveColors(); colTo=next; colT0=performance.now(); }
+    if(running) draw();
+  }
   function rgb(hex){ var n=parseInt(hex.slice(1),16); return ((n>>16)&255)+','+((n>>8)&255)+','+(n&255); }
   function targetCount(){ return W<=P.mobileMaxWidth?P.mobileCount:Math.max(1,Math.round(W*H/P.areaPerParticle)); }
   function ease(u){ return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2; }
   function sm(a,b,x){ var t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); }
-  function randomVelocity(i){ var a=Math.random()*Math.PI*2; VX[i]=Math.cos(a)*P.speed; VY[i]=Math.sin(a)*P.speed; }
+  function dotSpeed(){ return (P.speedMin+Math.random()*(P.speedMax-P.speedMin))/60; } // px per 60fps frame
+  function randomVelocity(i){ var a=Math.random()*Math.PI*2, sp=SPD[i]||(SPD[i]=dotSpeed()); VX[i]=Math.cos(a)*sp; VY[i]=Math.sin(a)*sp; }
   function placeRandom(i){
     var r=RR[i];
     PX[i]=r+Math.random()*Math.max(0,W-2*r); PY[i]=r+Math.random()*Math.max(0,H-2*r);
@@ -4166,14 +4257,19 @@ var AidaParticles=(function(){
   // to carry over as visible floaters, each landing on a random new index so
   // the floaters later fly to points spread across the whole face.
   function alloc(total,keep){
-    var old={PX:PX,PY:PY,VX:VX,VY:VY,RR:RR};
+    var old={PX:PX,PY:PY,VX:VX,VY:VY,RR:RR,SPD:SPD,TWP:TWP,TWO:TWO};
     TOTAL=total;
     PX=new Float32Array(total); PY=new Float32Array(total); VX=new Float32Array(total); VY=new Float32Array(total);
     RR=new Float32Array(total); SX=new Float32Array(total); SY=new Float32Array(total); QX=new Float32Array(total); QY=new Float32Array(total);
     DLY=new Float32Array(total); DUR=new Float32Array(total); PR=new Float32Array(total); P0=new Float32Array(total);
     HX=new Float32Array(total); HY=new Float32Array(total); BX=new Float32Array(total); BY=new Float32Array(total);
     IDLE=new Uint8Array(total);
-    for(var i=0;i<total;i++){ RR[i]=P.sizeMin+Math.random()*(P.sizeMax-P.sizeMin); }
+    SPD=new Float32Array(total); TWP=new Float32Array(total); TWO=new Float32Array(total);
+    for(var i=0;i<total;i++){
+      RR[i]=P.sizeMin+Math.random()*(P.sizeMax-P.sizeMin);
+      SPD[i]=dotSpeed();
+      if(Math.random()<P.twinkleShare){ TWP[i]=P.twinkleMinMs+Math.random()*(P.twinkleMaxMs-P.twinkleMinMs); TWO[i]=Math.random()*TWP[i]; }
+    }
     var order=[];
     for(i=0;i<total;i++) order.push(i);
     for(i=total-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=order[i]; order[i]=order[j]; order[j]=t; }
@@ -4181,6 +4277,7 @@ var AidaParticles=(function(){
     (keep||[]).forEach(function(k,n){
       var i=order[n];
       PX[i]=old.PX[k]; PY[i]=old.PY[k]; VX[i]=old.VX[k]; VY[i]=old.VY[k]; RR[i]=old.RR[k];
+      if(old.SPD){ SPD[i]=old.SPD[k]; TWP[i]=old.TWP[k]; TWO[i]=old.TWO[k]; }
       IDLE[i]=1; VI.push(i);
     });
   }
@@ -4337,11 +4434,12 @@ var AidaParticles=(function(){
           PX[i]+=dx/d*pull; PY[i]+=dy/d*pull;
         }
       }
-      var vx=VX[i], vy=VY[i], s=Math.sqrt(vx*vx+vy*vy);
-      if(s>P.speed+1e-3){ var k=Math.max(P.speed/s,Math.pow(F.dissolveDamping,dt)); VX[i]*=k; VY[i]*=k; }
-      else if(s<P.speed-1e-3){
-        if(s<1e-3) randomVelocity(i);
-        else{ var ns=s+(P.speed-s)*(1-Math.pow(.98,dt)); VX[i]*=ns/s; VY[i]*=ns/s; }
+      // Each dot eases back to its own slow drift speed (5–15 px/s).
+      var vx=VX[i], vy=VY[i], s=Math.sqrt(vx*vx+vy*vy), sp=SPD[i]||(SPD[i]=dotSpeed());
+      if(s>sp+1e-4){ var k=Math.max(sp/s,Math.pow(F.dissolveDamping,dt)); VX[i]*=k; VY[i]*=k; }
+      else if(s<sp-1e-4){
+        if(s<1e-4) randomVelocity(i);
+        else{ var ns=s+(sp-s)*(1-Math.pow(.98,dt)); VX[i]*=ns/s; VY[i]*=ns/s; }
       }
       PX[i]+=VX[i]*dt; PY[i]+=VY[i]*dt;
       var r=RR[i];
@@ -4353,7 +4451,7 @@ var AidaParticles=(function(){
   // Everything is drawn as a handful of batched paths, one per opacity group.
   function draw(){
     if(!ctx||!W) return;
-    var c=rgb(color()), L=P.linkDistance, L2=L*L, il=1-amt, i, j, a, b, q;
+    var lc=liveColors(), c=lc.dot.join(','), cl=lc.line.join(','), L=P.linkDistance, L2=L*L, il=1-amt, i, j, a, b, q;
     ctx.clearRect(0,0,W,H);
     ctx.lineCap='butt';
     // Idle links between floaters (fade out while the face forms).
@@ -4372,7 +4470,7 @@ var AidaParticles=(function(){
         }
       }
       ctx.lineWidth=P.linkWidth;
-      for(q=0;q<NB;q++) if(LB[q]){ ctx.strokeStyle='rgba('+c+','+(P.linkOpacity*(q+.5)/NB*il).toFixed(3)+')'; ctx.stroke(LB[q]); }
+      for(q=0;q<NB;q++) if(LB[q]){ ctx.strokeStyle='rgba('+cl+','+(P.linkOpacity*(q+.5)/NB*il).toFixed(3)+')'; ctx.stroke(LB[q]); }
     }
     // Face lines.
     if(face&&(mode==='face'||amt>.01)){
@@ -4390,11 +4488,11 @@ var AidaParticles=(function(){
           (EB[q]||(EB[q]=new Path2D())).moveTo(PX[a],PY[a]);
           EB[q].lineTo(PX[b],PY[b]);
         }
-        for(q=0;q<NB;q++) if(EB[q]){ ctx.strokeStyle='rgba('+c+','+(F.lineOpacity*(q+1)/NB).toFixed(3)+')'; ctx.stroke(EB[q]); }
+        for(q=0;q<NB;q++) if(EB[q]){ ctx.strokeStyle='rgba('+cl+','+(F.lineOpacity*(q+1)/NB).toFixed(3)+')'; ctx.stroke(EB[q]); }
       }else{
         var path=new Path2D();
         for(k=0;k<ED.length;k+=2){ a=ED[k]; b=ED[k+1]; path.moveTo(PX[a],PY[a]); path.lineTo(PX[b],PY[b]); }
-        ctx.strokeStyle='rgba('+c+','+(F.lineOpacity*amt).toFixed(3)+')';
+        ctx.strokeStyle='rgba('+cl+','+(F.lineOpacity*amt).toFixed(3)+')';
         ctx.stroke(path);
       }
     }
@@ -4405,7 +4503,17 @@ var AidaParticles=(function(){
     var n=(mode==='face'||amt>.01)?TOTAL:0;
     function dot(p,x,y,r){ if(r<1.3) p.rect(x-r,y-r,2*r,2*r); else{ p.moveTo(x+r,y); p.arc(x,y,r,0,6.2832); } }
     if(!n){
-      for(a=0;a<VI.length;a++){ i=VI[a]; dot(base,PX[i],PY[i],RR[i]); }
+      // A few dots gently fade in and out (steady under reduced motion).
+      var tw=!reduced(), tnow=performance.now();
+      for(a=0;a<VI.length;a++){
+        i=VI[a];
+        if(tw&&TWP[i]){
+          var ta=P.opacity*(.12+.88*(.5+.5*Math.sin((tnow+TWO[i])/TWP[i]*6.2832)));
+          if(ta<.02) continue;
+          q=Math.min(NB-1,Math.floor(ta*NB/.95));
+          dot(DB[q]||(DB[q]=new Path2D()),PX[i],PY[i],RR[i]);
+        }else dot(base,PX[i],PY[i],RR[i]);
+      }
     }else{
       for(i=0;i<TOTAL;i++){
         var r, al, nd=ISD&&ISD[i];
@@ -4489,16 +4597,18 @@ var AidaParticles=(function(){
       var onMq=function(){ sync(); if(mode==='face') update(performance.now(),0); draw(); };
       if(reduceMq.addEventListener) reduceMq.addEventListener('change',onMq); else if(reduceMq.addListener) reduceMq.addListener(onMq);
     }
-    // Light/dark switch: recolour (matters for still frames).
-    new MutationObserver(function(){ if(running) draw(); })
+    // App light/dark switch: recolour (crossfades; still frames just switch).
+    new MutationObserver(function(){ if(running) refreshColors(); })
       .observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
     return true;
   }
 
   var api={
+    refreshColors:function(){ refreshColors(); },
     start:function(){
       if(!ctx&&!init()) return;
       running=true;
+      refreshColors(true); // company + theme colours, no fade on open
       resize();
       loadFace();
       sync();
@@ -7742,6 +7852,9 @@ function ensureAidaOverlay(){
   if(!document.getElementById('aida-overlay')){
     const ov=document.createElement('div');
     ov.id='aida-overlay';ov.className='aida-overlay';
+    // AIDA screen colours: the Master admin rows of AIDA_THEMES (master admin
+    // isn't a company), set before the overlay is shown.
+    AidaOrb.applyScreenTheme(ov,'','');
     aidaApplyChatAccent(ov);
     ov.innerHTML=`
       <canvas class="aida-particles" id="aidaParticles" aria-hidden="true"></canvas>
@@ -7925,7 +8038,7 @@ function ensureAidaOverlay(){
       </div>
 
       <button class="aida-close-btn" onclick="closeAidaOverlay()" title="Close"
-        style="position:absolute;top:16px;right:20px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--charcoal);font-size:15px;cursor:pointer;z-index:80;box-shadow:0 1px 4px rgba(0,0,0,.08)">✕</button>
+        style="position:absolute;top:16px;right:20px;width:36px;height:36px;border-radius:50%;border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);transition:background-color .5s ease,border-color .5s ease,color .5s ease;font-size:15px;cursor:pointer;z-index:80;box-shadow:0 1px 4px rgba(0,0,0,.08)">✕</button>
       <button type="button" class="aida-layout-btn" id="aidaLayoutToggle" onclick="FloatingCard.toggleMode()"></button>
       <button type="button" class="aida-theme-btn" id="aidaThemeToggle" onclick="toggleAidaThemeSetting()"></button>
       <button type="button" class="aida-popup-btn" id="aidaPopupToggle" onclick="toggleAidaResponsePopupSetting()"></button>
@@ -7982,6 +8095,8 @@ function ensureAidaOverlay(){
 // and shared transcript (aidaMessages) as the typed path in the full Chats
 // screen. Replies here are read, not spoken.
 if(window.AidaMini) AidaMini.init({
+  // The AIDA logo in the mini chat: this company's static file for the current theme.
+  logo:()=>window.AidaOrb?'/images/AIDA_logo_'+'master'+'_'+(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light')+'.svg':null,
   subtitle:'Master Admin assistant',
   welcome:{title:'How can I help today?',text:'Ask about projects, provisioning and sign-ups across OGTrack.'},
   suggestions:['How many projects are active?','Any provisioning failures this month?','Who is waiting for approval?'],

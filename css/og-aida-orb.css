@@ -5,17 +5,27 @@
    | s-error  (+ s-reset for one frame when a one-shot animation restarts).
    ============================================================================ */
 
-/* Default palette = the AIDA beige. A company colour (aida-orb--branded) only
-   changes these tokens; the charcoal, cream and grey never change. */
+/* Logo colours: four tokens per company + theme. The component writes the
+   company's row from AIDA_THEMES (js) inline; these defaults are the Master
+   admin rows. */
 .aida-orb{
-  --aida-glow:#D9C7A6;     /* orb line, inner wedge, spinner */
-  --aida-highlight:#F1E2C4;
-  --aida-ripple:#C9B48C;   /* talking / responding rings */
-  --aida-ribbon:#E0CBA4;
-  --aida-core:#F6E6C6;
-  --aida-outline:#D9D3C9;  /* dark mode ring + tail outline */
+  --aida-bubble:#2B2A28;       /* bubble + outer tail */
+  --aida-orb:#D9C7A6;          /* orb + inner tail */
+  --aida-wave-front:#F6F1E8;
+  --aida-wave-back:#8E887F;
+  --aida-accent:#D9C7A6;       /* company colour in both themes: spinner, rings */
+  /* AIDA-screen tokens (company colour, set from JS) — not used by the logo */
+  --aida-glow:#D9C7A6; --aida-highlight:#F1E2C4; --aida-ripple:#C9B48C;
+  --aida-ribbon:#E0CBA4; --aida-core:#F6E6C6;
   overflow:visible;
   display:block;
+}
+.aida-orb.aida-orb--dark{
+  --aida-bubble:#D9C7A6;       /* true inversion: company-coloured bubble, charcoal orb */
+  --aida-orb:#2B2A28;
+  --aida-wave-front:#F6F1E8;
+  --aida-wave-back:#D9C7A6;
+  --aida-accent:#D9C7A6;
 }
 @supports (color: color-mix(in oklch, red 50%, white)){
   .aida-orb.aida-orb--branded{
@@ -26,17 +36,21 @@
     --aida-core:color-mix(in oklch, var(--aida-brand) 45%, white);
   }
 }
-/* (The component also writes the same five values inline from JS.) */
 
-/* Company accent: orb line, inner wedge, spinner, ripples. */
-.aida-orb .orbLine{ stroke:var(--aida-glow,#D9C7A6); transition:stroke .6s ease; }
-.aida-orb .wedge{ fill:var(--aida-glow,#D9C7A6); transition:fill .6s ease; }
-.aida-orb .spin{ stroke:var(--aida-glow,#D9C7A6); }
-.aida-orb .rip{ stroke:var(--aida-ripple,#C9B48C); }
+/* Flat shapes, coloured by the tokens; theme / company changes crossfade. */
+.aida-orb .bubble{ fill:var(--aida-bubble); transition:fill .4s ease; }
+.aida-orb .orbFill{ fill:var(--aida-orb); transition:fill .4s ease; }
+.aida-orb .waveFront{ fill:var(--aida-wave-front); transition:fill .4s ease; }
+.aida-orb .waveBack{ fill:var(--aida-wave-back); transition:fill .4s ease; }
+.aida-orb .spin,.aida-orb .rip{ stroke:var(--aida-accent); transition:stroke .4s ease; }
 
-/* Dark mode: a thin light outline round ring + tail (light mode: none). */
-.aida-orb .outline{ display:none; stroke:var(--aida-outline,#D9D3C9); transition:stroke .6s ease; }
-.aida-orb.aida-orb--dark .outline{ display:inline; }
+/* The bubble is one path with its tail. Only while the tail swings
+   (disconnected / connecting) the ring + a separate rotating tail show
+   instead — identical when the tail is up, so the swap is invisible. Opacity,
+   not display, so the tail's swing transition still runs. */
+.aida-orb .bubbleParts{ opacity:0; }
+.aida-orb.s-disconnected .bubbleParts, .aida-orb.s-connecting .bubbleParts{ opacity:1; }
+.aida-orb.s-disconnected .bubbleFull, .aida-orb.s-connecting .bubbleFull{ opacity:0; }
 
 .aida-orb .aida-orb-hit{ pointer-events:all; cursor:pointer; }
 
@@ -52,10 +66,11 @@
 .aida-orb .tailA,.aida-orb .tailB{transform-origin:130px 130px;transition:transform .7s cubic-bezier(.34,1.4,.64,1)}
 .aida-orb .rip,.aida-orb .spin{opacity:0}
 .aida-orb .ribs{transition:opacity .5s ease, transform .5s ease}
+.aida-orb .orbBody{transition:opacity .5s ease}
 
-/* The waves roll continuously, clipped to the orb: cream left (one
-   wavelength = 140 every 6s), grey right (180 every 9s); both bob ±3. The
-   translate distances equal the wavelengths, so the loop is seamless. */
+/* The waves roll continuously, clipped to the orb: front flows left (one
+   wavelength = 140 every 6s), back flows right (180 every 9s); both bob ±3.
+   The translate distances equal the wavelengths, so the loop is seamless. */
 .aida-orb .aida-waveA{ animation:aida-flowL 6s linear infinite; }
 .aida-orb .aida-waveB{ animation:aida-flowR 9s linear infinite; }
 @keyframes aida-flowL{ from{transform:translateX(0)} to{transform:translateX(-140px)} }
@@ -65,26 +80,44 @@
 
 @keyframes aidaOrb-spin{to{transform:rotate(360deg)}}
 
-/* idle: just the flowing waves above */
+/* idle: the waves flow and bob (above) */
 
-/* disconnected: both tails point straight down; the waves stop, low and faded */
+/* disconnected: both tails point straight down; the waves sink and pause;
+   the orb fades slightly */
 .aida-orb.s-disconnected .tailA{transform:rotate(43deg)}
 .aida-orb.s-disconnected .tailB{transform:rotate(-47deg)}
-.aida-orb.s-disconnected .ribs{opacity:.3;transform:scaleY(.4)}
+.aida-orb.s-disconnected .ribs{opacity:.35;transform:scaleY(.4)}
+.aida-orb.s-disconnected .orbBody{opacity:.7}
 .aida-orb.s-disconnected .aida-waveA,
 .aida-orb.s-disconnected .aida-waveB,
 .aida-orb.s-disconnected .aida-bob{animation-play-state:paused}
 
-/* connecting: a thin beige arc spins round the ring, then the tails swing
-   back up and the waves rise to full height */
+/* connecting: a thin arc spins round the ring, then the tails swing back up,
+   the waves rise and the orb comes to full strength */
 @keyframes aidaOrb-cSpinFade{0%,55%{opacity:1}75%,100%{opacity:0}}
 @keyframes aidaOrb-cTailA{0%,50%{transform:rotate(43deg)}66%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}84%,100%{transform:rotate(0deg)}}
 @keyframes aidaOrb-cTailB{0%,50%{transform:rotate(-47deg)}66%{transform:rotate(7deg)}75%{transform:rotate(-3deg)}84%,100%{transform:rotate(0deg)}}
-@keyframes aidaOrb-cRibs{0%,55%{opacity:.3;transform:scaleY(.4)}85%{opacity:1;transform:scaleY(1.12)}100%{opacity:1;transform:scaleY(1)}}
+@keyframes aidaOrb-cRibs{0%,55%{opacity:.35;transform:scaleY(.4)}85%{opacity:1;transform:scaleY(1.12)}100%{opacity:1;transform:scaleY(1)}}
+@keyframes aidaOrb-cOrb{0%,55%{opacity:.7}85%,100%{opacity:1}}
 .aida-orb.s-connecting .spin{animation:aidaOrb-spin 1s linear infinite, aidaOrb-cSpinFade 3.4s ease forwards}
 .aida-orb.s-connecting .tailA{animation:aidaOrb-cTailA 3.4s ease-in-out forwards}
 .aida-orb.s-connecting .tailB{animation:aidaOrb-cTailB 3.4s ease-in-out forwards}
 .aida-orb.s-connecting .ribs{animation:aidaOrb-cRibs 3.4s ease-out forwards}
+.aida-orb.s-connecting .orbBody{animation:aidaOrb-cOrb 3.4s ease-out forwards}
+
+/* The faded orb (disconnected / connecting) is a solid faded colour, not
+   opacity: the inner tail lies over the bubble ring, the orb over the screen,
+   so with opacity the two showed different colours. Mixing the orb colour
+   70% into the screen background gives orb + inner tail one identical colour. */
+@supports (color: color-mix(in srgb, red 50%, white)){
+  .aida-orb{ --aida-orb-dim:color-mix(in srgb, var(--aida-orb) 70%, var(--aida-bg-center, #F7F4EF)); }
+  .aida-orb.aida-orb--dark{ --aida-orb-dim:color-mix(in srgb, var(--aida-orb) 70%, var(--aida-bg-center, #1E1D1B)); }
+  .aida-orb.s-disconnected .orbBody{opacity:1}
+  .aida-orb.s-disconnected .orbFill{fill:var(--aida-orb-dim)}
+  @keyframes aidaOrb-cOrbFill{0%,55%{fill:var(--aida-orb-dim)}85%,100%{fill:var(--aida-orb)}}
+  .aida-orb.s-connecting .orbBody{animation:none;opacity:1}
+  .aida-orb.s-connecting .orbFill{animation:aidaOrb-cOrbFill 3.4s ease-out forwards}
+}
 
 /* talking: the waves roll faster and jump with the voice; thin rings move inward */
 @keyframes aidaOrb-voice{0%{transform:scaleY(1)}12%{transform:scaleY(1.55)}25%{transform:scaleY(.8)}40%{transform:scaleY(1.75)}55%{transform:scaleY(.9)}70%{transform:scaleY(1.4)}85%{transform:scaleY(.75)}100%{transform:scaleY(1)}}
@@ -100,7 +133,7 @@
 .aida-orb.s-talking.aida-orb--live .ribA{animation:none;transform:scaleY(calc(.8 + var(--aida-level,0)));transition:transform .08s linear}
 .aida-orb.s-talking.aida-orb--live .ribB{animation:none;transform:scaleY(calc(.85 + var(--aida-level,0) * .8));transition:transform .1s linear}
 
-/* responding: the waves roll faster in a steady speaking rhythm; thin rings move outward */
+/* responding: the waves roll in a speaking rhythm; thin rings move outward */
 @keyframes aidaOrb-speak{0%,100%{transform:scaleY(.95)}25%{transform:scaleY(1.35)}50%{transform:scaleY(1.05)}75%{transform:scaleY(1.45)}}
 @keyframes aidaOrb-ripOut{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.42);opacity:0}}
 .aida-orb.s-responding .aida-waveA{animation-duration:3s}
@@ -111,18 +144,19 @@
 .aida-orb.s-responding .rip2{animation:aidaOrb-ripOut 2.1s ease-out .7s infinite}
 .aida-orb.s-responding .rip3{animation:aidaOrb-ripOut 2.1s ease-out 1.4s infinite}
 
-/* error: gentle shake; orb line + inner wedge turn muted clay; waves flatten */
+/* error: gentle shake; the orb + inner tail turn muted clay; waves flatten */
 @keyframes aidaOrb-shake{0%,100%{transform:translateX(0)}15%{transform:translateX(-7px)}30%{transform:translateX(6px)}45%{transform:translateX(-5px)}60%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
 .aida-orb.s-error .shake{animation:aidaOrb-shake .6s ease-in-out 2}
-.aida-orb.s-error .orbLine{stroke:#C98B7A}
-.aida-orb.s-error .wedge{fill:#C98B7A}
+.aida-orb.s-error .orbFill{fill:#C98B7A}
 .aida-orb.s-error .ribs{opacity:.45;transform:scaleY(.2)}
 
 /* Still logo (e.g. the floating launcher icon): the state's look, no motion. */
 .aida-orb.aida-orb--static *{animation:none !important;transition:none !important}
 
+/* Reduced motion: no flow, no bob, no rings — states shown as still images. */
 @media (prefers-reduced-motion: reduce){
   .aida-orb .aida-waveA, .aida-orb .aida-waveB, .aida-orb .aida-bob{ animation:none; }
+  .aida-orb .rip{ display:none; }
   .aida-orb *{animation-duration:0.01s !important;animation-iteration-count:1 !important;transition:none !important}
   .aida-orb.aida-orb--live .ribA,.aida-orb.aida-orb--live .ribB{transform:none !important}
 }

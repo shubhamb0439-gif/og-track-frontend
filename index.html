@@ -1237,14 +1237,13 @@ body.aida-fullscreen-modal-open .aida-launcher-btn{display:none !important;}
   /* ── AIDA screen colours ─────────────────────────────────────────────────
      One set of tokens read by the background, the particle canvas
      (AidaParticles, via getComputedStyle), the top-right buttons and the
-     footer. Without a company colour every token falls back to today's
-     values (flat --bg, grey particles, existing button/footer colours), so
-     the screen looks exactly as before. With one, AidaOrb.tintSurface()
-     (js/og-aida-orb.js) writes --aida-l-* (light: soft tint) and --aida-d-*
-     (dark: deep brand) on #aida-overlay, derived from the normalised company
-     colour, and .aida-surface--branded maps them in by the sun/moon toggle. */
-  @property --aida-bg-center { syntax:'<color>'; inherits:true; initial-value:#EAE6DF; }
-  @property --aida-bg-edge   { syntax:'<color>'; inherits:true; initial-value:#EAE6DF; }
+     footer. AidaOrb.applyScreenTheme() (js/og-aida-orb.js) writes the
+     company's row from AIDA_THEMES as --aida-l-* (light: soft company tint)
+     and --aida-d-* (dark: one neutral warm near-black for everyone) on
+     #aida-overlay before it is shown, so there's no flash of other colours;
+     .aida-surface--branded maps them in by the sun/moon toggle. */
+  @property --aida-bg-center { syntax:'<color>'; inherits:true; initial-value:#F7F4EF; }
+  @property --aida-bg-edge   { syntax:'<color>'; inherits:true; initial-value:#E6E1D8; }
   #aida-overlay {
     --aida-bg-center:var(--bg);
     --aida-bg-edge:var(--bg);
@@ -1252,9 +1251,9 @@ body.aida-fullscreen-modal-open .aida-launcher-btn{display:none !important;}
     --aida-btn-bg:var(--panel);
     --aida-btn-border:var(--line);
     --aida-btn-icon:var(--charcoal);
-    background:radial-gradient(ellipse at 50% 46%, var(--aida-bg-center) 0%, var(--aida-bg-edge) 75%);
+    background:radial-gradient(ellipse at 50% 45%, var(--aida-bg-center) 0%, var(--aida-bg-edge) 80%);
     /* company / theme switches crossfade (registered colours animate) */
-    transition:--aida-bg-center .6s ease, --aida-bg-edge .6s ease;
+    transition:--aida-bg-center .5s ease, --aida-bg-edge .5s ease;
   }
   #aida-overlay.aida-surface--branded {
     --aida-bg-center:var(--aida-l-bg-center);
@@ -18114,6 +18113,10 @@ let aidaSelectedModel=null;
 // connecting, idle, talking, responding, error) is driven by the hub below
 // through window.aidaHubOrb; the transparent .aida-orb-hit circle over the orb
 // body is the tap-to-connect target (was #iconHit).
+// The logged-in user's company for the AIDA logo colours (AIDA_THEMES in
+// js/og-aida-orb.js): the slug from the URL, with the company name as a fallback.
+function aidaCompanySlug(){ return window.OGTRACK_SLUG||(window.COMPANY_CONTEXT&&window.COMPANY_CONTEXT.slug)||''; }
+function aidaCompanyName(){ return (window.COMPANY_CONTEXT&&window.COMPANY_CONTEXT.name)||''; }
 function aidaCompanyBrandColor(){
   // The company's own colour, saved when it was created (companies.primary_color),
   // already resolved from the URL slug at page load — see COMPANY_CONTEXT.
@@ -18130,6 +18133,8 @@ function renderLogo(container) {
     state:'disconnected',
     theme:aidaThemeIsDark()?'dark':'light',
     brandColor:aidaCompanyBrandColor(),
+    company:aidaCompanySlug(),
+    companyName:aidaCompanyName(),
     hit:true
   });
   return btn;
@@ -18875,7 +18880,7 @@ window.toggleAidaThemeSetting=function(){
 var AIDA_PARTICLES={
   colorLight:'#6e6e6e',                 // no company colour (company colours: --aida-particle / --aida-particle-line)
   colorDark:'#c8c8c8',
-  colorFadeMs:600,                     // company / theme colour change crossfade
+  colorFadeMs:500,                     // company / theme colour change crossfade
   // Screen area per visible idle particle → ~75 on 1920×1080, scaling with
   // the window. (1 per 5,500px² would be ~377 at 1080p, far from the 70–80
   // asked for originally, so the count target wins.)
@@ -18887,7 +18892,10 @@ var AIDA_PARTICLES={
   linkDistance:120,                  // px; links fade from linkOpacity to 0 at this distance
   linkOpacity:.5,
   linkWidth:1,
-  speed:1,                           // px per frame at 60fps, random direction, bounces off edges
+  speed:1,                           // (legacy; idle drift now uses speedMin/speedMax)
+  speedMin:5, speedMax:15,           // px per SECOND — each dot its own speed and random direction; bounces off edges
+  twinkleShare:.15,                  // share of dots that gently fade in and out
+  twinkleMinMs:2800, twinkleMaxMs:5600,
   attractDistance:150,                // px around the cursor — where the pull starts
   attractSpeed:.7,                    // px per frame of pull towards the cursor (gentle — just a slight gather, not a drag)
   attractEase:30,                     // pull ramps from 0 to full strength over this many px, just outside repelDistance
@@ -18947,6 +18955,7 @@ var AidaParticles=(function(){
   // (until then just the visible idle particles).
   var TOTAL=0;
   var PX,PY,VX,VY,RR,SX,SY,QX,QY,DLY,DUR,PR,P0,HX,HY,BX,BY;
+  var SPD,TWP,TWO;        // per dot: drift speed (px/frame), fade period + phase (0 = steady)
   var IDLE;               // 1 = one of the floaters the user sees while idle
   var VI=[];              // indices of those floaters
   var face=null;          // {X,Y,WT,ISD,ED,anchors} in source pixels, once loaded
@@ -18992,7 +19001,8 @@ var AidaParticles=(function(){
   function targetCount(){ return W<=P.mobileMaxWidth?P.mobileCount:Math.max(1,Math.round(W*H/P.areaPerParticle)); }
   function ease(u){ return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2; }
   function sm(a,b,x){ var t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); }
-  function randomVelocity(i){ var a=Math.random()*Math.PI*2; VX[i]=Math.cos(a)*P.speed; VY[i]=Math.sin(a)*P.speed; }
+  function dotSpeed(){ return (P.speedMin+Math.random()*(P.speedMax-P.speedMin))/60; } // px per 60fps frame
+  function randomVelocity(i){ var a=Math.random()*Math.PI*2, sp=SPD[i]||(SPD[i]=dotSpeed()); VX[i]=Math.cos(a)*sp; VY[i]=Math.sin(a)*sp; }
   function placeRandom(i){
     var r=RR[i];
     PX[i]=r+Math.random()*Math.max(0,W-2*r); PY[i]=r+Math.random()*Math.max(0,H-2*r);
@@ -19003,14 +19013,19 @@ var AidaParticles=(function(){
   // to carry over as visible floaters, each landing on a random new index so
   // the floaters later fly to points spread across the whole face.
   function alloc(total,keep){
-    var old={PX:PX,PY:PY,VX:VX,VY:VY,RR:RR};
+    var old={PX:PX,PY:PY,VX:VX,VY:VY,RR:RR,SPD:SPD,TWP:TWP,TWO:TWO};
     TOTAL=total;
     PX=new Float32Array(total); PY=new Float32Array(total); VX=new Float32Array(total); VY=new Float32Array(total);
     RR=new Float32Array(total); SX=new Float32Array(total); SY=new Float32Array(total); QX=new Float32Array(total); QY=new Float32Array(total);
     DLY=new Float32Array(total); DUR=new Float32Array(total); PR=new Float32Array(total); P0=new Float32Array(total);
     HX=new Float32Array(total); HY=new Float32Array(total); BX=new Float32Array(total); BY=new Float32Array(total);
     IDLE=new Uint8Array(total);
-    for(var i=0;i<total;i++){ RR[i]=P.sizeMin+Math.random()*(P.sizeMax-P.sizeMin); }
+    SPD=new Float32Array(total); TWP=new Float32Array(total); TWO=new Float32Array(total);
+    for(var i=0;i<total;i++){
+      RR[i]=P.sizeMin+Math.random()*(P.sizeMax-P.sizeMin);
+      SPD[i]=dotSpeed();
+      if(Math.random()<P.twinkleShare){ TWP[i]=P.twinkleMinMs+Math.random()*(P.twinkleMaxMs-P.twinkleMinMs); TWO[i]=Math.random()*TWP[i]; }
+    }
     var order=[];
     for(i=0;i<total;i++) order.push(i);
     for(i=total-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=order[i]; order[i]=order[j]; order[j]=t; }
@@ -19018,6 +19033,7 @@ var AidaParticles=(function(){
     (keep||[]).forEach(function(k,n){
       var i=order[n];
       PX[i]=old.PX[k]; PY[i]=old.PY[k]; VX[i]=old.VX[k]; VY[i]=old.VY[k]; RR[i]=old.RR[k];
+      if(old.SPD){ SPD[i]=old.SPD[k]; TWP[i]=old.TWP[k]; TWO[i]=old.TWO[k]; }
       IDLE[i]=1; VI.push(i);
     });
   }
@@ -19174,11 +19190,12 @@ var AidaParticles=(function(){
           PX[i]+=dx/d*pull; PY[i]+=dy/d*pull;
         }
       }
-      var vx=VX[i], vy=VY[i], s=Math.sqrt(vx*vx+vy*vy);
-      if(s>P.speed+1e-3){ var k=Math.max(P.speed/s,Math.pow(F.dissolveDamping,dt)); VX[i]*=k; VY[i]*=k; }
-      else if(s<P.speed-1e-3){
-        if(s<1e-3) randomVelocity(i);
-        else{ var ns=s+(P.speed-s)*(1-Math.pow(.98,dt)); VX[i]*=ns/s; VY[i]*=ns/s; }
+      // Each dot eases back to its own slow drift speed (5–15 px/s).
+      var vx=VX[i], vy=VY[i], s=Math.sqrt(vx*vx+vy*vy), sp=SPD[i]||(SPD[i]=dotSpeed());
+      if(s>sp+1e-4){ var k=Math.max(sp/s,Math.pow(F.dissolveDamping,dt)); VX[i]*=k; VY[i]*=k; }
+      else if(s<sp-1e-4){
+        if(s<1e-4) randomVelocity(i);
+        else{ var ns=s+(sp-s)*(1-Math.pow(.98,dt)); VX[i]*=ns/s; VY[i]*=ns/s; }
       }
       PX[i]+=VX[i]*dt; PY[i]+=VY[i]*dt;
       var r=RR[i];
@@ -19242,7 +19259,17 @@ var AidaParticles=(function(){
     var n=(mode==='face'||amt>.01)?TOTAL:0;
     function dot(p,x,y,r){ if(r<1.3) p.rect(x-r,y-r,2*r,2*r); else{ p.moveTo(x+r,y); p.arc(x,y,r,0,6.2832); } }
     if(!n){
-      for(a=0;a<VI.length;a++){ i=VI[a]; dot(base,PX[i],PY[i],RR[i]); }
+      // A few dots gently fade in and out (steady under reduced motion).
+      var tw=!reduced(), tnow=performance.now();
+      for(a=0;a<VI.length;a++){
+        i=VI[a];
+        if(tw&&TWP[i]){
+          var ta=P.opacity*(.12+.88*(.5+.5*Math.sin((tnow+TWO[i])/TWP[i]*6.2832)));
+          if(ta<.02) continue;
+          q=Math.min(NB-1,Math.floor(ta*NB/.95));
+          dot(DB[q]||(DB[q]=new Path2D()),PX[i],PY[i],RR[i]);
+        }else dot(base,PX[i],PY[i],RR[i]);
+      }
     }else{
       for(i=0;i<TOTAL;i++){
         var r, al, nd=ISD&&ISD[i];
@@ -20439,6 +20466,7 @@ function ensureAidaOverlay(){
     _orbHost.className='aida-launcher-orb';
     btn.appendChild(_orbHost);
     const _launcherOrb=AidaOrb.create({container:_orbHost,state:'idle',animate:false,brandColor:aidaCompanyBrandColor(),
+      company:aidaCompanySlug(),companyName:aidaCompanyName(),
       theme:document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light'});
     _launcherOrb.svg.setAttribute('aria-hidden','true');
     // Follow the app's own light/dark switch.
@@ -20453,8 +20481,9 @@ function ensureAidaOverlay(){
     const ov=document.createElement('div');
     ov.id='aida-overlay';ov.className='aida-overlay';
     aidaApplyChatAccent(ov);
-    // The AIDA page takes a soft tint of the logged-in company's colour.
-    AidaOrb.tintSurface(ov,aidaCompanyBrandColor());
+    // The AIDA screen colours for the logged-in company (AIDA_THEMES), set
+    // before the overlay is shown so there's no flash of other colours.
+    AidaOrb.applyScreenTheme(ov,aidaCompanySlug(),aidaCompanyName());
     ov.innerHTML=`
       <canvas class="aida-particles" id="aidaParticles" aria-hidden="true"></canvas>
       <div class="page-enter-fade"></div>
@@ -20646,6 +20675,8 @@ function ensureAidaOverlay(){
 // conversation. No turnId is handed to the voice player, so replies here are
 // read, not spoken.
 if(window.AidaMini) AidaMini.init({
+  // The AIDA logo in the mini chat: this company's static file for the current theme.
+  logo:()=>window.AidaOrb?'/images/AIDA_logo_'+AidaOrb.resolveTheme(aidaCompanySlug(),aidaCompanyName())+'_'+(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light')+'.svg':null,
   subtitle:'Your workspace assistant',
   welcome:{title:'How can I help today?',text:'Ask about your projects, people, attendance and more.'},
   suggestions:['What can you help me with?','What needs my attention today?','Summarise my workspace'],

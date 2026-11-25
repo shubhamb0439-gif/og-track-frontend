@@ -19,6 +19,8 @@
   'use strict';
   var A=null, el=null, scrim=null, state={busy:false, error:null, loading:false, historyAsked:false};
   var LOGO='/images/aida-logo.svg';
+  // The page can pass logo: () => url (e.g. the company's AIDA_logo_<company>_<theme>.svg).
+  function logoSrc(){ var l=A&&A.logo; if(typeof l==='function'){ try{ l=l(); }catch(e){ l=null; } } return l||LOGO; }
   var ICON={
     expand:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
     voice:'<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
@@ -69,7 +71,7 @@
     el.setAttribute('role','dialog'); el.setAttribute('aria-labelledby','amcTitle'); el.setAttribute('aria-hidden','true');
     el.innerHTML=
       '<header class="amc-head">'+
-        '<div class="amc-avatar"><img src="'+LOGO+'" alt=""></div>'+
+        '<div class="amc-avatar"><img src="'+logoSrc()+'" alt=""></div>'+
         '<div class="amc-title"><strong id="amcTitle">AIDA</strong><span>'+esc(A.subtitle||'Your workspace assistant')+'</span></div>'+
         '<div class="amc-actions">'+
           '<button type="button" class="amc-icon" data-amc="full" data-tip="Open full chat" aria-label="Open full chat">'+svg('expand')+'</button>'+
@@ -79,7 +81,7 @@
       '</header>'+
       '<div class="amc-body">'+
         '<div class="amc-empty">'+
-          '<div class="amc-hero"><img src="'+LOGO+'" alt=""></div>'+
+          '<div class="amc-hero"><img src="'+logoSrc()+'" alt=""></div>'+
           '<h2>'+esc((A.welcome&&A.welcome.title)||'How can I help today?')+'</h2>'+
           '<p>'+esc((A.welcome&&A.welcome.text)||'')+'</p>'+
           '<div class="amc-chips">'+(A.suggestions||[]).map(function(s){ return '<button type="button" class="amc-chip">'+esc(s)+'</button>'; }).join('')+'</div>'+
@@ -129,7 +131,7 @@
     var msgs=(A.getMessages()||[]).filter(function(m){ return m&&(m.role==='user'||m.role==='assistant')&&m.content; }).slice(-60);
     if(state.loading){ el.classList.remove('is-empty'); list.innerHTML='<div class="amc-loading">Loading conversation…</div>'; return; }
     el.classList.toggle('is-empty',!msgs.length&&!state.busy&&!state.error);
-    var avatar='<div class="amc-av"><img src="'+LOGO+'" alt=""></div>';
+    var avatar='<div class="amc-av"><img src="'+logoSrc()+'" alt=""></div>';
     var html=msgs.map(function(m){
       return m.role==='user'
         ? '<div class="amc-msg user"><div class="amc-bubble">'+esc(m.content).replace(/\n/g,'<br>')+'</div></div>'

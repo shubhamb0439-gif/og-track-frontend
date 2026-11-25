@@ -8,8 +8,10 @@
      var orb = AidaOrb.create({
        container,            // element the <svg> (+ its live region) goes into
        state:'disconnected', // disconnected|connecting|idle|talking|responding|error
-       theme:'light',        // light|dark — dark adds a thin outline round ring + tail
-       brandColor:'#RRGGBB', // company colour; optional (null → AIDA beige)
+       theme:'light',        // light|dark — dark = soft cream bubble, deeper orb
+       brandColor:'#RRGGBB', // company colour for the AIDA screen tokens; optional
+       company:'ogplus',    // company slug → logo colours (AIDA_THEMES); optional
+       companyName:'OG Plus',// fallback match by name; optional
        size:120,             // optional width in px (height = width*276/272);
                              // omit to size it from CSS instead
        animate:true,         // false → a still orb (launcher icon)
@@ -125,14 +127,50 @@
   // the reference/fallback for markup that sets --aida-brand without JS.
 
   // ── Markup: the flat 2D AIDA logo ─────────────────────────────────────────
-  // Charcoal speech-bubble ring + outer tail, beige inner wedge, flat charcoal
-  // orb with a thin beige line, and two flat waves (cream in front, grey
-  // behind) rolling inside the orb. No glass, gradients, glow or blur.
-  // The accent (orb line, inner wedge, spinner, ripples) follows the company
-  // colour through --aida-glow / --aida-ripple; every colour is also a plain
-  // attribute, so the SVG renders correctly with no CSS at all (the
-  // standalone /images/aida-logo.svg). CSS classes recolour it per state.
-  var FLAT={ charcoal:'#2B2A28', accent:'#D9C7A6', cream:'#EAE3D7', grey:'#8E887F', outline:'#D9D3C9' };
+  // One bubble shape (circle + outer tail, no seam), and one orb shape (the
+  // orb + its inner tail, same colour, read as one). No outlines, glass,
+  // gradients, glow or blur. Two flat waves roll inside the orb.
+  // Colours come from four tokens per company + theme (see AIDA_THEMES):
+  // --aida-bubble, --aida-orb, --aida-wave-front, --aida-wave-back. Every
+  // shape also carries its colour as a plain attribute, so the SVG renders
+  // correctly with no CSS at all (the static /images/AIDA_logo_*.svg files).
+
+  // Colours per company and theme. Add a company by adding one entry: its
+  // logo rows (light + dark) and its light-mode screen row (background,
+  // particles, labels, button icon). Dark-mode screen colours are shared by
+  // everyone (SCREEN_DARK below). Matched by slug first, then by company name;
+  // anything else — and the master admin — uses `master`.
+  var AIDA_THEMES={
+    master:{ light:{bubble:'#2B2A28',orb:'#D9C7A6',front:'#F6F1E8',back:'#8E887F'},
+             dark:{bubble:'#D9C7A6',orb:'#2B2A28',front:'#F6F1E8',back:'#D9C7A6'},
+             screen:{bgCenter:'#F7F4EF',bgEdge:'#E6E1D8',particle:'#A39B8F',line:'#D3CCC1',text:'#5F5A53',btnIcon:'#2B2A28'} },
+    ogplus:{ slugs:['ogplus'], name:/^og\s*plus/i,
+             light:{bubble:'#2B2A28',orb:'#E03A3E',front:'#FFFFFF',back:'#A11A22'},
+             dark:{bubble:'#E03A3E',orb:'#2B2A28',front:'#FFFFFF',back:'#E03A3E'},
+             screen:{bgCenter:'#FFFFFF',bgEdge:'#FBEFEF',particle:'#C98E94',line:'#EBCDD0',text:'#7A4A4F',btnIcon:'#2B2A28'} },
+    cajo:{   slugs:['cajo'], name:/^cajo/i,
+             light:{bubble:'#2B2A28',orb:'#A8D5A0',front:'#F2FAEF',back:'#7F8A7D'},
+             dark:{bubble:'#A8D5A0',orb:'#2B2A28',front:'#F2FAEF',back:'#A8D5A0'},
+             screen:{bgCenter:'#F4F6F3',bgEdge:'#E3E8E1',particle:'#94AA8F',line:'#C6D2C3',text:'#536050',btnIcon:'#2B2A28'} },
+    sitara:{ slugs:['sitara','sitaradrapes','sitara-drapes'], name:/^sitara/i,
+             light:{bubble:'#2B2A28',orb:'#C7364E',front:'#FBEFF1',back:'#7E1A2C'},
+             dark:{bubble:'#C7364E',orb:'#2B2A28',front:'#FBEFF1',back:'#C7364E'},
+             screen:{bgCenter:'#FBF6F6',bgEdge:'#F0E2E5',particle:'#B0808A',line:'#E0C8CD',text:'#6E3D47',btnIcon:'#2B2A28'} }
+  };
+  // Company slug (+ optional company name) → AIDA_THEMES key.
+  function resolveTheme(slug,name){
+    var s=String(slug||'').toLowerCase(), k;
+    for(k in AIDA_THEMES) if(AIDA_THEMES[k].slugs&&AIDA_THEMES[k].slugs.indexOf(s)>=0) return k;
+    if(name) for(k in AIDA_THEMES) if(AIDA_THEMES[k].name&&AIDA_THEMES[k].name.test(String(name).trim())) return k;
+    return 'master';
+  }
+  // Dark mode is a true inversion: the bubble takes the company colour and
+  // the orb turns charcoal. `accent` (spinner, rings) is the company colour in
+  // both themes — the orb in light mode, the bubble in dark mode.
+  function palette(key,theme){
+    var t=AIDA_THEMES[key]||AIDA_THEMES.master, d=theme==='dark', r=t[d?'dark':'light'];
+    return {bubble:r.bubble,orb:r.orb,front:r.front,back:r.back,accent:d?r.bubble:r.orb};
+  }
 
   // A long, repeating wave band (SVG user units). Translating it by exactly
   // one wavelength P loops seamlessly (see aida-flowL / aida-flowR in CSS).
@@ -148,54 +186,53 @@
   var FRONT_WAVE=waveBand(136,14,140,22,8,0);   // wavelength 140
   var BACK_WAVE=waveBand(150,12,180,18,6,1.5);  // wavelength 180
 
-  // Ring + outer tail. The tail's two inner corners run on under the ring
-  // (hidden there), so the visible joint is clean at any rotation.
+  // The bubble with its outer tail as ONE path (no seam).
+  var BUBBLE='M187.54 239.84 A124 124 0 1 1 237.68 191.50 L253 262 L215.82 249.42 Z M42 130a88 88 0 1 1 176 0a88 88 0 1 1 -176 0Z';
+  // While the tail swings (disconnected / connecting) it has to rotate on its
+  // own: then the plain ring + a separate tail in the same colour are shown.
+  // The tail's inner corners run on under the ring, so there's no seam either.
   var RING='M6 130a124 124 0 1 0 248 0a124 124 0 1 0 -248 0Z M42 130a88 88 0 1 1 176 0a88 88 0 1 1 -176 0Z';
   var TAIL_A='174.74,235.51 235.03,179.32 253,262 215.82,249.42';
-  // Inner wedge: its base runs on under the orb, so its sides meet the orb evenly.
+  // Inner tail: drawn before the orb in the orb's colour; its base runs on
+  // under the orb, so the two read as one shape.
   var TAIL_B='40,215 56.52,161.62 96.6,202.7';
+  var ORB_R=88.6;
 
-  // opts: {prefix, standalone, hit, state, label}
+  // opts: {prefix, standalone, hit, state, label, palette}
   // standalone → a still, CSS-free SVG cropped to the logo (no ripples or
-  // spinner), for <img> use.
+  // spinner), coloured from opts.palette (default: master light), for <img>.
   function markup(opts){
     opts=opts||{};
     var p=opts.prefix||'aida-';
     var sa=!!opts.standalone;
-    var C=FLAT, h=[];
+    var C=opts.palette||palette('master','light'), h=[];
+    var acc=C.accent||C.orb;
     if(sa){
       h.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 266" role="img" aria-label="AIDA">');
     }else{
       h.push('<svg class="aida-orb s-'+(opts.state||'idle')+'" viewBox="-6 -6 272 276" role="img" aria-label="'+(opts.label||LABELS[opts.state||'idle'])+'" focusable="false">');
     }
-    h.push('<defs><clipPath id="'+p+'c"><circle cx="130" cy="130" r="84.5"/></clipPath></defs>');
+    h.push('<defs><clipPath id="'+p+'c"><circle cx="130" cy="130" r="'+ORB_R+'"/></clipPath></defs>');
     h.push('<g class="shake">');
     if(!sa){
-      // Thin flat ripples (talking: inward, responding: outward).
-      for(var i=1;i<=3;i++) h.push('<circle class="rip rip'+i+'" cx="130" cy="130" r="122" fill="none" stroke="'+C.accent+'" stroke-width="1.6"/>');
-      // Dark mode outline around ring + tail as ONE shape: drawn first (2 wide,
-      // centred on the edge), the fills on top hide its inner half and every
-      // crossing, leaving a thin line round the outside only. Hidden in light.
-      h.push('<circle class="outline" cx="130" cy="130" r="124" fill="none" stroke="'+C.outline+'" stroke-width="4"/>',
-             '<g class="tailA"><polygon class="outline" points="'+TAIL_A+'" fill="none" stroke="'+C.outline+'" stroke-width="4" stroke-linejoin="round"/></g>');
+      // Thin flat rings (talking: inward, responding: outward).
+      for(var i=1;i<=3;i++) h.push('<circle class="rip rip'+i+'" cx="130" cy="130" r="122" fill="none" stroke="'+acc+'" stroke-width="1.6"/>');
+      // Ring + rotatable tail, used only while the tail swings.
+      h.push('<g class="bubbleParts"><path class="bubble" d="'+RING+'" fill="'+C.bubble+'" fill-rule="evenodd"/>',
+             '<g class="tailA"><polygon class="bubble" points="'+TAIL_A+'" fill="'+C.bubble+'"/></g></g>');
     }
+    h.push('<path class="bubble bubbleFull" d="'+BUBBLE+'" fill="'+C.bubble+'" fill-rule="evenodd"/>');
+    // Connecting spinner: a thin arc round the ring.
+    if(!sa) h.push('<circle class="spin" cx="130" cy="130" r="106" fill="none" stroke="'+acc+'" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="80 586"/>');
     h.push(
-      '<circle cx="130" cy="130" r="89" fill="'+C.charcoal+'"/>',
-      '<path class="ring" d="'+RING+'" fill="'+C.charcoal+'" fill-rule="evenodd"/>',
-      '<g class="tailA"><polygon points="'+TAIL_A+'" fill="'+C.charcoal+'"/></g>'
-    );
-    // Connecting spinner: a thin beige arc round the ring.
-    if(!sa) h.push('<circle class="spin" cx="130" cy="130" r="106" fill="none" stroke="'+C.accent+'" stroke-width="3" stroke-linecap="round" stroke-dasharray="80 586"/>');
-    h.push(
-      '<g class="tailB"><polygon class="wedge" points="'+TAIL_B+'" fill="'+C.accent+'"/></g>',
-      // Orb fill reaches the orb line's inner edge (r 85), so the inner wedge
-      // can't show through a hairline gap there. The waves stay clipped at 84.5.
-      '<circle cx="130" cy="130" r="85" fill="'+C.charcoal+'"/>',
-      '<g clip-path="url(#'+p+'c)"><g class="ribs"><g class="aida-bob">',
-        '<g class="ribB"><g class="aida-waveB"><path d="'+BACK_WAVE+'" fill="'+C.grey+'"/></g></g>',
-        '<g class="ribA"><g class="aida-waveA"><path d="'+FRONT_WAVE+'" fill="'+C.cream+'"/></g></g>',
-      '</g></g></g>',
-      '<circle class="orbLine" cx="130" cy="130" r="86.5" fill="none" stroke="'+C.accent+'" stroke-width="3"/>'
+      '<g class="orbBody">',
+        '<g class="tailB"><polygon class="orbFill wedge" points="'+TAIL_B+'" fill="'+C.orb+'"/></g>',
+        '<circle class="orbFill" cx="130" cy="130" r="'+ORB_R+'" fill="'+C.orb+'"/>',
+        '<g clip-path="url(#'+p+'c)"><g class="ribs"><g class="aida-bob">',
+          '<g class="ribB"><g class="aida-waveB"><path class="waveBack" d="'+BACK_WAVE+'" fill="'+C.back+'"/></g></g>',
+          '<g class="ribA"><g class="aida-waveA"><path class="waveFront" d="'+FRONT_WAVE+'" fill="'+C.front+'"/></g></g>',
+        '</g></g></g>',
+      '</g>'
     );
     if(opts.hit) h.push('<circle class="aida-orb-hit" cx="130" cy="130" r="89" fill="transparent"/>');
     h.push('</g></svg>');
@@ -209,6 +246,7 @@
     var state=STATES.indexOf(o.state)>=0?o.state:'idle';
     var shown=state;          // the class actually on the svg ('reset' for one frame on restarts)
     var dark=o.theme==='dark';
+    var companyKey=resolveTheme(o.company,o.companyName); // which AIDA_THEMES palette
     var brand=null;
     var live=false;
     var animate=o.animate!==false;
@@ -234,6 +272,14 @@
       if(live) cls.push('aida-orb--live');
       if(!animate) cls.push('aida-orb--static');
       svg.setAttribute('class',cls.join(' '));
+      // The company's four colours for the current theme (CSS crossfades them).
+      var pal=palette(companyKey,dark?'dark':'light');
+      svg.style.setProperty('--aida-bubble',pal.bubble);
+      svg.style.setProperty('--aida-orb',pal.orb);
+      svg.style.setProperty('--aida-wave-front',pal.front);
+      svg.style.setProperty('--aida-wave-back',pal.back);
+      svg.style.setProperty('--aida-accent',pal.accent);
+      svg.setAttribute('data-company',companyKey);
     }
 
     function setState(next,opts){
@@ -257,6 +303,8 @@
     }
 
     function setTheme(t){ dark=t==='dark'; paint(); }
+    // Company changed (slug, optional name): pick its palette.
+    function setCompany(slug,name){ companyKey=resolveTheme(slug,name); paint(); }
 
     function setBrandColor(hex){
       brand=normalizeBrandColor(hex);
@@ -289,6 +337,8 @@
       setState:setState,
       getState:function(){ return state; },
       setTheme:setTheme,
+      setCompany:setCompany,
+      getCompany:function(){ return companyKey; },
       setBrandColor:setBrandColor,
       setLevel:setLevel,
       // Announce any text (e.g. a reply) through the orb's aria-live region.
@@ -298,18 +348,15 @@
   }
 
   // ── AIDA screen colours by company ────────────────────────────────────────
-  // Every token is derived from the normalised company colour (the same one
-  // the orb uses) and written as plain hex, so CSS, the particle canvas
-  // (getComputedStyle) and old browsers without color-mix() all read the same
-  // values. Light = soft tint, dark = deep brand; the page's CSS picks the set
-  // that matches the AIDA sun/moon toggle.
-  //   --aida-{l|d}-bg-center, -bg-edge    background radial gradient
-  //   --aida-{l|d}-particle, -particle-line   particle dots / links
-  //   --aida-{l|d}-text                    footer, labels
-  //   --aida-{l|d}-btn-bg, -btn-border, -btn-icon   top-right buttons
-  //   --aida-{l|d}-panel                   modal / card surface
-  var W='#FFFFFF';
-  var SURFACE_KEYS=['bg-center','bg-edge','particle','particle-line','text','btn-bg','btn-border','btn-icon','panel'];
+  // The screen around the logo (background, particles, footer text, top-right
+  // buttons) comes from the same AIDA_THEMES table: light mode is the
+  // company's soft tint (its `screen` row), dark mode is one neutral warm
+  // near-black for everyone (SCREEN_DARK) — only the logo carries the colour.
+  // applyScreenTheme() writes both sets on the AIDA root as --aida-l-* and
+  // --aida-d-*; the page's CSS (.aida-surface--branded) picks one by the
+  // sun/moon toggle, and the particle canvas reads them via getComputedStyle.
+  var SCREEN_DARK={bgCenter:'#1E1D1B',bgEdge:'#0C0C0B',particle:'#5E5953',line:'#2E2C29',text:'#A8A197',btnIcon:'#EFE9DF'};
+  var SCREEN_KEYS=['bg-center','bg-edge','particle','particle-line','text','btn-bg','btn-border','btn-icon','panel'];
 
   function luminance(hex){
     var c=hexToRgb(hex).map(toLin);
@@ -319,61 +366,34 @@
     var x=luminance(a), y=luminance(b);
     return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
   }
-  // Darken (light mode) or lighten (dark mode) `fg` in OKLCH, hue and chroma
-  // kept, until it reaches `min` contrast against every colour in `bgs`.
-  function ensureContrast(fg,bgs,min,darken){
-    var c=rgbToOklch(hexToRgb(fg)), hex=fg;
-    for(var i=0;i<100&&bgs.some(function(b){ return contrastRatio(hex,b)<min; });i++){
-      c[0]=Math.max(0,Math.min(1,c[0]+(darken?-0.01:0.01)));
-      hex=oklchToHex(c[0],c[1],c[2]);
+
+  // Company key + theme → the screen tokens (CSS names without the prefix).
+  function screenTokens(key,theme){
+    var t=AIDA_THEMES[key]&&AIDA_THEMES[key].screen?AIDA_THEMES[key]:AIDA_THEMES.master;
+    if(theme==='dark'){
+      var d=SCREEN_DARK;
+      return {'bg-center':d.bgCenter,'bg-edge':d.bgEdge,'particle':d.particle,'particle-line':d.line,'text':d.text,
+              'btn-bg':'transparent','btn-border':'rgba(255,255,255,.18)','btn-icon':d.btnIcon,'panel':d.bgCenter};
     }
-    return hex;
+    var l=t.screen;
+    return {'bg-center':l.bgCenter,'bg-edge':l.bgEdge,'particle':l.particle,'particle-line':l.line,'text':l.text,
+            'btn-bg':'#FFFFFF','btn-border':'rgba(43,42,40,.15)','btn-icon':l.btnIcon,'panel':l.bgCenter};
   }
 
-  function surfaceTokens(brand){
-    var m=function(p,other){ return mixOklch(brand,other,p); };
-    var l={
-      'bg-center':m(.04,W), 'bg-edge':m(.14,W),
-      'particle':m(.55,'#9A9A9A'), 'particle-line':m(.25,W),
-      'text':m(.45,'#3A3A3A'),
-      'btn-bg':W, 'btn-icon':m(.60,'#2B2A28')
-    };
-    l['btn-border']=l['particle-line'];
-    l['panel']=l['bg-center'];
-    var d={
-      'bg-center':m(.35,'#141414'), 'bg-edge':m(.15,'#0E0E0E'),
-      'particle':m(.70,'#808080'), 'particle-line':m(.35,'#1A1A1A'),
-      'text':m(.20,'#EDEDED'),
-      'btn-bg':'transparent', 'btn-border':m(.45,'#2A2A2A'), 'btn-icon':m(.15,'#F2F2F2')
-    };
-    d['panel']=d['bg-center'];
-    // Readability: footer text AA 4.5:1, button icons 3:1, on both ends of
-    // the gradient (dark buttons are transparent → checked against the page).
-    var lBg=[l['bg-center'],l['bg-edge']], dBg=[d['bg-center'],d['bg-edge']];
-    l['text']=ensureContrast(l['text'],lBg,4.5,true);
-    l['btn-icon']=ensureContrast(l['btn-icon'],[l['btn-bg']],3,true);
-    d['text']=ensureContrast(d['text'],dBg,4.5,false);
-    d['btn-icon']=ensureContrast(d['btn-icon'],dBg,3,false);
-    return {light:l,dark:d};
-  }
-
-  // Applies (or, for no/invalid colour, clears) the company palette on the
-  // AIDA root `el` and toggles aida-surface--branded. Returns the normalised
-  // brand colour or null.
-  function tintSurface(el,hex){
+  // Applies the company's screen colours (both themes) to the AIDA root `el`.
+  // Company resolved like the logo (slug, then name; unknown → master).
+  // Returns the AIDA_THEMES key used.
+  function applyScreenTheme(el,slug,name){
     if(!el) return null;
-    var b=normalizeBrandColor(hex);
-    SURFACE_KEYS.forEach(function(k){ el.style.removeProperty('--aida-l-'+k); el.style.removeProperty('--aida-d-'+k); });
-    el.style.removeProperty('--aida-brand');
-    if(!b){ el.classList.remove('aida-surface--branded'); return null; }
-    var t=surfaceTokens(b);
-    el.style.setProperty('--aida-brand',b);
-    SURFACE_KEYS.forEach(function(k){
-      el.style.setProperty('--aida-l-'+k,t.light[k]);
-      el.style.setProperty('--aida-d-'+k,t.dark[k]);
+    var key=resolveTheme(slug,name);
+    var l=screenTokens(key,'light'), d=screenTokens(key,'dark');
+    SCREEN_KEYS.forEach(function(k){
+      el.style.setProperty('--aida-l-'+k,l[k]);
+      el.style.setProperty('--aida-d-'+k,d[k]);
     });
     el.classList.add('aida-surface--branded');
-    return b;
+    el.setAttribute('data-aida-company',key);
+    return key;
   }
 
   window.AidaOrb={
@@ -382,6 +402,8 @@
     normalizeBrandColor:normalizeBrandColor,
     mixOklch:mixOklch,
     contrastRatio:contrastRatio,
+    screenTokens:screenTokens,
+    applyScreenTheme:applyScreenTheme,
     // The orb's five company-colour tokens for a raw company colour, or null
     // (no/invalid colour → keep the AIDA beige defaults). Used by AidaMorph.
     brandTokens:function(hex){
@@ -390,9 +412,10 @@
       Object.keys(BRAND_MIX).forEach(function(k){ t[k]=mixOklch(b,BRAND_MIX[k][1],BRAND_MIX[k][0]); });
       return t;
     },
-    surfaceTokens:surfaceTokens,
-    tintSurface:tintSurface,
     waveBand:waveBand,
+    THEMES:AIDA_THEMES,
+    resolveTheme:resolveTheme,
+    palette:palette,
     STATES:STATES.slice()
   };
 })();
