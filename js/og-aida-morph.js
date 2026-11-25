@@ -1,49 +1,57 @@
 /* ============================================================================
    AidaMorph — the AIDA screen around the orb (styles: css/og-aida-morph.css)
    ----------------------------------------------------------------------------
-   Reuses the existing AidaOrb and company colours; adds:
-     • the morph container: round (rest) → pill → capsule → card, per state;
-     • reply cards (text mode): open from the orb, glide to the next free slot,
-       draggable (pointer + keyboard), max 4, Copy / Close, session-only;
-     • the top-left "AIDA" wordmark + status pill;
-     • the top-centre "Show text / Voice only" switch (persisted per user).
+   The orb itself shows listening / thinking / replying (js/og-aida-orb.js).
+   This adds the reply cards ("quick drop-off"):
+     • when AIDA starts replying the logo shrinks (~36 %) to the left edge of
+       a card that opens around it in the centre, with the full reply text;
+     • after ~1.5 s the card detaches and glides by itself to the next free
+       side slot (right column, then top-left), 600 → 400 px, and the logo
+       grows back in the centre — AIDA keeps speaking there;
+     • Esc (wired by the page) stops her while she speaks;
+     • pinned cards: drag (pointer) / arrow keys, Copy / Close, Escape or
+       Delete closes; when every slot is taken new cards stack (12 px offset,
+       max 4 levels) and covered cards blur; max 10, session only;
+     • under 640 px: no dragging, the reply card is a bottom sheet.
+   Also keeps the (optional) top-left wordmark + status pill and the
+   "Show text / Voice only" switch.
 
      var m = AidaMorph.create({
        overlay,        // the AIDA screen root (#aida-overlay)
-       anchor,         // element whose centre is the orb's centre (#orbitWrap)
-       orbHost,        // element wrapping the orb button — scaled/moved (#logoContainer)
-       orbSizeEl,      // the orb button — its width is the orb's rest size (#logoBtn)
+       anchor,         // element whose centre is the orb's centre (#orbitWrap);
+                       //   the centre card opens inside it, behind the orb
+       orbHost,        // element wrapping the orb button — shrunk / moved (#logoContainer)
+       orbSizeEl,      // the orb button
        userKey(),      // → string, for the per-user reply-mode setting
-       getVoiceLevel(),// optional → 0…1 level of AIDA's playing voice
        announce(text), // optional → aria-live announcement of a reply
+       onStop(),       // m.stop() (Esc) → stop AIDA's audio
        topReserve,     // px kept free at the top (the top-right buttons), default 68
        showChrome      // false → no wordmark/status pill and no reply-mode switch
                        //         (replies are then always shown as text cards)
      });
-     m.setState('talking');            // disconnected|connecting|idle|talking|thinking|responding|error
-     m.setState('error',{message});     // error text (default "Didn't catch that. Hold Space and try again.")
-     m.setLevel(0.4);                   // live mic level while talking (null = off)
-     m.getReplyMode();                  // 'text' | 'voice'
-     var card = m.showReply(text);      // text card: {el, setText, appendText, close}
-     m.flush();                         // a card waiting in the centre glides away now
+     m.setState('responding');          // disconnected|connecting|idle|talking|thinking|responding|error
+                                        // ('responding' = AIDA's audio is playing)
+     var card = m.showReply(text,{audio:true}); // {el, setText, appendText, close}
+                                        // audio:true → the card waits for her voice (≤ 8 s)
+     m.stop();                          // Esc: onStop() while she speaks
+     m.flush();                         // the centre card leaves now (Space pressed)
      m.clearCards();                    // logout / disconnect
+     m.getReplyMode();                  // 'text' | 'voice'
      m.setBrandColor(hex);              // company colour (null = AIDA beige)
    ============================================================================ */
 (function(){
   'use strict';
 
-  var EASE='cubic-bezier(.65,0,.35,1)';
-  var ORB_MINI=72, ORB_INSET=24, GUTTER=ORB_INSET+ORB_MINI+16; // content starts right of the mini orb
-  var SHAPES={            // [width, height, radius]; null = rest (the orb itself)
-    disconnected:null, connecting:null, idle:null,
-    talking:[560,96,48], thinking:[220,96,48], voice:[560,96,48], error:[560,96,48]
+  var CARD={
+    openW:600, pinW:400,
+    logoX:-240, logoY:-6, logoScale:.36, // the logo inside the open card
+    openMs:1500,      // the open card leaves after this
+    margin:16, gap:16, right:24,
+    stackStep:12, stackLevels:4, max:10, smallMax:640,
+    audioWait:8000    // a card waiting for audio shows anyway after this
   };
-  var CARD={ dockW:600, dockMinH:200, radius:28, floatW:380, margin:16, gap:16, right:24,
-             holdMs:1000, glideMs:750, max:4, smallMax:640 };
   var STATUS={ disconnected:'Offline', connecting:'Connecting…', idle:'Ready', talking:'Listening',
                thinking:'Thinking', responding:'Speaking', error:"Didn't catch that" };
-  var ERROR_TEXT="Didn't catch that. Hold Space and try again.";
-  var BARS=30;
 
   function el(tag,cls,html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
   function reduced(){ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -53,7 +61,9 @@
     copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
     check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
     close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-    grip:'<svg viewBox="0 0 24 8" aria-hidden="true"><circle cx="6" cy="4" r="1.6"/><circle cx="12" cy="4" r="1.6"/><circle cx="18" cy="4" r="1.6"/></svg>'
+    newtab:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    expand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M20 4l-6 6"/><path d="M4 20l6-6"/></svg>',
+    collapse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10h5"/><path d="M14 10V5"/><path d="M10 14H5"/><path d="M10 14v5"/><path d="M14 10l6-6"/><path d="M10 14l-6 6"/></svg>'
   };
 
   function create(o){
@@ -69,8 +79,8 @@
     modeSw.setAttribute('role','radiogroup'); modeSw.setAttribute('aria-label','How AIDA replies');
     modeSw.innerHTML='<button type="button" role="radio" data-mode="text"><span aria-hidden="true">Aa</span> Show text</button>'+
                      '<button type="button" role="radio" data-mode="voice"><span aria-hidden="true">🔈</span> Voice only</button>';
-    // Cards live in their own layer: above the stage, under the top-right
-    // buttons and under the Messages screen.
+    // Pinned cards live in their own layer: above the stage, under the
+    // top-right buttons and under the Messages screen.
     var layer=el('div','amx-layer');
     ov.appendChild(layer);
     var chrome=o.showChrome!==false;
@@ -101,147 +111,65 @@
     });
     syncMode();
 
-    // ── Morph container ───────────────────────────────────────────────────
-    var morph=el('div','aida-morph is-rest');
-    morph.setAttribute('aria-hidden','true');
-    var you='', wave='';
-    for(var i=0;i<BARS;i++){
-      var dur=(.32+Math.random()*.38).toFixed(2), del=(-Math.random()*.7).toFixed(2), w=(.55+Math.random()*.45).toFixed(2);
-      you+='<i style="animation-duration:'+dur+'s;animation-delay:'+del+'s;--bar-weight:'+w+'"></i>';
-      var hgt=(30+70*Math.sin(Math.PI*(i+.5)/BARS)).toFixed(1);
-      wave+='<i style="height:'+hgt+'%;animation-delay:'+(-(i*0.055)).toFixed(3)+'s"></i>';
-    }
-    morph.innerHTML=
-      '<span class="ring"></span><span class="ring"></span>'+
-      '<div class="amx-pane" data-pane="talking"><div class="you-bars">'+you+'</div></div>'+
-      '<div class="amx-pane" data-pane="thinking"><div class="dots"><i></i><i></i><i></i></div></div>'+
-      '<div class="amx-pane" data-pane="voice"><div class="aida-wave">'+wave+'</div><span class="amx-voice-label">Speaking</span></div>'+
-      '<div class="amx-pane" data-pane="error"><span class="amx-err-line"></span><span class="amx-err-text"></span></div>';
-    morph.style.setProperty('--amx-gutter',GUTTER+'px');
-    anchor.insertBefore(morph,anchor.firstChild);
-    var errText=morph.querySelector('.amx-err-text');
     orbHost.classList.add('amx-orb-host');
-
-    function orbSize(){ return (orbSizeEl&&orbSizeEl.offsetWidth)||200; }
     function vw(){ return ov.clientWidth||window.innerWidth; }
     function vh(){ return ov.clientHeight||window.innerHeight; }
-
-    var state='disconnected', shape='rest', pane=null, shapeTimer=null, paneTimer=null;
-    var docked=null; // the reply card currently sitting in the centre
-
-    // The shape the container should have right now.
-    function wantedShape(){
-      if(docked) return 'card';
-      if(state==='responding') return replyMode==='voice'&&!replyIsText?'voice':'rest';
-      return SHAPES[state]?state:'rest';
-    }
-    var replyIsText=false; // the current reply is shown as a card (text mode / no audio)
-    var replyMode=mode;    // mode locked when a reply starts — a switch mid-reply applies to the next one
-    function dims(sh){
-      var maxW=vw()-32;
-      if(sh==='card'){ return [Math.min(CARD.dockW,maxW), docked?docked.dockH:CARD.dockMinH, CARD.radius]; }
-      var d=SHAPES[sh];
-      return [Math.min(d[0],maxW),d[1],d[2]];
-    }
-    function applyShape(sh){
-      shape=sh;
-      var rest=sh==='rest', s=orbSize();
-      morph.classList.toggle('is-rest',rest);
-      morph.classList.toggle('is-voice-reply',sh==='voice');
-      morph.setAttribute('data-shape',sh);
-      if(rest){
-        morph.style.width=s+'px'; morph.style.height=s+'px'; morph.style.borderRadius=(s/2)+'px';
-        orbHost.style.transform='';
-      }else{
-        var d=dims(sh);
-        morph.style.width=d[0]+'px'; morph.style.height=d[1]+'px'; morph.style.borderRadius=d[2]+'px';
-        var k=ORB_MINI/s, dx=-d[0]/2+ORB_INSET+ORB_MINI/2;
-        orbHost.style.transform='translate('+dx.toFixed(1)+'px,0) scale('+k.toFixed(4)+')';
-      }
-    }
-    function showPane(name){
-      morph.querySelectorAll('.amx-pane').forEach(function(p){ p.classList.toggle('is-shown',p.getAttribute('data-pane')===name); });
-      pane=name;
-    }
-    // Content fades out → shape changes → new content fades in, so text
-    // never squashes mid-morph.
-    function render(){
-      var sh=wantedShape();
-      var nextPane=(sh==='talking'||sh==='thinking'||sh==='voice'||sh==='error')?sh:null;
-      if(sh===shape&&nextPane===pane) return;
-      clearTimeout(shapeTimer); clearTimeout(paneTimer);
-      var hadPane=!!pane&&pane!==nextPane;
-      if(hadPane) showPane(null);
-      var wait=hadPane&&!reduced()?150:0;
-      shapeTimer=setTimeout(function(){
-        applyShape(sh);
-        if(nextPane) paneTimer=setTimeout(function(){ showPane(nextPane); },reduced()?0:20);
-      },wait);
-      syncLevelLoop();
-    }
-    function setStatus(s){
-      var key=s==='responding'?'responding':s;
-      statusEl.setAttribute('data-s',key);
-      statusText.textContent=STATUS[key]||'';
-    }
-
-    // ── Live levels ───────────────────────────────────────────────────────
-    var levelRaf=0;
-    function setLevel(v){
-      if(v==null){ morph.classList.remove('has-level'); morph.style.removeProperty('--level'); return; }
-      morph.classList.add('has-level');
-      morph.style.setProperty('--level',clamp(+v||0,0,1).toFixed(3));
-    }
-    function syncLevelLoop(){
-      var want=o.getVoiceLevel&&wantedShape()==='voice'&&!reduced();
-      if(want&&!levelRaf){
-        (function tick(){
-          var lv=null; try{ lv=o.getVoiceLevel(); }catch(e){}
-          if(lv!=null) morph.style.setProperty('--voice-level',clamp(lv*4,0,1).toFixed(3));
-          levelRaf=requestAnimationFrame(tick);
-        })();
-      }else if(!want&&levelRaf){ cancelAnimationFrame(levelRaf); levelRaf=0; morph.style.removeProperty('--voice-level'); }
-    }
-
-    function setState(s,opts){
-      if(!STATUS[s]) return;
-      if(s==='responding'&&state!=='responding') replyMode=mode;
-      state=s;
-      if(s==='error') errText.textContent=(opts&&opts.message)||ERROR_TEXT;
-      if(s!=='responding') replyIsText=false;
-      setStatus(s);
-      render();
-    }
-
-    // ── Reply cards ───────────────────────────────────────────────────────
-    var cards=[];       // floating cards, oldest first
-    var zTop=10;
     function small(){ return vw()<CARD.smallMax; }
     function anchorCentre(){
+      // The logo's resting centre (its shrink is a transform on orbHost,
+      // inside the anchor, so this never moves with it).
       var a=anchor.getBoundingClientRect(), r=ov.getBoundingClientRect();
       return { x:a.left-r.left+a.width/2, y:a.top-r.top+a.height/2 };
     }
+
+    var state='disconnected';
+    function setStatus(s){
+      statusEl.setAttribute('data-s',s);
+      statusText.textContent=STATUS[s]||'';
+    }
+
+    // ── Reply cards ───────────────────────────────────────────────────────
+    var active=null;   // the reply card in the centre (pending / open)
+    var cards=[];      // pinned cards, oldest first
+    var zTop=10;
+
     function buildCard(text){
-      var c={ text:text||'', ts:new Date(), x:0, y:0, w:0, h:0, px:null, py:null, floating:false, closed:false };
+      var c={ text:text||'', ts:new Date(), x:0, y:0, w:0, h:0, px:null, py:null,
+              phase:'new', closed:false, slot:null, timers:[] };
       var root=el('div','amx-card');
       root.setAttribute('role','region'); root.setAttribute('aria-label','AIDA reply'); root.tabIndex=0;
       root.innerHTML=
-        '<div class="amx-card-grip" aria-hidden="true">'+ICON.grip+'</div>'+
-        '<div class="amx-card-head"><span class="amx-card-label">AIDA <span class="amx-card-time">· '+timeLabel(c.ts)+'</span></span>'+
+        '<div class="amx-card-head"><span class="amx-card-label"><i class="amx-dot" aria-hidden="true"></i>AIDA<span class="amx-card-time"> · '+timeLabel(c.ts)+'</span></span>'+
         '<span class="amx-card-actions"><button type="button" class="amx-card-btn" data-act="copy" aria-label="Copy reply">'+ICON.copy+'</button>'+
+        // Website replies only (.has-url-preview): open it in a new tab /
+        // expand the card to use the site right here.
+        '<button type="button" class="amx-card-btn amx-web-btn" data-act="newtab" aria-label="Open website in a new tab" title="Open in a new tab">'+ICON.newtab+'</button>'+
+        '<button type="button" class="amx-card-btn amx-web-btn" data-act="expand" aria-label="Expand website" title="Expand">'+ICON.expand+'</button>'+
         '<button type="button" class="amx-card-btn" data-act="close" aria-label="Close reply">'+ICON.close+'</button></span></div>'+
-        '<div class="amx-text"></div>';
+        '<div class="amx-text"></div>'+
+        '<div class="amx-media"></div>'+ // a website preview goes here (the page's appendAidaUrlPreview)
+        // Resize handles on all four corners (shown on website cards).
+        '<span class="amx-rz" data-corner="nw" aria-hidden="true"></span><span class="amx-rz" data-corner="ne" aria-hidden="true"></span>'+
+        '<span class="amx-rz" data-corner="sw" aria-hidden="true"></span><span class="amx-rz" data-corner="se" aria-hidden="true"></span>';
       c.el=root; c.textEl=root.querySelector('.amx-text');
+      [].forEach.call(root.querySelectorAll('.amx-rz'),function(h){
+        h.addEventListener('pointerdown',function(e){ startResize(c,h.getAttribute('data-corner'),e); });
+      });
       c.textEl.textContent=c.text;
       root.addEventListener('click',function(e){
         var b=e.target.closest('[data-act]'); if(!b) return;
-        if(b.getAttribute('data-act')==='close') closeCard(c);
+        var act=b.getAttribute('data-act');
+        if(act==='close') closeCard(c);
+        else if(act==='newtab'){ var u=previewUrl(c); if(u) window.open(u,'_blank','noopener'); }
+        else if(act==='expand') toggleExpand(c);
         else copyCard(c,b);
       });
       root.addEventListener('pointerdown',function(e){ onPointerDown(c,e); });
       root.addEventListener('keydown',function(e){ onCardKey(c,e); });
       return c;
     }
+    function later(c,fn,ms){ var t=setTimeout(fn,ms); c.timers.push(t); return t; }
+    function clearTimers(c){ c.timers.forEach(clearTimeout); c.timers=[]; }
     function copyCard(c,btn){
       var txt=c.textEl.innerText||c.text;
       var done=function(){ btn.innerHTML=ICON.check; btn.setAttribute('aria-label','Copied'); setTimeout(function(){ btn.innerHTML=ICON.copy; btn.setAttribute('aria-label','Copy reply'); },1400); };
@@ -258,47 +186,36 @@
     }
     function measure(c,width,cls){
       var clone=c.el.cloneNode(true);
+      // Never load a website a second time just to measure the card.
+      [].forEach.call(clone.querySelectorAll('iframe'),function(f){ f.removeAttribute('src'); });
       clone.className='amx-card amx-measure '+(cls||'');
       clone.style.width=width+'px'; clone.style.transform='none'; clone.style.height='';
       layer.appendChild(clone);
       var h=clone.offsetHeight; clone.remove(); return h;
     }
-    function place(c){ c.el.style.transform='translate('+Math.round(c.x)+'px,'+Math.round(c.y)+'px)'; }
+    function place(c){
+      c.el.style.setProperty('--tx',Math.round(c.x)+'px');
+      c.el.style.setProperty('--ty',Math.round(c.y)+'px');
+    }
     function savePct(c){ c.px=c.x/vw(); c.py=c.y/vh(); }
-
-    // Docked: the card sits in the morph's content area (right of the mini orb).
-    function dockRect(c){
-      var ctr=anchorCentre(), W=Math.min(CARD.dockW,vw()-32), H=c.dockH;
-      return { x:ctr.x-W/2+GUTTER-12, y:ctr.y-H/2, w:W-GUTTER+12, h:H };
-    }
-    function layoutDocked(){
-      if(!docked) return;
-      var c=docked;
-      var innerW=Math.min(CARD.dockW,vw()-32)-GUTTER+12;
-      c.dockH=clamp(measure(c,innerW,'is-docked'),CARD.dockMinH,Math.round(vh()*.5));
-      var r=dockRect(c);
-      c.x=r.x; c.y=r.y; c.w=r.w;
-      c.el.style.width=r.w+'px'; c.el.style.height=r.h+'px';
-      place(c);
-      if(shape==='card') applyShape('card');
+    // Sets classes/position with no transition, for one frame.
+    function jump(c,fn){
+      c.el.classList.add('no-glide'); fn(); void c.el.offsetWidth;
+      requestAnimationFrame(function(){ c.el.classList.remove('no-glide'); });
     }
 
-    function showReply(text){
-      replyIsText=true;
-      if(docked) detach(docked,true); // a previous centre card leaves first
+    // ── The reply card in the centre ──────────────────────────────────────
+    function showReply(text,opts){
+      opts=opts||{};
+      if(active) pin(active); // a previous card leaves first
       var c=buildCard(text);
-      c.el.classList.add('is-docked');
-      c.el.style.zIndex=++zTop;
+      c.phase='pending';
+      c.el.classList.add('is-pending');
       layer.appendChild(c.el);
-      docked=c;
-      c.el.style.transition='none';
-      layoutDocked();
-      void c.el.offsetWidth;
-      c.el.style.transition='';
-      render();
-      requestAnimationFrame(function(){ c.el.classList.add('is-in'); });
+      active=c;
       if(o.announce) try{ o.announce(text); }catch(e){}
-      c.holdTimer=setTimeout(function(){ if(docked===c) detach(c,true); },(reduced()?0:600)+CARD.holdMs+250);
+      if(!opts.audio||state==='responding') present(c);
+      else later(c,function(){ if(active===c&&c.phase==='pending') present(c); },CARD.audioWait);
       return handle(c);
     }
     function handle(c){
@@ -310,58 +227,271 @@
       };
     }
     function reflow(c){
-      if(c===docked) layoutDocked();
-      else if(c.floating){ c.h=c.el.offsetHeight; clampCard(c); place(c); }
+      if(c===active&&c.phase==='open') updateCovered();
+      else if(c.phase==='pinned'){ c.h=c.el.offsetHeight; clampCard(c); place(c); updateCovered(); }
     }
-
-    // Glide (or jump, when dragged) from the centre to a floating spot.
-    function detach(c,glide){
-      if(c!==docked) return;
-      clearTimeout(c.holdTimer);
-      docked=null;
-      c.floating=true;
-      var floatW=small()?vw()-16:Math.min(CARD.floatW,vw()-2*CARD.margin);
-      c.h=measure(c,floatW,'is-floating');
-      c.w=floatW;
-      if(glide){
-        var spot=findSpot(c);
-        c.x=spot.x; c.y=spot.y;
+    function openWidth(){ return Math.min(CARD.openW,vw()-32); }
+    // The logo shrinks to the left edge of a card that opens around it.
+    function present(c){
+      if(c.closed||c.phase!=='pending') return;
+      c.phase='open';
+      clearTimers(c);
+      c.el.classList.remove('is-pending');
+      if(small()){
+        // Phones: a bottom sheet; the logo stays as it is.
+        var W=vw(), H=vh();
+        c.w=W-16; c.el.style.width=c.w+'px';
+        c.el.classList.add('is-sheet','is-open');
+        c.h=Math.min(c.el.offsetHeight,Math.round(H*.5));
+        c.x=8; c.y=Math.max(CARD.margin,H-c.h-8);
+        jump(c,function(){ place(c); });
+      }else{
+        anchor.insertBefore(c.el,anchor.firstChild); // behind the logo
+        c.el.classList.add('is-open');
+        c.el.style.width=openWidth()+'px';
+        ov.classList.add('amx-card-open');
+        // Logo + open card above the pinned cards' layer (inline: the pages'
+        // own #aida-overlay .orbit-wrap rule would win over a class rule).
+        anchor.style.zIndex='45';
+        orbHost.classList.add('amx-mini');
+        orbHost.style.transform='translate('+CARD.logoX+'px,'+CARD.logoY+'px) scale('+CARD.logoScale+')';
       }
-      c.el.classList.remove('is-docked');
-      c.el.classList.add('is-floating');
-      c.el.classList.toggle('is-sheet',small());
-      c.el.style.height='';
-      c.el.style.width=floatW+'px';
-      if(!glide) c.el.classList.add('no-glide');
-      place(c);
-      if(!glide) requestAnimationFrame(function(){ c.el.classList.remove('no-glide'); });
-      cards.push(c);
+      // In the centre the card stays behind the logo (CSS z-index 0); only
+      // the phone sheet stacks in the card layer.
+      if(c.el.parentNode===layer) c.el.style.zIndex=++zTop;
       syncSheets();
-      while(cards.filter(function(k){ return !k.closed; }).length>CARD.max) closeCard(cards.find(function(k){ return !k.closed&&k!==c; }));
-      savePct(c);
-      render(); // the morph returns to rest; the orb grows back
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(!c.closed) c.el.classList.add('is-in'); updateCovered(); }); });
+      later(c,function(){ pin(c); },CARD.openMs+(reduced()?0:600));
     }
-    function flush(){ if(docked) detach(docked,true); }
+    // Where the open card is, in screen (overlay) coordinates.
+    function openRect(c){
+      if(c.el.parentNode===layer) return rectOf(c);
+      var ctr=anchorCentre(), w=c.el.offsetWidth||openWidth(), h=c.el.offsetHeight;
+      return { x:ctr.x-w/2, y:ctr.y-h/2, w:w, h:h };
+    }
 
+    // Card → pinned slot (it glides there by itself; the logo grows back).
+    function pin(c){
+      if(c.closed||c.phase==='pinned') return;
+      var wasPending=c.phase==='pending', fromCentre=c.el.parentNode!==layer;
+      clearTimers(c);
+      var from=fromCentre?openRect(c):null;
+      if(active===c){ active=null; releaseLogo(); }
+      c.phase='pinned';
+      var sm=small();
+      c.w=sm?vw()-16:Math.min(CARD.pinW,vw()-2*CARD.margin);
+      c.h=measure(c,c.w,'is-pinned'+(sm?' is-sheet':''));
+      var spot=findSlot(c);
+      c.el.style.zIndex=++zTop;
+      if(fromCentre){
+        // Same spot on screen, now in the card layer (no transition)…
+        layer.appendChild(c.el);
+        c.el.classList.add('no-glide');
+        c.el.classList.remove('is-open');
+        c.el.classList.add('is-pinned','is-in','is-from-centre');
+        c.el.style.width=from.w+'px';
+        c.x=from.x; c.y=from.y; place(c);
+        void c.el.offsetWidth;
+        c.el.classList.remove('no-glide','is-from-centre');
+      }
+      var apply=function(){
+        c.el.classList.remove('is-open','is-pending');
+        c.el.classList.add('is-pinned','is-in');
+        c.el.classList.toggle('is-sheet',sm);
+        c.el.style.width=c.w+'px';
+        c.x=spot.x; c.y=spot.y; place(c);
+      };
+      // …then the glide (600 → 400 px) to its slot.
+      if(wasPending) jump(c,apply); else apply();
+      cards.push(c);
+      savePct(c);
+      // Keep at most 10 (the oldest goes, silently).
+      while(cards.length>CARD.max) closeCard(cards[0],true);
+      syncSheets();
+      updateCovered();
+    }
+    function releaseLogo(){
+      ov.classList.remove('amx-card-open');
+      anchor.style.zIndex='';
+      orbHost.classList.remove('amx-mini');
+      orbHost.style.transform='';
+    }
+    function flush(){ if(active) pin(active); }
+
+    // ── Website replies: open in a new tab / expand in place ──────────────
+    function previewUrl(c){
+      var f=c.el.querySelector('.aida-url-preview iframe');
+      return f?f.getAttribute('src'):null;
+    }
+    // Expanded: the card grows to almost the whole screen (a margin all
+    // round, clear of the top-right buttons) and the site fills it — at its
+    // real size on a normal desktop screen — usable right there. The same
+    // icon (or Esc) shrinks it back to its earlier size and place.
+    var EXPAND_MARGIN=40;
+    function expandedRect(){
+      var W=vw(), H=vh();
+      if(small()){ var h0=Math.round(H*.9); return { x:8, y:H-h0-8, w:W-16, h:h0 }; }
+      var w=Math.max(320,W-2*EXPAND_MARGIN), y=topReserve, h=Math.max(240,H-y-24);
+      return { x:Math.round((W-w)/2), y:y, w:w, h:h };
+    }
+    function setExpandBtn(c){
+      var b=c.el.querySelector('[data-act=expand]'); if(!b) return;
+      b.innerHTML=c.expanded?ICON.collapse:ICON.expand;
+      b.setAttribute('aria-label',c.expanded?'Collapse website':'Expand website');
+      b.title=c.expanded?'Collapse':'Expand';
+    }
+    // A card with a set width + height (expanded, or resized by hand).
+    function setSize(c,w,h){
+      c.w=w; c.h=h; c.sized=true;
+      c.el.classList.add('is-sized');
+      c.el.style.width=Math.round(w)+'px'; c.el.style.height=Math.round(h)+'px';
+    }
+    function unsize(c){
+      c.sized=false;
+      c.el.classList.remove('is-sized');
+      c.el.style.height='';
+    }
+    function layoutExpanded(c){
+      var r=expandedRect();
+      c.x=r.x; c.y=r.y;
+      setSize(c,r.w,r.h);
+      place(c);
+    }
+    function toggleExpand(c){
+      if(c.closed) return;
+      if(c.phase!=='pinned') pin(c); // a card still in the centre leaves first
+      if(!c.expanded){
+        c.restore={x:c.x,y:c.y,w:c.w,h:c.h,sized:!!c.sized,slot:c.slot};
+        c.expanded=true;
+        c.el.classList.add('is-expanded');
+        toFront(c);
+        layoutExpanded(c);
+      }else{
+        c.expanded=false;
+        c.el.classList.remove('is-expanded');
+        var r=c.restore||{x:c.x,y:c.y,w:Math.min(CARD.pinW,vw()-2*CARD.margin)};
+        c.slot=r.slot||null; c.x=r.x; c.y=r.y;
+        if(r.sized&&!small()) setSize(c,r.w,r.h);
+        else{
+          unsize(c);
+          c.w=small()?vw()-16:r.w;
+          c.el.style.width=c.w+'px';
+          c.h=measure(c,c.w,'is-pinned has-url-preview'+(small()?' is-sheet':''));
+        }
+        clampCard(c); place(c);
+      }
+      setExpandBtn(c);
+      savePct(c);
+      updateCovered();
+      // The page's preview re-fits itself to the new box (its ResizeObserver).
+    }
+
+    // ── Resize from any of the four corners (website cards) ───────────────
+    var MIN_W=300, MIN_H=220;
+    function startResize(c,corner,e){
+      if(c.closed||c.phase!=='pinned'||small()) return;
+      if(e.button!=null&&e.button!==0) return;
+      e.preventDefault(); e.stopPropagation();
+      toFront(c);
+      var h0=c.sized?c.h:c.el.offsetHeight;
+      var st={ sx:e.clientX, sy:e.clientY, x:c.x, y:c.y, w:c.w||c.el.offsetWidth, h:h0, raf:0, nx:0, ny:0 };
+      setSize(c,st.w,st.h);
+      c.el.classList.add('is-resizing');
+      var handle=e.currentTarget||e.target;
+      try{ handle.setPointerCapture(e.pointerId); }catch(err){}
+      function apply(){
+        st.raf=0;
+        var W=vw(), H=vh(), m=CARD.margin;
+        var dx=st.nx-st.sx, dy=st.ny-st.sy, x=st.x, y=st.y, w=st.w, h=st.h;
+        if(corner==='se'||corner==='ne') w=st.w+dx;
+        if(corner==='sw'||corner==='nw'){ w=st.w-dx; x=st.x+dx; }
+        if(corner==='se'||corner==='sw') h=st.h+dy;
+        if(corner==='ne'||corner==='nw'){ h=st.h-dy; y=st.y+dy; }
+        // Minimum size: hold the opposite edge still.
+        if(w<MIN_W){ if(corner==='sw'||corner==='nw') x-=MIN_W-w; w=MIN_W; }
+        if(h<MIN_H){ if(corner==='ne'||corner==='nw') y-=MIN_H-h; h=MIN_H; }
+        // Inside the screen (16 px margin), never over the top-right buttons.
+        if(x<m){ w-=m-x; x=m; }
+        if(y<m){ h-=m-y; y=m; }
+        if(x+w>W-m) w=W-m-x;
+        if(y+h>H-m) h=H-m-y;
+        var btnZone={x:W-210,y:0,w:210,h:topReserve-4};
+        if(rectsOverlap({x:x,y:y,w:w,h:h},btnZone,0)){ var ny=topReserve; h-=ny-y; y=ny; }
+        c.x=x; c.y=y;
+        setSize(c,Math.max(MIN_W,w),Math.max(MIN_H,h));
+        place(c);
+      }
+      function move(ev){
+        if(ev.pointerId!==e.pointerId) return;
+        st.nx=ev.clientX; st.ny=ev.clientY;
+        if(!st.raf) st.raf=requestAnimationFrame(apply);
+      }
+      function up(ev){
+        if(ev.pointerId!==e.pointerId) return;
+        cancelAnimationFrame(st.raf);
+        if(st.nx||st.ny) apply();
+        c.el.classList.remove('is-resizing');
+        try{ handle.releasePointerCapture(e.pointerId); }catch(err){}
+        handle.removeEventListener('pointermove',move);
+        handle.removeEventListener('pointerup',up);
+        handle.removeEventListener('pointercancel',up);
+        c.slot=null; savePct(c); updateCovered();
+      }
+      handle.addEventListener('pointermove',move);
+      handle.addEventListener('pointerup',up);
+      handle.addEventListener('pointercancel',up);
+    }
+
+    // ── Slots: right column, then top-left; then stacks ───────────────────
     function rectsOverlap(a,b,pad){ return a.x<b.x+b.w+pad&&a.x+a.w+pad>b.x&&a.y<b.y+b.h+pad&&a.y+a.h+pad>b.y; }
-    function findSpot(c){
+    function rectOf(k){ return {x:k.x,y:k.y,w:k.w||k.el.offsetWidth,h:k.h||k.el.offsetHeight}; }
+    function findSlot(c){
       var W=vw(), H=vh(), m=CARD.margin;
       if(small()) return { x:8, y:Math.max(m,H-c.h-8) };
-      var others=cards.filter(function(k){ return !k.closed&&k!==c; }).map(function(k){ return {x:k.x,y:k.y,w:k.w,h:k.h||k.el.offsetHeight}; });
+      var others=cards.filter(function(k){ return !k.closed&&k!==c; });
+      var rects=others.map(rectOf);
       var cols=[{ x:W-CARD.right-c.w, y0:topReserve }, { x:CARD.right, y0:topReserve }];
       for(var ci=0;ci<cols.length;ci++){
         var y=cols[ci].y0, guard=0;
         while(y+c.h<=H-m&&guard++<50){
           var cand={x:cols[ci].x,y:y,w:c.w,h:c.h};
-          var hit=others.filter(function(r){ return rectsOverlap(cand,r,CARD.gap-1); });
-          if(!hit.length) return {x:cand.x,y:cand.y};
+          var hit=rects.filter(function(r){ return rectsOverlap(cand,r,CARD.gap-1); });
+          if(!hit.length){ c.slot={x:cand.x,y:cand.y}; c.level=0; return {x:cand.x,y:cand.y}; }
           y=Math.max.apply(null,hit.map(function(r){ return r.y+r.h; }))+CARD.gap;
         }
       }
-      // Everything is taken: close the oldest card and use its spot.
-      var oldest=cards.find(function(k){ return !k.closed&&k!==c; });
-      if(oldest){ var spot={x:oldest.x,y:oldest.y}; closeCard(oldest); return spot; }
-      return { x:W-CARD.right-c.w, y:topReserve };
+      // Every slot taken: nothing closes — land on the slot whose top card is
+      // the oldest, 12 px left + down per card underneath (max 4 levels).
+      var slots=[];
+      others.forEach(function(k){
+        if(!k.slot) return;
+        var s=slots.find(function(q){ return q.x===k.slot.x&&q.y===k.slot.y; });
+        if(!s){ s={x:k.slot.x,y:k.slot.y,n:0,top:null}; slots.push(s); }
+        s.n++;
+        if(!s.top||(+k.el.style.zIndex||0)>(+s.top.el.style.zIndex||0)) s.top=k;
+      });
+      if(!slots.length) return { x:W-CARD.right-c.w, y:topReserve };
+      slots.sort(function(a,b){ return a.top.ts-b.top.ts; });
+      var s=slots[0], lv=Math.min(s.n,CARD.stackLevels-1);
+      c.slot={x:s.x,y:s.y}; c.level=lv;
+      return { x:Math.max(m,s.x-CARD.stackStep*lv), y:Math.min(s.y+CARD.stackStep*lv,Math.max(m,H-c.h-m)) };
+    }
+
+    // Cards under a newer card (or under the open card) blur; hovering eases
+    // it; a click brings it up.
+    function updateCovered(){
+      var live=cards.filter(function(k){ return !k.closed; });
+      var openR=active&&active.phase==='open'&&!active.closed?openRect(active):null;
+      live.forEach(function(k){
+        var z=+k.el.style.zIndex||0, r=rectOf(k);
+        var covered=(openR&&rectsOverlap(r,openR,0))||live.some(function(q){ return q!==k&&(+q.el.style.zIndex||0)>z&&rectsOverlap(r,rectOf(q),0); });
+        k.el.classList.toggle('is-covered',!!covered&&!small());
+      });
+    }
+    function toFront(c){
+      if((+c.el.style.zIndex||0)===zTop) return;
+      c.el.style.zIndex=++zTop;
+      updateCovered();
     }
 
     function clampCard(c){
@@ -374,39 +504,48 @@
       if(rectsOverlap({x:c.x,y:c.y,w:c.w,h:h},btnZone,0)) c.y=topReserve;
     }
 
-    function closeCard(c){
+    function closeCard(c,silent){
       if(!c||c.closed) return;
       c.closed=true;
-      clearTimeout(c.holdTimer);
-      if(c===docked){ docked=null; render(); }
+      clearTimers(c);
+      if(c===active){ active=null; releaseLogo(); }
       var i=cards.indexOf(c); if(i>=0) cards.splice(i,1);
       syncSheets();
+      updateCovered();
       var wasFocused=c.el.contains(document.activeElement);
       c.el.classList.add('is-closing');
-      setTimeout(function(){ c.el.remove(); },reduced()?0:200);
+      setTimeout(function(){ c.el.remove(); },(reduced()||silent)?0:200);
       if(wasFocused){ var next=cards[cards.length-1]; if(next) next.el.focus(); }
     }
     // Small screens: cards dock as bottom sheets — only the newest shows;
     // closing it brings back the one before.
     function syncSheets(){
-      var sm=small();
-      cards.forEach(function(k,idx){ k.el.classList.toggle('is-behind',sm&&!k.closed&&idx<cards.length-1); });
+      var sm=small(), list=cards.filter(function(k){ return !k.closed; });
+      var openSheet=!!(active&&active.phase==='open');
+      list.forEach(function(k,idx){ k.el.classList.toggle('is-behind',sm&&(idx<list.length-1||openSheet)); });
     }
     function clearCards(){
-      if(docked) closeCard(docked);
-      cards.slice().forEach(closeCard);
+      if(active) closeCard(active,true);
+      cards.slice().forEach(function(c){ closeCard(c,true); });
+    }
+
+    // ── Stop talking (Esc) ────────────────────────────────────────────────
+    function stop(){
+      if(state!=='responding') return false;
+      if(o.onStop) try{ o.onStop(); }catch(e){}
+      return true;
     }
 
     // ── Dragging (pointer) ────────────────────────────────────────────────
     var drag=null;
     function onPointerDown(c,e){
-      if(c.closed||small()) return;
+      if(c.closed) return;
       if(e.button!=null&&e.button!==0) return;
-      if(e.target.closest('button,a,input,textarea,select,iframe,canvas,.aida-url-preview')) return;
-      if(c===docked) detach(c,false);       // pull it straight out of the morph
+      if(c.phase==='pinned') toFront(c);
+      if(c.phase!=='pinned'||small()) return; // the open card itself stays put
+      if(e.target.closest('button,a,input,textarea,select,iframe,canvas,.aida-url-preview,.amx-rz')) return;
       e.preventDefault();
       c.el.focus({preventScroll:true});
-      c.el.style.zIndex=++zTop;
       drag={ c:c, id:e.pointerId, sx:e.clientX, sy:e.clientY, ox:c.x, oy:c.y, nx:c.x, ny:c.y, raf:0 };
       try{ c.el.setPointerCapture(e.pointerId); }catch(err){}
       c.el.classList.add('is-dragging');
@@ -420,9 +559,8 @@
       if(!drag.raf) drag.raf=requestAnimationFrame(function(){
         if(!drag) return;
         drag.raf=0;
-        var c=drag.c; c.x=drag.nx; c.y=drag.ny;
-        var m=CARD.margin, h=c.el.offsetHeight;
-        c.x=clamp(c.x,m,Math.max(m,vw()-c.w-m)); c.y=clamp(c.y,m,Math.max(m,vh()-h-m));
+        var c=drag.c; c.x=drag.nx; c.y=drag.ny; c.h=c.el.offsetHeight;
+        clampCard(c);
         place(c);
       });
     }
@@ -432,12 +570,14 @@
       cancelAnimationFrame(drag.raf);
       c.x=drag.nx; c.y=drag.ny; c.h=c.el.offsetHeight;
       clampCard(c); place(c); savePct(c);
+      if(c.x!==drag.ox||c.y!==drag.oy) c.slot=null; // moved by hand: no longer in a slot
       c.el.classList.remove('is-dragging');
       try{ c.el.releasePointerCapture(e.pointerId); }catch(err){}
       c.el.removeEventListener('pointermove',onPointerMove);
       c.el.removeEventListener('pointerup',onPointerUp);
       c.el.removeEventListener('pointercancel',onPointerUp);
       drag=null;
+      updateCovered();
     }
 
     // ── Keyboard: arrows move, Escape/Delete close (Space is push-to-talk) ─
@@ -446,31 +586,49 @@
       var step=e.shiftKey?64:16, dx=0, dy=0;
       if(e.key==='ArrowLeft') dx=-step; else if(e.key==='ArrowRight') dx=step;
       else if(e.key==='ArrowUp') dy=-step; else if(e.key==='ArrowDown') dy=step;
+      else if(e.key==='Escape'&&c.expanded){ e.preventDefault(); e.stopPropagation(); toggleExpand(c); return; }
       else if(e.key==='Escape'||e.key==='Delete'){ e.preventDefault(); e.stopPropagation(); closeCard(c); return; }
       else return;
       e.preventDefault();
-      if(small()) return;
-      if(c===docked) detach(c,false);
+      if(small()||c.phase!=='pinned') return;
+      toFront(c);
       c.x+=dx; c.y+=dy; c.h=c.el.offsetHeight;
       clampCard(c); place(c); savePct(c);
+      c.slot=null;
+      updateCovered();
     }
 
-    // ── Resize: re-centre the docked card, re-clamp the floating ones ─────
+    // ── State (from the page): AIDA's voice starts / stops ────────────────
+    function setState(s){
+      if(!STATUS[s]) return;
+      var prev=state;
+      state=s;
+      setStatus(s);
+      if(s==='responding'&&prev!=='responding'&&active&&active.phase==='pending') present(active);
+    }
+
+    // ── Resize: re-place the open card, re-clamp the pinned ones ──────────
     var resizeRaf=0;
     window.addEventListener('resize',function(){
       cancelAnimationFrame(resizeRaf);
       resizeRaf=requestAnimationFrame(function(){
-        applyShape(shape);
-        layoutDocked();
+        if(active&&active.phase==='open'&&active.el.parentNode!==layer) active.el.style.width=openWidth()+'px';
         cards.forEach(function(c){
+          if(c.expanded){ c.el.classList.toggle('is-sheet',small()); jump(c,function(){ layoutExpanded(c); }); return; }
+          if(c.sized&&!small()){
+            if(c.px!=null){ c.x=c.px*vw(); c.y=c.py*vh(); }
+            setSize(c,Math.min(c.w,vw()-2*CARD.margin),Math.min(c.h,vh()-2*CARD.margin));
+            jump(c,function(){ clampCard(c); place(c); }); return;
+          }
           if(c.px!=null){ c.x=c.px*vw(); c.y=c.py*vh(); }
           c.el.classList.toggle('is-sheet',small());
-          if(!small()){ var fw=Math.min(CARD.floatW,vw()-2*CARD.margin); c.w=fw; c.el.style.width=fw+'px'; }
+          var fw=small()?vw()-16:Math.min(CARD.pinW,vw()-2*CARD.margin); c.w=fw; c.el.style.width=fw+'px';
           c.h=c.el.offsetHeight;
-          clampCard(c); place(c);
+          jump(c,function(){ clampCard(c); place(c); });
         });
         syncSheets();
-      });
+        updateCovered();
+        });
     });
 
     // ── Company colour (same tokens as the orb) ───────────────────────────
@@ -482,17 +640,18 @@
     }
     if(o.brandColor!==undefined) setBrandColor(o.brandColor);
 
-    applyShape('rest');
     setStatus(state);
 
     return {
       setState:setState,
       getState:function(){ return state; },
-      setLevel:setLevel,
+      setLevel:function(){},            // levels drive the orb's waves (AidaOrb.setLevel)
       getReplyMode:function(){ return mode; },
       setReplyMode:function(m){ setMode(m); },
       showReply:showReply,
-      hasDockedCard:function(){ return !!docked; },
+      hasDockedCard:function(){ return !!active; },
+      hasActiveCard:function(){ return !!active; },
+      stop:stop,
       flush:flush,
       clearCards:clearCards,
       setBrandColor:setBrandColor,

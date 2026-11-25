@@ -2,13 +2,14 @@
    AidaOrb — the flat 2D AIDA logo (styles: css/og-aida-orb.css)
    ----------------------------------------------------------------------------
    One inline SVG; every bit of motion is CSS, driven by a single state class
-   on the root <svg> (aida-orb s-idle, aida-orb s-talking, …). No JS animation
-   loop — the only per-frame JS is the optional live mic level (setLevel).
+   on the root <svg> (aida-orb s-idle, aida-orb s-talking talking, …). No JS
+   animation loop — the only per-frame JS is the live audio level (setLevel),
+   which the caller feeds once per animation frame.
 
      var orb = AidaOrb.create({
        container,            // element the <svg> (+ its live region) goes into
-       state:'disconnected', // disconnected|connecting|idle|talking|responding|error
-       theme:'light',        // light|dark — dark = soft cream bubble, deeper orb
+       state:'disconnected', // disconnected|connecting|idle|talking|thinking|responding|error
+       theme:'light',        // light|dark — dark = company-coloured bubble, charcoal orb
        brandColor:'#RRGGBB', // company colour for the AIDA screen tokens; optional
        company:'ogplus',    // company slug → logo colours (AIDA_THEMES); optional
        companyName:'OG Plus',// fallback match by name; optional
@@ -20,7 +21,9 @@
      });
      orb.setState('talking');            orb.setState('error',{message:'…'});
      orb.setTheme('dark');               orb.setBrandColor('#1E6FD9');
-     orb.setLevel(0.4);  orb.setLevel(null);   // live mic level on / off
+     orb.setLevel(0.4);  orb.setLevel(null);   // live audio level (mic while
+                                               // talking, AIDA's voice while
+                                               // responding) on / off
 
    Every id inside the SVG is prefixed per instance (aida1-, aida2-, …), so
    two orbs on one page never share gradients/filters/clip paths.
@@ -28,7 +31,10 @@
 (function(){
   'use strict';
 
-  var STATES=['disconnected','connecting','idle','talking','responding','error'];
+  var STATES=['disconnected','connecting','idle','talking','thinking','responding','error'];
+  // Plain state classes the CSS animates (spec names): listening = talking,
+  // thinking = thinking, AIDA speaking = replying.
+  var PLAIN={talking:'talking',thinking:'thinking',responding:'replying'};
   // States whose animation plays once: asking for them again restarts it.
   var RESTARTABLE={connecting:1,error:1};
   var LABELS={
@@ -36,6 +42,7 @@
     connecting:'AIDA is connecting',
     idle:'AIDA is ready',
     talking:'AIDA is listening',
+    thinking:'AIDA is thinking',
     responding:'AIDA is responding',
     error:"AIDA didn't catch that, try again"
   };
@@ -172,6 +179,36 @@
     return {bubble:r.bubble,orb:r.orb,front:r.front,back:r.back,accent:d?r.bubble:r.orb};
   }
 
+  // A project's own standard colour (picked when the project was created,
+  // companies.primary_color) → its logo palette, built the same way as the
+  // table rows: light = charcoal bubble + orb in the project colour, a pale
+  // tint of it for the front wave and a deeper shade for the back wave; dark
+  // = the inversion. The colour is used as picked; only a colour too dark to
+  // tell apart from the charcoal at all (near-black) is lifted just enough.
+  // Invalid / missing → null (the caller falls back to AIDA_THEMES).
+  var CHARCOAL='#2B2A28';
+  function brandHex(hex){
+    var s=String(hex==null?'':hex).trim(), m=/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(s);
+    if(!m) return null;
+    var h=m[1].length===3?m[1].replace(/./g,'$&$&'):m[1];
+    return '#'+h.toUpperCase();
+  }
+  function brandPalette(hex,theme){
+    var c=brandHex(hex); if(!c) return null;
+    var lch=rgbToOklch(hexToRgb(c));
+    while(contrastRatio(c,CHARCOAL)<1.2&&lch[0]<0.95){ lch[0]+=0.02; c=oklchToHex(lch[0],lch[1],lch[2]); }
+    var front=mixOklch(c,'#FFFFFF',0.08), back=mixOklch(c,CHARCOAL,0.65);
+    return theme==='dark'
+      ? {bubble:c,orb:CHARCOAL,front:front,back:c,accent:c}
+      : {bubble:CHARCOAL,orb:c,front:front,back:back,accent:c};
+  }
+  // The logo palette for a company: its own standard colour when it has one,
+  // else its AIDA_THEMES row, else Master admin. The master admin passes no
+  // colour, so its fixed beige never changes.
+  function paletteFor(slug,name,brandColor,theme){
+    return brandPalette(brandColor,theme)||palette(resolveTheme(slug,name),theme);
+  }
+
   // A long, repeating wave band (SVG user units). Translating it by exactly
   // one wavelength P loops seamlessly (see aida-flowL / aida-flowR in CSS).
   function waveBand(c,A,P,T0,T1,ph){
@@ -198,9 +235,18 @@
   var TAIL_B='40,215 56.52,161.62 96.6,202.7';
   var ORB_R=88.6;
 
+  // The bubble's outline without the hole — the reply echoes.
+  var ECHO='M187.54 239.84 A124 124 0 1 1 237.68 191.50 L253 262 L215.82 249.42 Z';
+  // The waves are drawn 20 units higher so they sit across the orb's centre.
+  var WAVE_SHIFT=-20;
+  // Thinking: three droplets (wave coordinates — 148 in the waves' group is
+  // 128 in the orb) at x 98 / 130 / 162, r 11.
+  var DROPS=[98,130,162], DROP_R=11, DROP_R_OPEN=120;
+
   // opts: {prefix, standalone, hit, state, label, palette}
-  // standalone → a still, CSS-free SVG cropped to the logo (no ripples or
-  // spinner), coloured from opts.palette (default: master light), for <img>.
+  // standalone → a still, CSS-free SVG cropped to the logo (no echoes,
+  // spinner or thinking dots), coloured from opts.palette (default: master
+  // light), for <img>.
   function markup(opts){
     opts=opts||{};
     var p=opts.prefix||'aida-';
@@ -212,11 +258,21 @@
     }else{
       h.push('<svg class="aida-orb s-'+(opts.state||'idle')+'" viewBox="-6 -6 272 276" role="img" aria-label="'+(opts.label||LABELS[opts.state||'idle'])+'" focusable="false">');
     }
-    h.push('<defs><clipPath id="'+p+'c"><circle cx="130" cy="130" r="'+ORB_R+'"/></clipPath></defs>');
+    h.push('<defs><clipPath id="'+p+'c"><circle cx="130" cy="130" r="'+ORB_R+'"/></clipPath>');
+    // Droplet mask for the front wave: three circles, r 120 (covering the
+    // whole wave) until thinking shrinks them to r 11 — animated in JS on the
+    // r attribute (see thinkingIn), which works in every browser.
+    if(!sa){
+      h.push('<clipPath id="'+p+'drop">');
+      DROPS.forEach(function(x){ h.push('<circle class="cc" cx="'+x+'" cy="148" r="'+DROP_R_OPEN+'"/>'); });
+      h.push('</clipPath>');
+    }
+    h.push('</defs>');
     h.push('<g class="shake">');
     if(!sa){
-      // Thin flat rings (talking: inward, responding: outward).
-      for(var i=1;i<=3;i++) h.push('<circle class="rip rip'+i+'" cx="130" cy="130" r="122" fill="none" stroke="'+acc+'" stroke-width="1.6"/>');
+      // Reply echoes: the bubble's outline ripples out behind the logo.
+      h.push('<path class="echo e1" d="'+ECHO+'" fill="none" stroke="'+acc+'" stroke-width="4" stroke-linejoin="round"/>',
+             '<path class="echo e2" d="'+ECHO+'" fill="none" stroke="'+acc+'" stroke-width="4" stroke-linejoin="round"/>');
       // Ring + rotatable tail, used only while the tail swings.
       h.push('<g class="bubbleParts"><path class="bubble" d="'+RING+'" fill="'+C.bubble+'" fill-rule="evenodd"/>',
              '<g class="tailA"><polygon class="bubble" points="'+TAIL_A+'" fill="'+C.bubble+'"/></g></g>');
@@ -228,12 +284,19 @@
       '<g class="orbBody">',
         '<g class="tailB"><polygon class="orbFill wedge" points="'+TAIL_B+'" fill="'+C.orb+'"/></g>',
         '<circle class="orbFill" cx="130" cy="130" r="'+ORB_R+'" fill="'+C.orb+'"/>',
-        '<g clip-path="url(#'+p+'c)"><g class="ribs"><g class="aida-bob">',
-          '<g class="ribB"><g class="aida-waveB"><path class="waveBack" d="'+BACK_WAVE+'" fill="'+C.back+'"/></g></g>',
-          '<g class="ribA"><g class="aida-waveA"><path class="waveFront" d="'+FRONT_WAVE+'" fill="'+C.front+'"/></g></g>',
-        '</g></g></g>',
-      '</g>'
+        '<g clip-path="url(#'+p+'c)">',
+          '<g transform="translate(0 '+WAVE_SHIFT+')"><g class="wv"><g class="aida-bob">',
+            '<g class="wB"><g class="ampB"><g class="aida-waveB"><path class="waveBack" d="'+BACK_WAVE+'" fill="'+C.back+'"/></g></g></g>',
+            '<g class="wA"'+(sa?'':' clip-path="url(#'+p+'drop)"')+'><g class="ampA"><g class="aida-waveA"><path class="waveFront" d="'+FRONT_WAVE+'" fill="'+C.front+'"/></g></g></g>',
+          '</g></g></g>'
     );
+    // Thinking dots (orb coordinates), hidden until the thinking state.
+    if(!sa){
+      h.push('<g class="dots">');
+      DROPS.forEach(function(x,i){ h.push('<circle class="dt d'+(i+1)+'" cx="'+x+'" cy="'+(148+WAVE_SHIFT)+'" r="'+DROP_R+'" fill="'+C.front+'" opacity="0"/>'); });
+      h.push('</g>');
+    }
+    h.push('</g>','</g>');
     if(opts.hit) h.push('<circle class="aida-orb-hit" cx="130" cy="130" r="89" fill="transparent"/>');
     h.push('</g></svg>');
     return h.join('');
@@ -247,8 +310,8 @@
     var shown=state;          // the class actually on the svg ('reset' for one frame on restarts)
     var dark=o.theme==='dark';
     var companyKey=resolveTheme(o.company,o.companyName); // which AIDA_THEMES palette
-    var brand=null;
-    var live=false;
+    var brand=null, brandRaw=null;
+    var lvA=0, lvB=0, live=false; // smoothed audio levels (--lvA fast, --lvB lagging)
     var animate=o.animate!==false;
     var resetTimer=null;
 
@@ -267,13 +330,14 @@
 
     function paint(){
       var cls=['aida-orb','s-'+shown];
+      if(PLAIN[shown]) cls.push(PLAIN[shown]);
       if(dark) cls.push('aida-orb--dark');
       if(brand) cls.push('aida-orb--branded');
       if(live) cls.push('aida-orb--live');
       if(!animate) cls.push('aida-orb--static');
       svg.setAttribute('class',cls.join(' '));
       // The company's four colours for the current theme (CSS crossfades them).
-      var pal=palette(companyKey,dark?'dark':'light');
+      var pal=brandPalette(brandRaw,dark?'dark':'light')||palette(companyKey,dark?'dark':'light');
       svg.style.setProperty('--aida-bubble',pal.bubble);
       svg.style.setProperty('--aida-orb',pal.orb);
       svg.style.setProperty('--aida-wave-front',pal.front);
@@ -296,10 +360,92 @@
         resetTimer=setTimeout(function(){ shown=state; paint(); },40);
       }else{
         clearTimeout(resetTimer);
+        var was=state;
         state=shown=next;
         paint();
+        if(next==='thinking') thinkingIn();
+        else if(was==='thinking') thinkingOut();
       }
       if(opts.announce!==false) sr.textContent=label;
+    }
+
+    // ── Thinking: the waves break into three droplets that hop ──────────
+    // Driven in JS (Web Animations API + the mask circles' r attribute) —
+    // CSS transforms inside <clipPath> are unreliable across browsers.
+    // Entering: back wave fades (0.4 s); the front wave's three mask circles
+    // shrink r 120 → 11 (0.7 s, slow-fast-slow) while the wave keeps flowing
+    // under them; solid dots fade in over the droplets (0.6 → 0.85 s); the
+    // masked wave fades (0.75 s); from 1 s the dots hop 16 px, 0.15 s apart,
+    // with a small squash on landing. Leaving reverses it. Quick flips cancel
+    // whatever is running first, so animations never stack up.
+    var EASE_DROP='cubic-bezier(.7,0,.3,1)';
+    var thinkAnims=[], thinkRafs=[];
+    function easeInOutCubic(t){ return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+    function animateR(circle,from,to,duration,delay){
+      var start=(window.performance?performance.now():Date.now())+(delay||0);
+      var slot={id:0};
+      function frame(now){
+        var t=Math.min(1,Math.max(0,(now-start)/duration));
+        circle.setAttribute('r',(from+(to-from)*easeInOutCubic(t)).toFixed(2));
+        if(t<1) slot.id=requestAnimationFrame(frame);
+      }
+      if(window.requestAnimationFrame){ slot.id=requestAnimationFrame(frame); thinkRafs.push(slot); }
+      else circle.setAttribute('r',to);
+    }
+    function anim(el,frames,opts){
+      if(!el.animate){ // no Web Animations: jump to the end state
+        var last=frames[frames.length-1];
+        if(last.opacity!=null) el.style.opacity=last.opacity;
+        return;
+      }
+      var a=el.animate(frames,opts); thinkAnims.push(a); return a;
+    }
+    function stopThinkAnims(){
+      thinkRafs.forEach(function(s){ cancelAnimationFrame(s.id); }); thinkRafs=[];
+      // Keep each element where it is right now, then drop the animations.
+      thinkAnims.forEach(function(a){
+        try{ if(a.effect&&a.effect.target&&a.playState!=='finished'&&a.commitStyles&&a.effect.getKeyframes()[0].opacity!=null) a.commitStyles(); }catch(e){}
+        try{ a.cancel(); }catch(e){}
+      });
+      thinkAnims=[];
+    }
+    function reducedMotion(){ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function parts(){
+      return { back:svg.querySelector('.wB'), front:svg.querySelector('.wA'),
+               masks:[].slice.call(svg.querySelectorAll('.cc')), dots:[].slice.call(svg.querySelectorAll('.dt')) };
+    }
+    function curOpacity(el,def){ var v=parseFloat(getComputedStyle(el).opacity); return isNaN(v)?def:v; }
+    function thinkingIn(){
+      if(!animate) return;
+      var p=parts(); if(!p.back) return;
+      stopThinkAnims();
+      var still=reducedMotion();
+      anim(p.back,[{opacity:curOpacity(p.back,1)},{opacity:0}],{duration:400,easing:'ease',fill:'forwards'});
+      if(!still) p.masks.forEach(function(c){ animateR(c,+c.getAttribute('r')||DROP_R_OPEN,DROP_R,700); });
+      p.dots.forEach(function(d){ anim(d,[{opacity:curOpacity(d,0)},{opacity:1}],{duration:250,delay:still?0:600,easing:'ease',fill:'forwards'}); });
+      anim(p.front,[{opacity:curOpacity(p.front,1)},{opacity:0}],{duration:250,delay:still?0:750,easing:'ease',fill:'forwards'});
+      if(still) return;
+      p.dots.forEach(function(d,i){
+        anim(d,[
+          {transform:'translateY(0) scaleY(1)'},
+          {transform:'translateY(-16px) scaleY(1.05)',offset:.3},
+          {transform:'translateY(0) scaleY(.85)',offset:.55},
+          {transform:'translateY(0) scaleY(1)',offset:.65},
+          {transform:'translateY(0) scaleY(1)'}
+        ],{duration:1100,delay:1000+i*150,iterations:Infinity,easing:'ease-in-out'});
+      });
+    }
+    function thinkingOut(){
+      var p=parts(); if(!p.back) return;
+      stopThinkAnims();
+      var still=reducedMotion();
+      p.dots.forEach(function(d){ anim(d,[{opacity:curOpacity(d,1)},{opacity:0}],{duration:200,fill:'forwards'}); });
+      anim(p.front,[{opacity:curOpacity(p.front,0)},{opacity:1}],{duration:250,fill:'forwards'});
+      p.masks.forEach(function(c){
+        if(still) c.setAttribute('r',DROP_R_OPEN);
+        else animateR(c,+c.getAttribute('r')||DROP_R,DROP_R_OPEN,600,100);
+      });
+      anim(p.back,[{opacity:curOpacity(p.back,0)},{opacity:1}],{duration:400,delay:still?0:200,fill:'forwards'});
     }
 
     function setTheme(t){ dark=t==='dark'; paint(); }
@@ -307,7 +453,8 @@
     function setCompany(slug,name){ companyKey=resolveTheme(slug,name); paint(); }
 
     function setBrandColor(hex){
-      brand=normalizeBrandColor(hex);
+      brandRaw=brandHex(hex); // the project's own colour → the logo palette
+      brand=normalizeBrandColor(brandRaw);
       if(brand){
         svg.style.setProperty('--aida-brand',brand);
         Object.keys(BRAND_MIX).forEach(function(k){ svg.style.setProperty(k,mixOklch(brand,BRAND_MIX[k][1],BRAND_MIX[k][0])); });
@@ -318,14 +465,22 @@
       paint();
     }
 
-    // Live mic level 0…1 while talking; null turns it off again (back to the
-    // keyframed ribbons).
+    // Live audio level 0…1, called once per animation frame: the mic while
+    // talking, AIDA's playback while responding. Smoothed here —
+    // a += (target - a) * (talking ? .55 : .25); b += (a - b) * .18 — and set
+    // as --lvA (fast) / --lvB (lagging, for the back wave) on the svg; no
+    // re-render. null turns it off (levels back to 0).
     function setLevel(v){
       if(v==null){
-        if(live){ live=false; svg.style.removeProperty('--aida-level'); paint(); }
+        lvA=lvB=0;
+        if(live){ live=false; svg.style.removeProperty('--lvA'); svg.style.removeProperty('--lvB'); paint(); }
         return;
       }
-      svg.style.setProperty('--aida-level',Math.max(0,Math.min(1,+v||0)).toFixed(3));
+      var t=Math.max(0,Math.min(1,+v||0));
+      lvA+=(t-lvA)*(state==='talking'?.55:.25);
+      lvB+=(lvA-lvB)*.18;
+      svg.style.setProperty('--lvA',lvA.toFixed(3));
+      svg.style.setProperty('--lvB',lvB.toFixed(3));
       if(!live){ live=true; paint(); }
     }
 
@@ -416,6 +571,8 @@
     THEMES:AIDA_THEMES,
     resolveTheme:resolveTheme,
     palette:palette,
+    brandPalette:brandPalette,
+    paletteFor:paletteFor,
     STATES:STATES.slice()
   };
 })();

@@ -4907,26 +4907,32 @@ var AidaFaceFlow=(function(){
       const raw=md?md[1]:(text.match(AIDA_URL_RE)||[])[0];
       return raw?raw.replace(/[.,;:!?]+$/,''):null;
     }
-    // The inline preview always renders the page at this fixed "desktop"
-    // size, then scales the whole iframe down (never cropped, never
-    // reflowed into a cramped mobile layout) to fit whatever box the card
-    // actually has — width AND height, so the ENTIRE page is visible at
-    // once, just smaller. aidaFitUrlPreviewFrame() computes that scale;
-    // a ResizeObserver re-runs it on every resize of the box (dragging the
-    // card's own corner handle included), so it stays uniform automatically.
-    const AIDA_URL_PREVIEW_VW=1440, AIDA_URL_PREVIEW_VH=900;
+    // The inline preview shows the site as a desktop browser would, filling
+    // the whole box: a box at least AIDA_URL_PREVIEW_VW wide and
+    // AIDA_URL_PREVIEW_VH tall shows it at its real size; a smaller box shows
+    // the same desktop layout scaled down (a desktop-height view, so a normal
+    // page fits without scrolling) — never cropped, never reflowed into a
+    // cramped mobile layout. The
+    // iframe's own viewport is sized to the box ÷ scale, so the page fills
+    // it exactly — no blank bands. aidaFitUrlPreviewFrame() computes that;
+    // a ResizeObserver re-runs it on every resize of the box (expanding or
+    // dragging a card's corners included).
+    const AIDA_URL_PREVIEW_VW=1280, AIDA_URL_PREVIEW_VH=800;
     function aidaFitUrlPreviewFrame(frameEl){
       const iframe=frameEl&&frameEl.querySelector('iframe');
       if(!iframe) return;
       const cw=frameEl.clientWidth, ch=frameEl.clientHeight;
       if(!cw||!ch) return;
-      const scale=Math.min(cw/AIDA_URL_PREVIEW_VW, ch/AIDA_URL_PREVIEW_VH);
-      const offX=(cw-AIDA_URL_PREVIEW_VW*scale)/2, offY=(ch-AIDA_URL_PREVIEW_VH*scale)/2;
-      iframe.style.transform='translate('+offX+'px,'+offY+'px) scale('+scale+')';
+      const scale=Math.min(1, cw/AIDA_URL_PREVIEW_VW, ch/AIDA_URL_PREVIEW_VH);
+      iframe.style.width=(cw/scale)+'px';
+      iframe.style.height=(ch/scale)+'px';
+      iframe.style.transform='scale('+scale+')';
     }
     function appendAidaUrlPreview(cardHandle,url){
       if(!cardHandle||!cardHandle.el) return;
-      const body=cardHandle.el.querySelector('.fcard-body, .amx-text');
+      // AIDA screen cards have their own slot for it under the text
+      // (.amx-media), so the site fits the card instead of scrolling with the text.
+      const body=cardHandle.el.querySelector('.amx-media')||cardHandle.el.querySelector('.fcard-body, .amx-text');
       if(!body) return;
       cardHandle.el.classList.add('has-url-preview');
       // Drives the header's "open in new tab" button (only shown on cards
@@ -5449,13 +5455,14 @@ var AidaFaceFlow=(function(){
     // ── AIDA orb state (AidaOrb, created in renderLogo) ──
     //   disconnected --tap--> connecting --(connected + animation done)--> idle
     //   idle --Space down--> talking --Space up--> thinking --reply--> responding --ends--> idle
-    //   (thinking is the screen's own state: the orb rests, the morph shows dots)
+    //   (thinking: the front wave breaks into three hopping droplets)
     //   talking --no mic / no speech / STT failed--> error --3s--> idle
     //   any --mic lost / logout--> disconnected
     var orb=window.aidaHubOrb;
     var orbHint=document.getElementById('aidaOrbHint');
     var orbTimer=null;
     var ORB_BTN_WORDS={connecting:'connecting',idle:'ready',talking:'listening',thinking:'thinking',responding:'responding',error:"didn't catch that"};
+    var ORB_ERROR_TEXT="Didn't catch that. Hold Space and try again.";
     // The AIDA screen around the orb (js/og-aida-morph.js): morph container,
     // reply cards, wordmark + status, Show text / Voice only switch.
     var morph=window.AidaMorph?AidaMorph.create({
@@ -5471,19 +5478,37 @@ var AidaFaceFlow=(function(){
       getVoiceLevel:typeof _aidaVoiceLevel==='function'?_aidaVoiceLevel:null,
       announce:function(t){ orb.announce(t); },
       brandColor:typeof aidaCompanyBrandColor==='function'?aidaCompanyBrandColor():null,
+      // Esc: silence AIDA now — the text stays in the card.
+      onStop:function(){ stopAidaTalking(); },
       showChrome:false // no wordmark/status pill or Show text / Voice only switch on this screen
     }):null;
     var screenState='disconnected';
     function setOrb(state,opts){
       clearTimeout(orbTimer);
-      if(orbHint) orbHint.classList.remove('show'); // errors now show in the morph
+      // The error hint under the logo for as long as the error lasts (~3 s).
+      if(orbHint){
+        if(state==='error'){ orbHint.textContent=(opts&&opts.message)||ORB_ERROR_TEXT; orbHint.classList.add('show'); }
+        else orbHint.classList.remove('show');
+      }
       screenState=state;
-      orb.setState(state==='thinking'?'idle':state,opts);
+      orb.setState(state,opts);
       if(morph) morph.setState(state,opts);
+      // While AIDA speaks, her voice drives the waves.
+      if(state==='responding') startVoiceLevel(); else stopVoiceLevel();
       logoBtn.setAttribute('aria-label',state==='disconnected'
         ?'AIDA is not connected. Tap to connect, hold to open menu'
         :'AIDA, '+ORB_BTN_WORDS[state]+'. Hold to open menu');
     }
+    // Stop AIDA speaking right now (Esc): cut the local
+    // playback and tell the backend to stop sending the rest of the turn.
+    // _aidaStopVoicePlayback() ends "speaking", so the orb settles to idle.
+    function stopAidaTalking(){ _aidaCancelVoiceTurn(_aidaStopVoicePlayback()); }
+    // Esc while AIDA is replying stops her (instead of closing the screen).
+    window._aidaHubEsc=function(){
+      if(connectionState!=='connected'||isListening||!aidaSpeaking) return false;
+      if(morph) return morph.stop();
+      stopAidaTalking(); return true;
+    };
     // Back to idle — only if still connected and nothing else has taken over.
     function settleOrb(){
       if(connectionState!=='connected'||isListening) return;
@@ -5497,10 +5522,12 @@ var AidaFaceFlow=(function(){
       orbTimer=setTimeout(settleOrb,ERROR_MS);
     }
 
-    // Reply to a spoken request. Text mode: a card opens from the orb (any
-    // audio still plays). Voice only: no card — the golden wave shows once the
-    // audio starts; if no audio comes, the text is shown after all so the
-    // reply is never lost. Returns the card handle (or null).
+    // Reply to a spoken request. Text mode: the speech-bubble card waits for
+    // AIDA's voice (the orb keeps thinking), then grows out of the logo and
+    // its words follow her voice; no audio → it shows straight away. Voice
+    // only: no card — the orb's reply animation only; if no audio comes, the
+    // text is shown after all so the reply is never lost. Returns the card
+    // handle (or null).
     var replyWatch=null;
     function aidaHubShowReply(text,hasAudio){
       clearTimeout(replyWatch);
@@ -5511,8 +5538,11 @@ var AidaFaceFlow=(function(){
         },8000);
         return null; // stay "thinking" until the audio starts
       }
-      if(screenState==='thinking'&&connectionState==='connected'&&!isListening) setOrb(aidaSpeaking?'responding':'idle');
-      return morph.showReply(text);
+      if(hasAudio&&!aidaSpeaking){
+        // Still thinking until her voice starts; never stuck if it doesn't.
+        replyWatch=setTimeout(function(){ if(screenState==='thinking'&&!aidaSpeaking) settleOrb(); },8000);
+      }else if(screenState==='thinking'&&connectionState==='connected'&&!isListening) setOrb(aidaSpeaking?'responding':'idle');
+      return morph.showReply(text,{audio:!!hasAudio});
     }
     // Reply audio started/stopped (called from _aidaSetSpeaking).
     window._aidaHubOnSpeaking=function(on){
@@ -5522,7 +5552,7 @@ var AidaFaceFlow=(function(){
       else if(orb.getState()==='responding') setOrb('idle');
     };
 
-    // Live mic level → ribbons while talking (throttled to animation frames).
+    // Live mic level → the waves while talking (once per animation frame).
     var micSrc=null, micAnalyser=null, micBuf=null, micRaf=0, micLevel=0;
     function startMicLevel(){
       if(!mediaStream||!window.requestAnimationFrame) return;
@@ -5542,17 +5572,30 @@ var AidaFaceFlow=(function(){
         micAnalyser.getFloatTimeDomainData(micBuf);
         var sum=0;
         for(var i=0;i<micBuf.length;i++) sum+=micBuf[i]*micBuf[i];
-        var target=Math.min(1,Math.sqrt(sum/micBuf.length)*5);
-        micLevel+=(target-micLevel)*(target>micLevel?.5:.15); // fast attack, slow release
+        // level = min(1, rms × 6); the orb smooths it into --lvA / --lvB.
+        micLevel=Math.min(1,Math.sqrt(sum/micBuf.length)*6);
         orb.setLevel(micLevel);
-        if(morph) morph.setLevel(micLevel);
         micRaf=requestAnimationFrame(tick);
       })();
     }
     function stopMicLevel(){
       cancelAnimationFrame(micRaf); micRaf=0;
       orb.setLevel(null);
-      if(morph) morph.setLevel(null);
+    }
+    // AIDA's playback level → the waves while she replies (same rms × 6).
+    var voiceRaf=0;
+    function startVoiceLevel(){
+      if(voiceRaf||typeof _aidaVoiceLevel!=='function'||!window.requestAnimationFrame) return;
+      (function tick(){
+        var v=_aidaVoiceLevel();
+        orb.setLevel(v==null?0:Math.min(1,v*6));
+        voiceRaf=requestAnimationFrame(tick);
+      })();
+    }
+    function stopVoiceLevel(){
+      if(!voiceRaf) return;
+      cancelAnimationFrame(voiceRaf); voiceRaf=0;
+      orb.setLevel(null);
     }
 
     // Connection lost (mic unplugged / permission revoked) or logout.
@@ -5655,6 +5698,24 @@ var AidaFaceFlow=(function(){
     // Deliberately a raw fetch, not authFetch — authFetch forces
     // Content-Type: application/json, which would strip the multipart
     // boundary FormData needs.
+    // A quick tap of Space while AIDA is speaking only stops her: the
+    // recording that the press started is dropped — nothing is sent, no
+    // "didn't catch that" — and the orb goes back to idle.
+    function cancelListening(){
+      if(!isListening) return;
+      isListening=false;
+      logoBtn.classList.remove('is-listening');
+      mobileMicBtn.classList.remove('is-listening');
+      stopMicLevel();
+      if(mediaRecorder&&mediaRecorder.state!=='inactive'){
+        mediaRecorder.onstop=null; mediaRecorder.ondataavailable=null;
+        try{ mediaRecorder.stop(); }catch(e){}
+      }
+      mediaRecorder=null;
+      recordedChunks=[];
+      settleOrb();
+    }
+
     async function sendAidaVoiceInput(blob){
       if(!blob||!blob.size){ showOrbError(); return; } // recorded nothing
       _aidaVoiceCurrentTurnId=null;
@@ -5737,17 +5798,24 @@ var AidaFaceFlow=(function(){
       // nothing to interrupt, so this falls straight through to startListening().
       var turnId=_aidaVoiceCurrentTurnId;
       var isSpeakingNow=turnId!=null&&(aidaSpeaking||!!_aidaVoiceBuffers[turnId]);
+      // Remember whether this press cut AIDA off: released quickly, it was
+      // just a tap to stop her (see onSpaceUp).
+      spaceStoppedAida=isSpeakingNow; spaceDownAt=Date.now();
       if(isSpeakingNow){
         _aidaCancelVoiceTurn(_aidaStopVoicePlayback());
       }
       startListening();
     }
     var pttSpace=false;
+    var SPACE_TAP_MS=350, spaceStoppedAida=false, spaceDownAt=0;
     function onSpaceUp(e){
       if(e.code!=='Space'&&e.key!==' ') return;
       // A push-to-talk release must not also activate a focused button
       // (a reply card's Copy/Close, the reply-mode switch…).
       if(pttSpace){ e.preventDefault(); pttSpace=false; }
+      var tapToStop=spaceStoppedAida&&Date.now()-spaceDownAt<SPACE_TAP_MS;
+      spaceStoppedAida=false;
+      if(tapToStop){ cancelListening(); return; } // a tap only stopped AIDA talking
       stopListening();
     }
     document.addEventListener('keydown',onSpaceDown);
@@ -8126,6 +8194,8 @@ if(window.AidaMini) AidaMini.init({
 // so a single Escape never skips past whatever's on top.
 function _aidaEscHandler(e){
   if(e.key!=='Escape') return;
+  // AIDA is replying: Esc stops her talking first; the screen stays open.
+  if(window._aidaHubEsc&&window._aidaHubEsc()){ e.preventDefault(); return; }
   const anythingElseOpen=document.querySelector('#aida-overlay .floating-modal.open, #aida-overlay .msg-modal.open, #aida-overlay .orbit-wrap.open');
   if(anythingElseOpen) return;
   closeAidaOverlay();
