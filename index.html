@@ -8447,7 +8447,9 @@ function _brandIsLight(color){
   const [r,g,b]=[0,2,4].map(i=>parseInt(f.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));
   return .2126*r+.7152*g+.0722*b>.45;
 }
-let _qrDisplayInterval=null;
+// All QR display state lives on window (window._qrdRefreshTimer, _qrdCurrentToken,
+// _qrdExpiresAt, …), never in a top-level let/const: showQrDisplayPage() runs
+// during page init, before any such declaration further down would exist.
 async function showQrDisplayPage(){
   ['splash-screen','onboarding-screen','loading-screen','auth-screen','directory-screen','careers-screen'].forEach(id=>{
     const el=document.getElementById(id);
@@ -8486,60 +8488,125 @@ async function showQrDisplayPage(){
           <img id="qr-display-canvas" width="320" height="320" alt="QR code to scan">
           <div class="qrd-error" role="alert">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            <strong>Code unavailable</strong><span>Check the connection, then reload this page.</span>
+            <strong>Code unavailable</strong><span>Reconnecting…</span>
           </div>
         </div>
         <div class="qrd-progress" aria-hidden="true"><div id="qrd-progress-bar"></div></div>
         <div class="qrd-status">
           <span class="qrd-dot"></span><span id="qr-display-refresh">Refreshing…</span>
         </div>
-        <div class="qrd-stale">This code may have expired — reload the page for a new one.</div>
+        <div class="qrd-stale">This code may have expired. Reconnecting…</div>
       </section>
     </main>
   `;
   document.body.appendChild(screen);
   // Presentation only: live clock, loaded/failed image state, and a countdown
-  // bar that restarts each time a new code image actually loads. Kept on
-  // window (not a later `let`) so it is safe to run this early in page init.
+  // bar that follows the current code's real expiry. Kept on window (not a
+  // later `let`) so it is safe to run this early in page init.
   const img=screen.querySelector('#qr-display-canvas');
+  // A new code image has loaded: ready, not stale, back to the normal status.
   img.addEventListener('load',()=>{
     if(!img.getAttribute('src')) return;
+    window._qrdImgFailed=false;
     screen.dataset.state='ready'; screen.dataset.stale='';
-    window._qrdLoadedAt=Date.now();
-    const bar=document.getElementById('qrd-progress-bar');
-    if(bar){ bar.style.animation='none'; void bar.offsetWidth; bar.style.animation=''; }
+    _qrdSetStatus(false);
   });
-  img.addEventListener('error',()=>{ if(img.getAttribute('src')) screen.dataset.state='error'; });
+  // The image failed: say "Reconnecting…" and try again in 5 seconds.
+  img.addEventListener('error',()=>{
+    if(!img.getAttribute('src')) return;
+    window._qrdImgFailed=true;
+    _qrdSetStatus(true);
+    if(screen.dataset.state!=='ready') screen.dataset.state='error';
+    _qrdScheduleRefresh(5000);
+  });
   const tick=()=>{
     const now=new Date();
     const t=document.getElementById('qrd-time'), d=document.getElementById('qrd-date');
     if(t) t.textContent=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
     if(d) d.textContent=now.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long',year:'numeric'});
-    if(screen.dataset.state==='ready'&&window._qrdLoadedAt&&Date.now()-window._qrdLoadedAt>26000) screen.dataset.stale='1';
+    // "May have expired" only once we've failed to get a new code for more
+    // than 10 seconds past the shown code's real expiry.
+    if(screen.dataset.state==='ready'&&window._qrdExpiresAt&&Date.now()>window._qrdExpiresAt+10000) screen.dataset.stale='1';
   };
+  window._qrdCurrentToken=null; window._qrdImgFailed=false; window._qrdExpiresAt=0; window._qrdPeriod=0;
   tick();
   clearInterval(window._qrdClockTimer);
   window._qrdClockTimer=setInterval(tick,1000);
+  // Only ONE refresh timer ever runs: _refreshQrDisplay clears any pending
+  // one and schedules the next itself (also when this page is shown again).
+  clearTimeout(window._qrdRefreshTimer); window._qrdRefreshTimer=null;
   _refreshQrDisplay();
-  clearInterval(_qrDisplayInterval);
-  _qrDisplayInterval=setInterval(_refreshQrDisplay,20000); // refresh well before the 30s token expiry
+  // Tab visible again / device back online: timers pause or slow down in
+  // background tabs and on sleeping tablets, so fetch a new code right away.
+  if(!window._qrdWakeBound){
+    window._qrdWakeBound=true;
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&document.getElementById('qr-display-screen')) _refreshQrDisplay(); });
+    window.addEventListener('online',()=>{ if(document.getElementById('qr-display-screen')) _refreshQrDisplay(); });
+  }
+}
+// The one pending refresh (window._qrdRefreshTimer holds a setTimeout id).
+function _qrdScheduleRefresh(ms){
+  clearTimeout(window._qrdRefreshTimer);
+  window._qrdRefreshTimer=setTimeout(_refreshQrDisplay,ms);
+}
+// Status line + error/stale texts: normal, or "Reconnecting…" while retrying.
+function _qrdSetStatus(reconnecting){
+  const refreshEl=document.getElementById('qr-display-refresh');
+  if(refreshEl) refreshEl.textContent=reconnecting?'Reconnecting…':'Code refreshes automatically every 30 seconds';
+  const errEl=document.querySelector('#qr-display-screen .qrd-error span');
+  if(errEl) errEl.textContent=reconnecting?'Reconnecting…':'';
+}
+// Countdown bar from the code's real expiry: starts at the share of its
+// lifetime that's left and runs down to empty exactly when it expires.
+function _qrdStartCountdown(secondsLeft){
+  const bar=document.getElementById('qrd-progress-bar');
+  if(!bar) return;
+  const period=Math.max(window._qrdPeriod||30,secondsLeft);
+  bar.style.setProperty('--qrd-from',Math.min(100,secondsLeft/period*100).toFixed(1)+'%');
+  bar.style.setProperty('--qrd-left',secondsLeft.toFixed(2)+'s');
+  bar.style.animation='none'; void bar.offsetWidth; bar.style.animation='';
 }
 async function _refreshQrDisplay(){
-  const refreshEl=document.getElementById('qr-display-refresh');
   const img=document.getElementById('qr-display-canvas');
+  const screen=document.getElementById('qr-display-screen');
+  if(!img) return;
+  // This run owns the schedule: drop any pending timer; the next one is set
+  // below from the answer. A newer run (e.g. tab became visible) wins.
+  clearTimeout(window._qrdRefreshTimer); window._qrdRefreshTimer=null;
+  const run=window._qrdRun=(window._qrdRun||0)+1;
   try{
-    const r=await fetch('/api/attendance/qr-token');
+    // Never a cached answer: a stale token from a browser/proxy cache is
+    // exactly what makes the code look frozen.
+    const r=await fetch('/api/attendance/qr-token?t='+Date.now(),{cache:'no-store'});
     const d=await r.json();
     if(!r.ok||!d.token) throw new Error(d.error||'No token returned');
+    if(run!==window._qrdRun) return;
+    const exp=Number(d.expiresInSeconds);
+    const hasExp=isFinite(exp)&&exp>0;
     // Image-based QR generation — no JS library/CDN dependency, just a PNG
     // served directly from a URL, so there's nothing that can fail to "load
-    // in time" the way a script-based library could.
-    img.src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&data='+encodeURIComponent(d.token);
-    if(refreshEl) refreshEl.textContent='Code refreshes automatically every 30 seconds';
+    // in time" the way a script-based library could. Only set when the token
+    // really changed (or the last image failed — then with a cache-buster).
+    if(d.token!==window._qrdCurrentToken||window._qrdImgFailed){
+      const retry=window._qrdImgFailed&&d.token===window._qrdCurrentToken;
+      window._qrdCurrentToken=d.token;
+      img.src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&data='+encodeURIComponent(d.token)+(retry?'&_r='+Date.now():'');
+      if(hasExp) window._qrdPeriod=Math.max(window._qrdPeriod||0,Math.ceil(exp));
+    }else if(screen&&screen.dataset.state==='ready'){
+      _qrdSetStatus(false); // same code, still fine — clear any "Reconnecting…"
+    }
+    // Expiry, stale check and countdown follow the token, not the image load.
+    window._qrdExpiresAt=Date.now()+(hasExp?exp*1000:10000);
+    if(screen) screen.dataset.stale='';
+    if(hasExp) _qrdStartCountdown(exp);
+    // Next fetch right after this token changes (fallback: every 10s).
+    _qrdScheduleRefresh(hasExp?(exp+1)*1000:10000);
   }catch(e){
-    if(refreshEl) refreshEl.textContent='Could not load a fresh code — '+e.message;
-    const screen=document.getElementById('qr-display-screen');
+    if(run!==window._qrdRun) return;
+    // Keep retrying every 5 seconds instead of asking for a reload.
+    _qrdSetStatus(true);
     if(screen&&screen.dataset.state!=='ready') screen.dataset.state='error';
+    _qrdScheduleRefresh(5000);
   }
 }
 

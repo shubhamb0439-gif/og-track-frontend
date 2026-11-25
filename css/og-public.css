@@ -89,7 +89,10 @@
 
 .qrd-progress{height:4px;border-radius:999px;background:var(--pub-subtle);overflow:hidden;margin:20px 0 14px;}
 .qrd-progress > div{height:100%;width:0;background:var(--qrd-accent);border-radius:999px;}
-.qrd[data-state="ready"] .qrd-progress > div{animation:qrdCountdown 20s linear forwards;}
+/* Follows the current code's real expiry: starts at the share of its life
+   that is left (--qrd-from) and empties when it expires (--qrd-left); both
+   set by _qrdStartCountdown() from the server's expiresInSeconds. */
+.qrd[data-state="ready"] .qrd-progress > div{animation:qrdCountdown var(--qrd-left,30s) linear forwards;}
 .qrd[data-stale="1"] .qrd-progress > div{animation:none;width:0;}
 .qrd-status{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;color:var(--pub-text-3);text-align:center;}
 .qrd-dot{width:8px;height:8px;border-radius:50%;background:var(--pub-text-4);flex-shrink:0;}
@@ -101,7 +104,7 @@
 .qrd[data-stale="1"] .qrd-stale{display:block;}
 .qrd[data-stale="1"] .qrd-dot{background:#D97706;box-shadow:0 0 0 3px rgba(217,119,6,.15);}
 
-@keyframes qrdCountdown{from{width:100%;}to{width:0;}}
+@keyframes qrdCountdown{from{width:var(--qrd-from,100%);}to{width:0;}}
 @keyframes qrdShimmer{0%{background-position:100% 0;}100%{background-position:-100% 0;}}
 
 /* Portrait screens, tablets and phones: brand bar on top, code first */
