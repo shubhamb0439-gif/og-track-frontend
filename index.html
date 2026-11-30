@@ -3929,9 +3929,6 @@ body { transition: background .3s ease, color .3s ease; }
         <div class="form-group"><label>Quantity *</label><input type="number" id="inv-inward-qty" min="0.01" step="any"></div>
         <div class="form-group"><label>Date</label><input type="date" id="inv-inward-date"></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Unit Cost Override</label><input type="number" id="inv-inward-unitcost" min="0" step="any" placeholder="Defaults to item's average cost"></div>
-      </div>
       <div class="form-row full"><div class="form-group"><label>Details</label><textarea id="inv-inward-details" placeholder="Optional notes"></textarea></div></div>
     </div>
     <div class="modal-footer">
@@ -15243,7 +15240,6 @@ function openInvInwardModal(){
   invInwardPickReset('vendor');
   document.getElementById('inv-inward-qty').value='';
   document.getElementById('inv-inward-date').value=new Date().toISOString().slice(0,10);
-  document.getElementById('inv-inward-unitcost').value='';
   document.getElementById('inv-inward-details').value='';
   document.getElementById('inv-inward-modal').classList.add('open');
 }
@@ -15351,8 +15347,6 @@ async function submitInvInward(){
   const vendorId=document.getElementById('inv-inward-vendor').value;
   const quantity=Number(document.getElementById('inv-inward-qty').value);
   const returnDate=document.getElementById('inv-inward-date').value||null;
-  const unitCostRaw=document.getElementById('inv-inward-unitcost').value;
-  const unitCost=unitCostRaw!==''?Number(unitCostRaw):undefined;
   const details=document.getElementById('inv-inward-details').value.trim()||null;
   const errEl=document.getElementById('inv-inward-error');
   if(!itemId||!quantity||quantity<=0){
@@ -15370,7 +15364,6 @@ async function submitInvInward(){
     const body={quantity,details,returnDate};
     if(customerId) body.customerId=customerId;
     if(vendorId) body.vendorId=vendorId;
-    if(unitCost!==undefined) body.unitCost=unitCost;
     const r=await fetch(`/api/inventory/items/${itemId}/receive-from-customer`,{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),
