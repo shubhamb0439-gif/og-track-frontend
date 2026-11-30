@@ -8,7 +8,7 @@
      live, animatable version) — idle-state colors/shapes only, no icon-x/
      icon-plus/icon-wave states or hit-circle, since a favicon is always a
      single fixed frame. -->
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 179 173'><path d='M84.5 0C131.168 0 169 37.8319 169 84.5C169 99.6872 164.989 113.936 157.975 126.252C157.997 126.382 158.014 126.517 158.015 126.656L158.016 126.876L157.925 127.076C157.835 127.273 157.764 127.571 157.695 127.935C157.688 127.976 157.678 128.019 157.67 128.064L168.562 172.503L127.184 159.705C127.042 159.729 126.893 159.723 126.745 159.681C126.456 159.597 126.229 159.496 126.013 159.341L125.979 159.317L125.949 159.291C125.922 159.268 125.889 159.247 125.858 159.231C125.844 159.224 125.833 159.219 125.826 159.216L124.591 158.893C112.661 165.336 99.0097 169 84.5 169C37.8319 169 0 131.168 0 84.5C0 37.8319 37.8319 0 84.5 0Z' fill='%232b2b2b'/><path d='M84.7197 25.3936C117.725 25.3936 144.481 51.7607 144.481 84.2861C144.481 116.812 117.725 143.18 84.7197 143.18C73.4569 143.18 62.9223 140.108 53.9297 134.771L54.8389 135.703L22.8389 142.867L32.5322 113.006C27.7074 104.51 24.958 94.7142 24.958 84.2861C24.9583 51.7607 51.7142 25.3936 84.7197 25.3936Z' fill='%23ebe7de'/><rect x='46' y='71.5' width='76' height='25' rx='8' fill='%23111111' transform='rotate(45 84 84)'/><rect x='46' y='71.5' width='76' height='25' rx='8' fill='%23111111' transform='rotate(-45 84 84)'/></svg>"/>
+<link id="ma-favicon" rel="icon" type="image/svg+xml" href="/images/AIDA_logo_master_light.svg">
 <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.2/dist/socket.io.min.js"></script>
 <script>if(typeof io==='undefined')window.io=()=>({on:()=>{},emit:()=>{}});</script>
 <!-- AIDA chart rendering (see AidaCharts below) — no other charting library in this project. -->
@@ -1864,7 +1864,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 <div id="login-screen">
   <div class="login-card">
     <div class="login-logo">
-      <h1><svg width="26" height="26" viewBox="0 0 179 173" style="vertical-align:-7px;margin-right:6px"><path d="M84.5 0C131.168 0 169 37.8319 169 84.5C169 99.6872 164.989 113.936 157.975 126.252C157.997 126.382 158.014 126.517 158.015 126.656L158.016 126.876L157.925 127.076C157.835 127.273 157.764 127.571 157.695 127.935C157.688 127.976 157.678 128.019 157.67 128.064L168.562 172.503L127.184 159.705C127.042 159.729 126.893 159.723 126.745 159.681C126.456 159.597 126.229 159.496 126.013 159.341L125.979 159.317L125.949 159.291C125.922 159.268 125.889 159.247 125.858 159.231C125.844 159.224 125.833 159.219 125.826 159.216L124.591 158.893C112.661 165.336 99.0097 169 84.5 169C37.8319 169 0 131.168 0 84.5C0 37.8319 37.8319 0 84.5 0Z" fill="#2b2b2b"/><path d="M84.7197 25.3936C117.725 25.3936 144.481 51.7607 144.481 84.2861C144.481 116.812 117.725 143.18 84.7197 143.18C73.4569 143.18 62.9223 140.108 53.9297 134.771L54.8389 135.703L22.8389 142.867L32.5322 113.006C27.7074 104.51 24.958 94.7142 24.958 84.2861C24.9583 51.7607 51.7142 25.3936 84.7197 25.3936Z" fill="#ebe7de"/><rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(45 84 84)"/><rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(-45 84 84)"/></svg>OGTrack</h1>
+      <h1><img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28" style="vertical-align:-7px;margin-right:6px">OGTrack</h1>
       <p>Master Admin Portal</p>
     </div>
     <div class="field">
@@ -1891,7 +1891,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
     <!-- Sidebar -->
     <aside class="dash-sidenav ma-sidebar" id="ma-sidebar" aria-label="Main navigation">
       <div class="ma-brand">
-        <svg width="26" height="26" viewBox="0 0 179 173" aria-hidden="true"><path d="M84.5 0C131.168 0 169 37.8319 169 84.5C169 99.6872 164.989 113.936 157.975 126.252C157.997 126.382 158.014 126.517 158.015 126.656L158.016 126.876L157.925 127.076C157.835 127.273 157.764 127.571 157.695 127.935C157.688 127.976 157.678 128.019 157.67 128.064L168.562 172.503L127.184 159.705C127.042 159.729 126.893 159.723 126.745 159.681C126.456 159.597 126.229 159.496 126.013 159.341L125.979 159.317L125.949 159.291C125.922 159.268 125.889 159.247 125.858 159.231C125.844 159.224 125.833 159.219 125.826 159.216L124.591 158.893C112.661 165.336 99.0097 169 84.5 169C37.8319 169 0 131.168 0 84.5C0 37.8319 37.8319 0 84.5 0Z" fill="#2b2b2b"/><path d="M84.7197 25.3936C117.725 25.3936 144.481 51.7607 144.481 84.2861C144.481 116.812 117.725 143.18 84.7197 143.18C73.4569 143.18 62.9223 140.108 53.9297 134.771L54.8389 135.703L22.8389 142.867L32.5322 113.006C27.7074 104.51 24.958 94.7142 24.958 84.2861C24.9583 51.7607 51.7142 25.3936 84.7197 25.3936Z" fill="#ebe7de"/><rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(45 84 84)"/><rect x="46" y="71.5" width="76" height="25" rx="8" fill="#111111" transform="rotate(-45 84 84)"/></svg>
+        <img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28">
         <div><div class="ma-brand-name">OGTrack</div><div class="ma-brand-sub">Master Admin</div></div>
       </div>
       <nav class="ma-nav">
@@ -8809,6 +8809,18 @@ async function clearAidaSessionOnLogout(){
       history.replaceState(null, '', location.pathname);
     }
   } catch(_e) {}
+})();
+</script>
+<script>
+// New AIDA logo (sidebar, login, browser tab) follows light / dark mode.
+(function(){
+  function syncAidaLogo(){
+    var src='/images/AIDA_logo_master_'+(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light')+'.svg';
+    document.querySelectorAll('img.ma-aida-logo').forEach(function(i){ if(i.getAttribute('src')!==src) i.setAttribute('src',src); });
+    var fav=document.getElementById('ma-favicon'); if(fav&&fav.getAttribute('href')!==src) fav.setAttribute('href',src);
+  }
+  syncAidaLogo();
+  new MutationObserver(syncAidaLogo).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 })();
 </script>
 </body>
