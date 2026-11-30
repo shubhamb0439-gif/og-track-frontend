@@ -3899,19 +3899,32 @@ body { transition: background .3s ease, color .3s ease; }
     <div class="modal-header"><h2>Record Inward</h2><button class="modal-close" onclick="closeModal('inv-inward-modal')">×</button></div>
     <div class="modal-body">
       <div id="inv-inward-error" style="display:none;background:#C0392B15;color:#C0392B;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px"></div>
-      <div class="form-row">
+      <div class="form-row full">
         <div class="form-group"><label for="inv-inward-item-btn">Item *</label>
           <div class="inv-ipick" id="inv-inward-item-pick">
             <input type="hidden" id="inv-inward-item">
-            <button type="button" class="inv-ipick-btn" id="inv-inward-item-btn" aria-haspopup="listbox" aria-expanded="false" onclick="invInwardPickToggle()" onkeydown="invInwardPickBtnKey(event)"><span class="inv-ipick-val placeholder">Select Item</span></button>
+            <button type="button" class="inv-ipick-btn" id="inv-inward-item-btn" aria-haspopup="listbox" aria-expanded="false" onclick="invInwardPickToggle('item')" onkeydown="invInwardPickBtnKey(event,'item')"><span class="inv-ipick-val placeholder">Select Item</span></button>
             <div class="inv-ipick-pop" hidden>
-              <input type="text" class="inv-ipick-search" id="inv-inward-item-search" placeholder="Search by code or name" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="inv-inward-item-list" aria-autocomplete="list" oninput="invInwardPickRender()" onkeydown="invInwardPickKey(event)">
+              <input type="text" class="inv-ipick-search" id="inv-inward-item-search" placeholder="Search by code or name" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="inv-inward-item-list" aria-autocomplete="list" oninput="invInwardPickRender('item')" onkeydown="invInwardPickKey(event,'item')">
               <div class="inv-ipick-list" id="inv-inward-item-list" role="listbox"></div>
             </div>
           </div>
         </div>
-        <div class="form-group"><label>Customer *</label><select id="inv-inward-customer"><option value="">Select Customer</option></select></div>
       </div>
+      <div class="form-row" style="margin-bottom:4px">
+        <div class="form-group"><label for="inv-inward-customer">Customer</label><select id="inv-inward-customer"><option value="">Select Customer</option></select></div>
+        <div class="form-group"><label for="inv-inward-vendor-btn">Vendor</label>
+          <div class="inv-ipick" id="inv-inward-vendor-pick">
+            <input type="hidden" id="inv-inward-vendor">
+            <button type="button" class="inv-ipick-btn" id="inv-inward-vendor-btn" aria-haspopup="listbox" aria-expanded="false" onclick="invInwardPickToggle('vendor')" onkeydown="invInwardPickBtnKey(event,'vendor')"><span class="inv-ipick-val placeholder">Select Vendor</span></button>
+            <div class="inv-ipick-pop" hidden>
+              <input type="text" class="inv-ipick-search" id="inv-inward-vendor-search" placeholder="Search vendors" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="inv-inward-vendor-list" aria-autocomplete="list" oninput="invInwardPickRender('vendor')" onkeydown="invInwardPickKey(event,'vendor')">
+              <div class="inv-ipick-list" id="inv-inward-vendor-list" role="listbox"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--g3);margin-bottom:12px">Select a customer or a vendor</div>
       <div class="form-row">
         <div class="form-group"><label>Quantity *</label><input type="number" id="inv-inward-qty" min="0.01" step="any"></div>
         <div class="form-group"><label>Date</label><input type="date" id="inv-inward-date"></div>
@@ -3923,7 +3936,7 @@ body { transition: background .3s ease, color .3s ease; }
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('inv-inward-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="submitInvInward()">Receive from Customer</button>
+      <button class="btn btn-primary" onclick="submitInvInward()">Receive</button>
     </div>
   </div>
 </div>
@@ -15041,7 +15054,7 @@ let invReturns=[];
 let invIssuesLoaded=false;
 let invIssueCustomers=[]; // same data source as the CRM module's own customer list
 let invIssueCustomersLoaded=false;
-let invIssueFilters={customerId:'',itemId:'',dateFrom:'',dateTo:''};
+let invIssueFilters={customerId:'',vendorId:'',itemId:'',dateFrom:'',dateTo:''};
 let invOutwardFormError='';
 let invInwardFormError='';
 async function loadInvIssueCustomers(){
@@ -15056,10 +15069,13 @@ async function loadInvIssues(){
   if(invIssueFilters.dateFrom) qs.set('dateFrom',invIssueFilters.dateFrom);
   if(invIssueFilters.dateTo) qs.set('dateTo',invIssueFilters.dateTo);
   const suffix=qs.toString()?'?'+qs.toString():'';
+  // Vendor filter: only Inward rows can have a vendor, so Outward is empty.
+  const rqs=new URLSearchParams(qs); if(invIssueFilters.vendorId) rqs.set('vendorId',invIssueFilters.vendorId);
+  const rsuffix=rqs.toString()?'?'+rqs.toString():'';
   try{
     [invIssues,invReturns]=await Promise.all([
-      fetch('/api/inventory/issues'+suffix).then(r=>r.json()),
-      fetch('/api/inventory/returns'+suffix).then(r=>r.json()),
+      invIssueFilters.vendorId?Promise.resolve([]):fetch('/api/inventory/issues'+suffix).then(r=>r.json()),
+      fetch('/api/inventory/returns'+rsuffix).then(r=>r.json()),
     ]);
   }catch(e){ invIssues=[]; invReturns=[]; }
   const tbody=document.getElementById('inv-issues-tbody');
@@ -15079,10 +15095,10 @@ function invIssuesTableHtml(){
     if(r.batchId){
       const key=r.direction+':'+r.batchId;
       let g=byBatch.get(key);
-      if(!g){ g={direction:r.direction,batchId:r.batchId,date:r.date,customerName:r.customerName,details:r.details,items:[]}; byBatch.set(key,g); groups.push(g); }
+      if(!g){ g={direction:r.direction,batchId:r.batchId,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,items:[]}; byBatch.set(key,g); groups.push(g); }
       g.items.push(r);
     } else {
-      groups.push({direction:r.direction,batchId:null,date:r.date,customerName:r.customerName,details:r.details,items:[r]});
+      groups.push({direction:r.direction,batchId:null,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,items:[r]});
     }
   }
   groups.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
@@ -15098,7 +15114,7 @@ function invIssuesTableHtml(){
       <td><span class="badge" style="background:${g.direction==='Outward'?'#C0392B15;color:#C0392B':'#27AE6015;color:#27AE60'}">${g.direction}</span></td>
       <td>${itemsHtml}</td>
       <td style="text-align:center">${totalQty}</td>
-      <td>${esc(g.customerName||'—')}</td>
+      <td>${g.customerName||!g.vendorName?esc(g.customerName||'—'):''}${g.vendorName?`${g.customerName?'<br>':''}<span style="font-size:12px;color:var(--g3)">Vendor: ${esc(g.vendorName)}</span>`:''}</td>
       <td>${esc(g.details||'—')}</td>
       <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px;color:#C0392B" onclick="deleteInvTransaction(${deleteArgs})">Delete</button></td>
     </tr>`;
@@ -15156,6 +15172,10 @@ function renderInvIssues(){
         <option value="">All Customers</option>
         ${invIssueCustomers.map(c=>`<option value="${c.id}" ${invIssueFilters.customerId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
       </select>
+      <select onchange="invSetIssueFilter('vendorId',this.value)" style="flex:1 1 180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px">
+        <option value="">All Vendors</option>
+        ${(invVendors||[]).map(v=>`<option value="${v.id}" ${invIssueFilters.vendorId===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}
+      </select>
       <select onchange="invSetIssueFilter('itemId',this.value)" style="flex:1 1 180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px">
         <option value="">All Items</option>
         ${invItems.map(i=>`<option value="${i.id}" ${invIssueFilters.itemId===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}
@@ -15168,7 +15188,7 @@ function renderInvIssues(){
       </div>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th>Customer</th><th>Details</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th>Customer / Vendor</th><th>Details</th><th>Actions</th></tr></thead>
       <tbody id="inv-issues-tbody">${invIssuesTableHtml()}</tbody>
     </table></div>`;
 }
@@ -15219,117 +15239,144 @@ function openInvInwardModal(){
   invInwardFormError='';
   document.getElementById('inv-inward-error').style.display='none';
   invFillItemCustomerSelects(null,'inv-inward-customer'); // the item field is the searchable picker below
-  invInwardPickReset();
+  invInwardPickReset('item');
+  invInwardPickReset('vendor');
   document.getElementById('inv-inward-qty').value='';
   document.getElementById('inv-inward-date').value=new Date().toISOString().slice(0,10);
   document.getElementById('inv-inward-unitcost').value='';
   document.getElementById('inv-inward-details').value='';
   document.getElementById('inv-inward-modal').classList.add('open');
 }
-// ── Record Inward: searchable item picker ──
-// The chosen id goes into the hidden #inv-inward-item, which submitInvInward() reads.
-let invInwardPickMatches=[], invInwardPickActive=-1;
+// ── Record Inward: searchable pickers (Item, Vendor) ──
+// The chosen id goes into the hidden #inv-inward-item / #inv-inward-vendor,
+// which submitInvInward() reads.
+const INV_INWARD_PICKERS={
+  item:{placeholder:'Select Item', empty:'No items found', source:()=>invItems||[],
+    label:i=>(i.itemCode?i.itemCode+' — ':'')+(i.name||''), keys:i=>[i.itemCode,i.name],
+    sub:i=>i.stock!=null&&i.stock!==''?'Stock '+i.stock:''},
+  vendor:{placeholder:'Select Vendor', empty:'No vendors found', source:()=>invVendors||[],
+    label:v=>(v.vendorCode?v.vendorCode+' — ':'')+(v.name||''), keys:v=>[v.vendorCode,v.name],
+    sub:()=>''},
+};
+const invInwardPickState={item:{matches:[],active:-1},vendor:{matches:[],active:-1}};
 function invInwardPickNorm(v){ return String(v||'').toLowerCase().replace(/\s+/g,' ').trim(); }
-function invInwardPickLabel(i){ return (i.itemCode?i.itemCode+' — ':'')+(i.name||''); }
-function invInwardPickEls(){
-  const root=document.getElementById('inv-inward-item-pick');
-  return {root, hidden:document.getElementById('inv-inward-item'), btn:document.getElementById('inv-inward-item-btn'),
-    pop:root.querySelector('.inv-ipick-pop'), search:document.getElementById('inv-inward-item-search'), list:document.getElementById('inv-inward-item-list')};
+function invInwardPickEls(k){
+  const root=document.getElementById('inv-inward-'+k+'-pick');
+  return {root, hidden:document.getElementById('inv-inward-'+k), btn:document.getElementById('inv-inward-'+k+'-btn'),
+    pop:root.querySelector('.inv-ipick-pop'), search:document.getElementById('inv-inward-'+k+'-search'), list:document.getElementById('inv-inward-'+k+'-list')};
 }
-function invInwardPickReset(){
-  const e=invInwardPickEls();
+function invInwardPickReset(k){
+  k=k||'item';
+  const e=invInwardPickEls(k);
   e.hidden.value=''; e.search.value='';
-  e.btn.querySelector('.inv-ipick-val').textContent='Select Item';
+  e.btn.querySelector('.inv-ipick-val').textContent=INV_INWARD_PICKERS[k].placeholder;
   e.btn.querySelector('.inv-ipick-val').classList.add('placeholder');
-  invInwardPickClose(false);
+  invInwardPickClose(k,false);
 }
-function invInwardPickOpen(){
-  const e=invInwardPickEls();
+function invInwardPickOpen(k){
+  Object.keys(INV_INWARD_PICKERS).forEach(o=>{ if(o!==k) invInwardPickClose(o,false); });
+  const e=invInwardPickEls(k), st=invInwardPickState[k];
   e.pop.hidden=false; e.root.classList.add('open'); e.btn.setAttribute('aria-expanded','true');
   e.search.value='';
-  invInwardPickRender();
-  const cur=invInwardPickMatches.findIndex(i=>String(i.id)===e.hidden.value);
-  if(cur>=0) invInwardPickSetActive(cur);
+  invInwardPickRender(k);
+  const cur=st.matches.findIndex(i=>String(i.id)===e.hidden.value);
+  if(cur>=0) invInwardPickSetActive(cur,false,k);
   e.search.focus();
 }
-function invInwardPickClose(refocus){
-  const e=invInwardPickEls();
+function invInwardPickClose(k,refocus){
+  const e=invInwardPickEls(k);
   if(e.pop.hidden) return;
   e.pop.hidden=true; e.root.classList.remove('open'); e.btn.setAttribute('aria-expanded','false');
   if(refocus) e.btn.focus();
 }
-function invInwardPickToggle(){ invInwardPickEls().pop.hidden ? invInwardPickOpen() : invInwardPickClose(true); }
-function invInwardPickBtnKey(ev){
-  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); invInwardPickOpen(); }
+function invInwardPickToggle(k){ k=k||'item'; invInwardPickEls(k).pop.hidden ? invInwardPickOpen(k) : invInwardPickClose(k,true); }
+function invInwardPickBtnKey(ev,k){
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); invInwardPickOpen(k||'item'); }
 }
-function invInwardPickRender(){
-  const e=invInwardPickEls();
+function invInwardPickRender(k){
+  k=k||'item';
+  const cfg=INV_INWARD_PICKERS[k], st=invInwardPickState[k], e=invInwardPickEls(k);
   const q=invInwardPickNorm(e.search.value);
-  invInwardPickMatches=(invItems||[]).filter(i=>{
+  st.matches=cfg.source().filter(i=>{
     if(!q) return true;
-    const code=invInwardPickNorm(i.itemCode), name=invInwardPickNorm(i.name);
-    return code.includes(q)||name.includes(q)||(code+' '+name).includes(q)||invInwardPickNorm(invInwardPickLabel(i)).includes(q);
+    const [code,name]=cfg.keys(i).map(invInwardPickNorm);
+    return code.includes(q)||name.includes(q)||(code+' '+name).includes(q)||invInwardPickNorm(cfg.label(i)).includes(q);
   });
-  invInwardPickActive=invInwardPickMatches.length?0:-1;
-  e.list.innerHTML=!invInwardPickMatches.length
-    ? '<div class="inv-ipick-empty">No items found</div>'
-    : invInwardPickMatches.map((i,n)=>`<div class="inv-ipick-opt${n===0?' active':''}${String(i.id)===e.hidden.value?' selected':''}" role="option" id="inv-inward-opt-${n}" data-n="${n}" aria-selected="${String(i.id)===e.hidden.value}" onmousedown="event.preventDefault()" onclick="invInwardPickChoose(${n})" onmousemove="invInwardPickSetActive(${n},true)">${esc(invInwardPickLabel(i))}${i.stock!=null&&i.stock!==''?`<span class="inv-ipick-stock">Stock ${esc(String(i.stock))}</span>`:''}</div>`).join('');
+  st.active=st.matches.length?0:-1;
+  e.list.innerHTML=!st.matches.length
+    ? '<div class="inv-ipick-empty">'+cfg.empty+'</div>'
+    : st.matches.map((i,n)=>{ const sel=String(i.id)===e.hidden.value, sub=cfg.sub(i);
+        return `<div class="inv-ipick-opt${n===0?' active':''}${sel?' selected':''}" role="option" id="inv-inward-${k}-opt-${n}" data-n="${n}" aria-selected="${sel}" onmousedown="event.preventDefault()" onclick="invInwardPickChoose(${n},'${k}')" onmousemove="invInwardPickSetActive(${n},true,'${k}')">${esc(cfg.label(i))}${sub?`<span class="inv-ipick-stock">${esc(sub)}</span>`:''}</div>`; }).join('');
   e.list.scrollTop=0;
-  if(invInwardPickActive>=0) e.search.setAttribute('aria-activedescendant','inv-inward-opt-0'); else e.search.removeAttribute('aria-activedescendant');
+  if(st.active>=0) e.search.setAttribute('aria-activedescendant','inv-inward-'+k+'-opt-0'); else e.search.removeAttribute('aria-activedescendant');
 }
-function invInwardPickSetActive(n,fromMouse){
-  const e=invInwardPickEls();
-  if(n===invInwardPickActive) return;
+function invInwardPickSetActive(n,fromMouse,k){
+  k=k||'item';
+  const e=invInwardPickEls(k), st=invInwardPickState[k];
+  if(n===st.active) return;
   const prev=e.list.querySelector('.inv-ipick-opt.active'); if(prev) prev.classList.remove('active');
   const el=e.list.querySelector('[data-n="'+n+'"]'); if(!el) return;
-  invInwardPickActive=n; el.classList.add('active');
+  st.active=n; el.classList.add('active');
   e.search.setAttribute('aria-activedescendant',el.id);
   if(!fromMouse) el.scrollIntoView({block:'nearest'});
 }
-function invInwardPickChoose(n){
-  const item=invInwardPickMatches[n]; if(!item) return;
-  const e=invInwardPickEls();
-  e.hidden.value=item.id;
+function invInwardPickChoose(n,k){
+  k=k||'item';
+  const rec=invInwardPickState[k].matches[n]; if(!rec) return;
+  const e=invInwardPickEls(k);
+  e.hidden.value=rec.id;
   const v=e.btn.querySelector('.inv-ipick-val');
-  v.textContent=invInwardPickLabel(item); v.classList.remove('placeholder');
-  invInwardPickClose(true);
+  v.textContent=INV_INWARD_PICKERS[k].label(rec); v.classList.remove('placeholder');
+  invInwardPickClose(k,true);
 }
-function invInwardPickKey(ev){
-  const n=invInwardPickMatches.length;
-  if(ev.key==='ArrowDown'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.min(n-1,invInwardPickActive+1)); }
-  else if(ev.key==='ArrowUp'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.max(0,invInwardPickActive-1)); }
-  else if(ev.key==='Enter'){ ev.preventDefault(); if(invInwardPickActive>=0) invInwardPickChoose(invInwardPickActive); }
-  else if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); invInwardPickClose(true); }
-  else if(ev.key==='Tab'){ invInwardPickClose(false); }
+function invInwardPickKey(ev,k){
+  k=k||'item';
+  const st=invInwardPickState[k], n=st.matches.length;
+  if(ev.key==='ArrowDown'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.min(n-1,st.active+1),false,k); }
+  else if(ev.key==='ArrowUp'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.max(0,st.active-1),false,k); }
+  else if(ev.key==='Enter'){ ev.preventDefault(); if(st.active>=0) invInwardPickChoose(st.active,k); }
+  else if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); invInwardPickClose(k,true); }
+  else if(ev.key==='Tab'){ invInwardPickClose(k,false); }
 }
 // Click / tap outside closes it.
 document.addEventListener('pointerdown',function(ev){
-  const root=document.getElementById('inv-inward-item-pick');
-  if(root&&!root.contains(ev.target)) invInwardPickClose(false);
+  Object.keys(INV_INWARD_PICKERS).forEach(k=>{
+    const root=document.getElementById('inv-inward-'+k+'-pick');
+    if(root&&!root.contains(ev.target)) invInwardPickClose(k,false);
+  });
 },true);
 async function submitInvInward(){
   const itemId=document.getElementById('inv-inward-item').value;
   const customerId=document.getElementById('inv-inward-customer').value;
+  const vendorId=document.getElementById('inv-inward-vendor').value;
   const quantity=Number(document.getElementById('inv-inward-qty').value);
   const returnDate=document.getElementById('inv-inward-date').value||null;
   const unitCostRaw=document.getElementById('inv-inward-unitcost').value;
   const unitCost=unitCostRaw!==''?Number(unitCostRaw):undefined;
   const details=document.getElementById('inv-inward-details').value.trim()||null;
   const errEl=document.getElementById('inv-inward-error');
-  if(!itemId||!customerId||!quantity||quantity<=0){
-    errEl.textContent='Item, customer, and a quantity greater than 0 are required.';
+  if(!itemId||!quantity||quantity<=0){
+    errEl.textContent='Item and a quantity greater than 0 are required.';
     errEl.style.display='block';
     return;
   }
+  if(!customerId&&!vendorId){
+    errEl.textContent='Select a customer or a vendor';
+    errEl.style.display='block';
+    return;
+  }
+  errEl.style.display='none';
   try{
-    const body={quantity,customerId,details,returnDate};
+    const body={quantity,details,returnDate};
+    if(customerId) body.customerId=customerId;
+    if(vendorId) body.vendorId=vendorId;
     if(unitCost!==undefined) body.unitCost=unitCost;
     const r=await fetch(`/api/inventory/items/${itemId}/receive-from-customer`,{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),
     });
     if(!r.ok){ const d=await r.json(); throw new Error(d.error||'Could not receive this item from the customer.'); }
-    showToast('Received from customer ✓','success');
+    showToast('Inward recorded ✓','success');
     closeModal('inv-inward-modal');
     await loadInvData(); // item stock (and the summary tile) changed
     await loadInvIssues();
