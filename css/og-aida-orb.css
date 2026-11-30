@@ -48,6 +48,12 @@
 .aida-orb .waveFront,.aida-orb .dt{ fill:var(--aida-wave-front); transition:fill .4s ease; }
 .aida-orb .waveBack{ fill:var(--aida-wave-back); transition:fill .4s ease; }
 .aida-orb .spin,.aida-orb .echo{ stroke:var(--aida-accent); }
+/* Connecting arc: in dark mode the ring it spins on is the company colour,
+   so it takes a contrasting colour (set as --aida-spin by AidaOrb) and is a
+   little thicker. Light mode: unchanged (--aida-spin = the accent). Theme
+   switches update it at once (no transition on the stroke). */
+.aida-orb .spin{ stroke:var(--aida-spin,var(--aida-accent)); }
+.aida-orb.aida-orb--dark .spin{ stroke-width:4.5; }
 /* In the small logo inside the reply card the echoes are drawn thicker. */
 .amx-mini .aida-orb .echo{ stroke-width:9; }
 

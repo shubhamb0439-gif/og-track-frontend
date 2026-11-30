@@ -343,6 +343,13 @@
       svg.style.setProperty('--aida-wave-front',pal.front);
       svg.style.setProperty('--aida-wave-back',pal.back);
       svg.style.setProperty('--aida-accent',pal.accent);
+      // The connecting arc spins over the bubble ring. In dark mode the ring
+      // is the company colour — the same as the accent — so the arc would
+      // vanish: there it is white or charcoal, whichever stands out more
+      // against that company's bubble. Light mode keeps the accent.
+      svg.style.setProperty('--aida-spin',dark
+        ?(contrastRatio('#FFFFFF',pal.bubble)>=contrastRatio(CHARCOAL,pal.bubble)?'#FFFFFF':CHARCOAL)
+        :pal.accent);
       svg.setAttribute('data-company',companyKey);
     }
 

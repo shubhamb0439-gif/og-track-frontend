@@ -1592,7 +1592,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 @media (max-width:767px){ #aida-overlay .aida-popup-btn{display:none;} }
 /* Dark-mode toggle — one slot further out again. */
 #aida-overlay .aida-theme-btn{
-  position:absolute;top:16px;right:152px;width:36px;height:36px;border-radius:50%;
+  position:absolute;top:16px;right:64px;width:36px;height:36px;border-radius:50%;
   border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);cursor:pointer;z-index:80;
   transition:background-color .5s ease,border-color .5s ease,color .5s ease;
   box-shadow:0 1px 4px rgba(0,0,0,.08);
@@ -1603,6 +1603,21 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 #aida-overlay .aida-theme-btn svg{width:18px;height:18px;}
 #aida-overlay .msg-modal.open ~ .aida-theme-btn{display:none;}
 @media (max-width:767px){ #aida-overlay .aida-theme-btn{display:none;} }
+/* Clear all reply cards — only shown while there are cards on the screen. */
+#aida-overlay .aida-clear-btn{
+  position:absolute;top:16px;right:108px;width:36px;height:36px;border-radius:50%;
+  border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);cursor:pointer;z-index:80;
+  transition:background-color .6s ease,border-color .6s ease,color .6s ease;
+  box-shadow:0 1px 4px rgba(0,0,0,.08);
+  display:flex;align-items:center;justify-content:center;padding:0;
+}
+#aida-overlay .aida-clear-btn[hidden]{display:none;}
+#aida-overlay .aida-clear-btn:hover{border-color:var(--text-dim);}
+#aida-overlay .aida-clear-btn:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
+#aida-overlay .aida-clear-btn svg{width:18px;height:18px;}
+#aida-overlay .msg-modal.open ~ .aida-clear-btn{display:none;}
+/* Phones: the moon/sun button is hidden there, so it sits next to ✕. */
+@media (max-width:767px){ #aida-overlay .aida-clear-btn{right:64px;} }
 
 /* ── Dashboard sidenav (Dashboard / Flows) ── */
 .dash-body{ display:flex; align-items:stretch; min-height:calc(100vh - 58px); }
@@ -4002,6 +4017,7 @@ var FloatingCard=(function(){
   return {
     open:open, isInteracting:isInteracting, closeAll:closeAll,
     clearAll:clearAll, undo:undo,
+    count:function(){ return cards.length; }, // open pop-up cards (the AIDA screen's clear button)
     onClear:function(fn){ clearListeners.push(fn); },
     getMode:function(){ return mode; },
     setMode:setMode,
@@ -4789,8 +4805,36 @@ var AidaFaceFlow=(function(){
     skillsModalClose=document.getElementById('skillsModalClose');
     menuItems=Array.prototype.slice.call(document.querySelectorAll('#aida-overlay .menu-item'));
 
+    // ── The orbit menu opens only while AIDA is idle ──
+    // Idle = connected, not listening, not thinking / waiting for a reply
+    // (the AIDA screen, or a message — or file upload — still sending from
+    // the Messages screen) and not speaking (audio playing, or voice chunks
+    // still queued to play). The state lives in variables declared elsewhere
+    // in this file; each is read through aidaRead(), so an early call can
+    // never throw "Cannot access ... before initialization".
+    function aidaRead(fn,fallback){ try{ return fn(); }catch(e){ return fallback; } }
+    function isAidaIdle(){
+      if(aidaRead(function(){ return connectionState; },'disconnected')!=='connected') return false;
+      if(aidaRead(function(){ return isListening; },false)) return false;
+      if(aidaRead(function(){ return screenState==='thinking'; },false)) return false;
+      if(aidaRead(function(){ return aidaThinking||msgSending; },false)) return false;
+      if(aidaRead(function(){ return aidaBusy; },false)) return false;
+      if(aidaRead(function(){ return aidaSpeaking; },false)) return false;
+      if(aidaRead(function(){ var t=_aidaVoiceCurrentTurnId; return t!=null&&!!_aidaVoiceBuffers[t]; },false)) return false;
+      return true;
+    }
+    // A light hint when a long press is blocked — at most once every 3 s.
+    var idleHintAt=0;
+    function hintAidaNotIdle(){
+      var now=Date.now();
+      if(now-idleHintAt<3000) return;
+      idleHintAt=now;
+      showAidaToast(aidaRead(function(){ return connectionState; },'disconnected')==='connected'?'Wait for AIDA to finish':'AIDA is offline');
+    }
+
     function openMenu(){
       if(isOpen) return;
+      if(!isAidaIdle()){ hintAidaNotIdle(); return; } // no path opens it while AIDA is busy
       isOpen=true;
       orbitWrap.classList.add('open');
       backdrop.classList.add('open');
@@ -4811,8 +4855,19 @@ var AidaFaceFlow=(function(){
     }
     function beginPress(){
       if(isOpen) return;
+      clearTimeout(pressTimer);
+      if(!isAidaIdle()){
+        // Busy / offline: no press feedback, no menu. Only a held press (not
+        // a normal tap, e.g. tap-to-connect) gets the hint.
+        pressTimer=setTimeout(hintAidaNotIdle,HOLD_MS);
+        return;
+      }
       logoBtn.classList.add('pressing');
-      pressTimer=setTimeout(function(){ openMenu(); logoBtn.classList.remove('pressing'); },HOLD_MS);
+      pressTimer=setTimeout(function(){
+        logoBtn.classList.remove('pressing');
+        if(!isAidaIdle()){ hintAidaNotIdle(); return; } // got busy during the hold
+        openMenu();
+      },HOLD_MS);
     }
     function cancelPress(){ clearTimeout(pressTimer); logoBtn.classList.remove('pressing'); }
 
@@ -5480,8 +5535,17 @@ var AidaFaceFlow=(function(){
       brandColor:typeof aidaCompanyBrandColor==='function'?aidaCompanyBrandColor():null,
       // Esc: silence AIDA now — the text stays in the card.
       onStop:function(){ stopAidaTalking(); },
-      showChrome:false // no wordmark/status pill or Show text / Voice only switch on this screen
+      showChrome:false, // no wordmark/status pill or Show text / Voice only switch on this screen
+      onCardsChange:function(n){ var b=document.getElementById('aidaClearCardsBtn'); if(b) b.hidden=!n; }
     }):null;
+    // The clear button (top right): every reply card on the AIDA screen fades
+    // out, and any pop-up reply cards clear too (their own Clear all, with
+    // Undo). Visual only — the conversation history stays.
+    window.aidaClearAllReplyCards=function(){
+      if(morph) morph.clearAll();
+      if(typeof FloatingCard!=='undefined'&&FloatingCard.count&&FloatingCard.count()) FloatingCard.clearAll();
+      var b=document.getElementById('aidaClearCardsBtn'); if(b){ b.blur(); b.hidden=true; }
+    };
     var screenState='disconnected';
     function setOrb(state,opts){
       clearTimeout(orbTimer);
@@ -5493,6 +5557,8 @@ var AidaFaceFlow=(function(){
       screenState=state;
       orb.setState(state,opts);
       if(morph) morph.setState(state,opts);
+      // The menu never stays open while AIDA is busy or offline.
+      if(isOpen&&!isAidaIdle()) closeMenu();
       // While AIDA speaks, her voice drives the waves.
       if(state==='responding') startVoiceLevel(); else stopVoiceLevel();
       logoBtn.setAttribute('aria-label',state==='disconnected'
@@ -5546,6 +5612,7 @@ var AidaFaceFlow=(function(){
     }
     // Reply audio started/stopped (called from _aidaSetSpeaking).
     window._aidaHubOnSpeaking=function(on){
+      if(isOpen&&!isAidaIdle()) closeMenu(); // AIDA started speaking
       if(connectionState!=='connected'||isListening) return;
       if(orb.getState()==='error') return; // the error keeps its 3s; settleOrb() then picks responding/idle
       if(on) setOrb('responding');
@@ -8107,9 +8174,8 @@ function ensureAidaOverlay(){
 
       <button class="aida-close-btn" onclick="closeAidaOverlay()" title="Close"
         style="position:absolute;top:16px;right:20px;width:36px;height:36px;border-radius:50%;border:1px solid var(--aida-btn-border);background:var(--aida-btn-bg);color:var(--aida-btn-icon);transition:background-color .5s ease,border-color .5s ease,color .5s ease;font-size:15px;cursor:pointer;z-index:80;box-shadow:0 1px 4px rgba(0,0,0,.08)">✕</button>
-      <button type="button" class="aida-layout-btn" id="aidaLayoutToggle" onclick="FloatingCard.toggleMode()"></button>
       <button type="button" class="aida-theme-btn" id="aidaThemeToggle" onclick="toggleAidaThemeSetting()"></button>
-      <button type="button" class="aida-popup-btn" id="aidaPopupToggle" onclick="toggleAidaResponsePopupSetting()"></button>
+      <button type="button" class="aida-clear-btn" id="aidaClearCardsBtn" onclick="aidaClearAllReplyCards()" title="Clear all replies" aria-label="Clear all replies" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M7 4h11a2 2 0 0 1 2 2v8"/><path d="M7.5 10.5l4 4M11.5 10.5l-4 4"/></svg></button>
 
       <div class="stage">
         <div class="app-header">
@@ -8147,7 +8213,7 @@ function ensureAidaOverlay(){
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></svg>
         </button>
 
-        <div class="footer">&copy; OG Plus Services Pvt Ltd</div>
+        <div class="footer">Powered by OG Plus Services Pvt Ltd</div>
       </div>`;
     document.body.appendChild(ov);
     syncAidaLayoutToggle();

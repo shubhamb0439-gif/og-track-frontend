@@ -36,6 +36,8 @@
      m.stop();                          // Esc: onStop() while she speaks
      m.flush();                         // the centre card leaves now (Space pressed)
      m.clearCards();                    // logout / disconnect
+     m.count(); m.clearAll();           // cards showing / fade them all out (the clear button)
+                                        // + option onCardsChange(n): the count changed
      m.getReplyMode();                  // 'text' | 'voice'
      m.setBrandColor(hex);              // company colour (null = AIDA beige)
    ============================================================================ */
@@ -523,10 +525,25 @@
       var sm=small(), list=cards.filter(function(k){ return !k.closed; });
       var openSheet=!!(active&&active.phase==='open');
       list.forEach(function(k,idx){ k.el.classList.toggle('is-behind',sm&&(idx<list.length-1||openSheet)); });
+      notifyCards(); // runs whenever a card appears or goes
     }
     function clearCards(){
       if(active) closeCard(active,true);
       cards.slice().forEach(function(c){ closeCard(c,true); });
+    }
+    // How many reply cards are showing (the open one + the pinned ones).
+    function countCards(){ return cards.filter(function(k){ return !k.closed; }).length+(active&&!active.closed&&active.phase!=='pending'?1:0); }
+    // The page's "clear" button: every card fades out (visual only).
+    function clearAllCards(){
+      if(active) closeCard(active);
+      cards.slice().forEach(function(c){ closeCard(c); });
+    }
+    var lastCount=-1;
+    function notifyCards(){
+      var n=countCards();
+      if(n===lastCount) return;
+      lastCount=n;
+      if(o.onCardsChange) try{ o.onCardsChange(n); }catch(e){}
     }
 
     // ── Stop talking (Esc) ────────────────────────────────────────────────
@@ -654,6 +671,8 @@
       stop:stop,
       flush:flush,
       clearCards:clearCards,
+      count:countCards,
+      clearAll:clearAllCards,
       setBrandColor:setBrandColor,
       refreshUser:function(){ mode=readMode(); syncMode(); }
     };
