@@ -13658,6 +13658,8 @@ function invVendorHistoryHtml(vendor){
     ${purchases.map(p=>{
       const cached=invPurchaseLinesCache[p.id];
       if(!cached) loadInvPurchaseLines(p.id).then(()=>renderInvVendors());
+      // Only show Vendor Item Code when at least one line of this PO has one.
+      const showVic=!!cached&&cached.some(l=>String(l.vendorItemCode||'').trim());
       return `<div style="margin-bottom:10px;padding:10px;background:var(--white);border:1px solid var(--border);border-radius:8px">
         <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--g3);margin-bottom:6px">
           <span>Date: ${p.orderDate?new Date(p.orderDate).toLocaleDateString('en-GB'):'—'}</span>
@@ -13665,10 +13667,10 @@ function invVendorHistoryHtml(vendor){
         </div>
         ${!cached ? '<div style="font-size:12px;color:var(--g3)">Loading items…</div>' : `
           <table style="width:100%;font-size:13px">
-            <thead><tr><th style="text-align:left">Item</th><th style="text-align:left">Vendor Code</th><th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>Total Value</th></tr></thead>
+            <thead><tr><th style="text-align:left">Item</th>${showVic?'<th style="text-align:left">Vendor Item Code</th>':''}<th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>Total Value</th></tr></thead>
             <tbody>${cached.map(l=>`<tr>
               <td>${esc(invItemName(l.itemId))}</td>
-              <td>${esc(l.vendorItemCode||'—')}</td>
+              ${showVic?`<td>${esc(l.vendorItemCode||'—')}</td>`:''}
               <td style="text-align:center">${l.quantityOrdered}</td>
               <td style="text-align:center;color:#27AE60">${l.quantityReceived}</td>
               <td style="text-align:center">${l.quantityOrdered-l.quantityReceived}</td>
@@ -13852,7 +13854,7 @@ function invItemHistoryHtml(item){
   }
   const purchaseRows = cached.purchases.length
     ? `<table style="width:100%;font-size:13px">
-        <thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Vendor</th><th>Vendor Code</th><th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>PO #</th><th>Status</th></tr></thead>
+        <thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Vendor</th><th>Vendor Item Code</th><th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>PO #</th><th>Status</th></tr></thead>
         <tbody>${cached.purchases.map(p=>`<tr>
           <td>${p.orderDate?new Date(p.orderDate).toLocaleDateString('en-GB'):'—'}</td>
           <td>${esc(invVendorName(p.vendorId))}</td>
@@ -14119,7 +14121,7 @@ function invPurchaseDetailHtml(purchase){
   return `
     <div style="font-weight:600;margin-bottom:8px">Purchase Items <span style="font-weight:500;color:var(--g3)">(${lines.length} item${lines.length!==1?'s':''})</span></div>
     <table style="width:100%;font-size:13px">
-      <thead><tr><th style="text-align:left">Item</th><th>Vendor Code</th><th>Ordered</th><th>Received</th><th>Remaining</th><th>Unit Cost</th><th>Total Cost</th><th>Lead Time</th><th>Status</th></tr></thead>
+      <thead><tr><th style="text-align:left">Item</th><th>Vendor Item Code</th><th>Ordered</th><th>Received</th><th>Remaining</th><th>Unit Cost</th><th>Total Cost</th><th>Lead Time</th><th>Status</th></tr></thead>
       <tbody>${lines.map(l=>`<tr>
         <td>${esc(invItemName(l.itemId))}</td>
         <td style="text-align:center">${esc(l.vendorItemCode||'—')}</td>
@@ -14204,7 +14206,7 @@ function addInvPoLine(prefillItemId){
       oninput="invPoRenderItemOptions(${idx},this.value)" onfocus="invPoRenderItemOptions(${idx},this.value)"
       style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px">
     <div id="inv-po-line-item-options-${idx}" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;display:none"></div>
-    <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Code</label>
+    <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Item Code</label>
       <input type="text" id="inv-po-line-vcode-${idx}" placeholder="Optional" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Quantity *</label>
@@ -15059,7 +15061,7 @@ async function openInvPurchaseEditModal(id){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <strong>${idx+1}. ${esc(invItemName(l.itemId))} (${esc(invItemRecord(l.itemId)?.itemCode||'')})</strong>
       </div>
-      <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Code</label><input type="text" class="inv-ep-line-vcode" value="${esc(l.vendorItemCode||'')}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+      <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Item Code</label><input type="text" class="inv-ep-line-vcode" value="${esc(l.vendorItemCode||'')}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Lead Time (days)</label><input type="number" class="inv-ep-line-leadtime" value="${l.leadTimeDays??0}" min="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
         <div style="flex:1 1 100px"><label style="font-size:11px;color:var(--g3)">Quantity Ordered</label><input type="number" class="inv-ep-line-qty" value="${l.quantityOrdered}" min="${l.quantityReceived}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
@@ -15236,7 +15238,7 @@ function addInvEpNewLine(){
       oninput="invEpNewRenderItemOptions(${idx},this.value)" onfocus="invEpNewRenderItemOptions(${idx},this.value)"
       style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px">
     <div id="inv-ep-new-line-item-options-${idx}" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;display:none"></div>
-    <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Code</label>
+    <div style="margin-bottom:8px"><label style="font-size:11px;color:var(--g3)">Vendor Item Code</label>
       <input type="text" id="inv-ep-new-line-vcode-${idx}" placeholder="Optional" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Quantity *</label>
