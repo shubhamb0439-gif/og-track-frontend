@@ -11825,13 +11825,18 @@ function renderOpsDashboard(){
   const totalSales=salesList.length;
   const totalVendors=invVendors.length;
   const totalItems=invItems.length;
+  // Vendor purchases — same list as the Purchases page; "pending" = not
+  // fully received yet (status Pending or Partial).
+  const totalVendorPurchases=invPurchases.length;
+  const pendingVendorPurchases=invPurchases.filter(p=>p.status==='pending'||p.status==='partial').length;
   const stockAlerts=invItems.filter(i=>i.alert).length;
 
-  const statCard=(label,value,icon,color)=>`
+  const statCard=(label,value,icon,color,sub)=>`
     <div class="stat-card" style="flex:1 1 200px;background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;justify-content:space-between;align-items:center">
       <div>
         <div style="font-size:12px;color:var(--g3);margin-bottom:6px">${esc(label)}</div>
         <div style="font-size:26px;font-weight:700">${value}</div>
+        ${sub?`<div style="font-size:12px;color:var(--g3);margin-top:2px">${esc(sub)}</div>`:''}
       </div>
       <div style="width:44px;height:44px;border-radius:10px;background:${color}22;color:${color};display:flex;align-items:center;justify-content:center">${icon}</div>
     </div>`;
@@ -11873,23 +11878,26 @@ function renderOpsDashboard(){
   ca.innerHTML=`
     <h1 style="font-size:22px;font-weight:700;margin-bottom:2px">Ops Dashboard</h1>
     ${(!crmLoaded||!invLoaded||!mfgLoaded||!salesLoaded||!deliveriesLoaded)?'<div style="font-size:12px;color:var(--g3);margin-bottom:14px">Loading more data…</div>':'<div style="margin-bottom:16px"></div>'}
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px">
-      ${statCard('Total Purchase Orders',totalPOs,iconDoc,'#2980B9')}
-      ${statCard('Total Sales',totalSales,iconRupee,'#27AE60')}
-      ${statCard('Pending Purchase Orders',pendingPOs,iconClock,'#F39C12')}
-      ${statCard('Late Purchase Orders',latePOs,iconWarn,'#C0392B')}
-    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--g3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Sales</div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
+      ${statCard('Customer Orders',totalPOs,iconDoc,'#2980B9')}
+      ${statCard('Total Sales',totalSales,iconRupee,'#27AE60')}
+      ${statCard('Pending Customer Orders',pendingPOs,iconClock,'#F39C12')}
+      ${statCard('Late Customer Orders',latePOs,iconWarn,'#C0392B')}
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--g3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Purchasing &amp; Inventory</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
+      ${statCard('Vendor Purchases',totalVendorPurchases,iconDoc,'#D35400',pendingVendorPurchases+' pending')}
       ${statCard('Total Vendors',totalVendors,iconVendor,'#8E44AD')}
       ${statCard('Total Items',totalItems,iconItems,'#16A085')}
       ${statCard('Stock Alerts',stockAlerts,iconWarn,'#C0392B')}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-      ${panel('Recent Purchase Orders',posHtml)}
+      ${panel('Recent Customer Orders',posHtml)}
       ${panel('Recent Sales',salesHtml)}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-      ${panel('Recent Purchases',purchasesHtml)}
+      ${panel('Recent Vendor Purchases',purchasesHtml)}
       ${panel('Recent Assemblies',assembliesHtml)}
     </div>
     <div style="display:grid;grid-template-columns:1fr;gap:16px">
