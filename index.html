@@ -12211,7 +12211,14 @@ async function renderCeoDashboard(){
 // them. A card with no page and nothing to list doesn't look clickable.
 function ceoKpiHasView(v){ return !!document.getElementById('nav-'+v); }
 function ceoKpiUserName(id,fallback){ const u=(allUsers||[]).find(u=>u.id===id); return (u&&(u.name||u.email))||fallback||'—'; }
-function ceoKpiUserDept(id){ const u=(allUsers||[]).find(u=>u.id===id); return (u&&(u.department||u.dept))||'—'; }
+// Users have no department field, so the people popups show their role.
+function ceoKpiRoleLabel(role){
+  if(!role) return '—';
+  const cr=(typeof allCustomRoles!=='undefined'&&Array.isArray(allCustomRoles))?allCustomRoles.find(r=>r.id===role||r.name===role):null;
+  if(cr) return cr.name;
+  const t=String(role).replace(/_/g,' '); return t.charAt(0).toUpperCase()+t.slice(1);
+}
+function ceoKpiUserRole(id){ const u=(allUsers||[]).find(u=>u.id===id); return u?ceoKpiRoleLabel(u.role):'—'; }
 function ceoKpiTime(iso){ return iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—'; }
 function ceoKpiDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:(v||'—'); }
 function ceoKpiJobTitle(id){ const j=((window._ceoKpi||{}).jobsAll||[]).find(j=>j.id===id); return (j&&j.title)||'—'; }
@@ -12225,28 +12232,28 @@ function ceoKpiTable(cols,rows,empty){
 function ceoKpiAction(key){
   const d=window._ceoKpi; if(!d) return null;
   const att=ceoKpiHasView('attendance')?[{label:'Open Attendance',view:'attendance'}]:[];
-  const peopleRows=list=>list.map(a=>[a.userName||ceoKpiUserName(a.userId),ceoKpiUserDept(a.userId),ceoKpiTime(a.clockIn)]);
+  const peopleRows=list=>list.map(a=>[a.userName||ceoKpiUserName(a.userId),ceoKpiUserRole(a.userId),ceoKpiTime(a.clockIn)]);
   switch(key){
     case 'employees':
       if(ceoKpiHasView('admin')) return {go:'admin',tip:'View employees in User Management'};
       return {tip:'View employees',title:'Employees',count:d.employees.length,
-        body:()=>ceoKpiTable(['Name','Department','Status'],d.employees.map(u=>[u.name||u.email,u.department||u.dept,u.status]),'No employees.')};
+        body:()=>ceoKpiTable(['Name','Role','Status'],d.employees.map(u=>[u.name||u.email,ceoKpiRoleLabel(u.role),u.status]),'No employees.')};
     case 'present':
       return {tip:'View employees present today',title:'Present Today',count:d.present.length,links:att,
-        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.present),'No one has checked in yet today.')};
+        body:()=>ceoKpiTable(['Name','Role','Checked in'],peopleRows(d.present),'No one has checked in yet today.')};
     case 'absent':
       return {tip:'View absent employees',title:'Absent Today',count:d.absentCount,links:att,
-        body:()=>ceoKpiTable(['Name','Department'],d.absent.map(u=>[u.name||u.email,u.department||u.dept]),'Nobody is absent today.')
+        body:()=>ceoKpiTable(['Name','Role'],d.absent.map(u=>[u.name||u.email,ceoKpiRoleLabel(u.role)]),'Nobody is absent today.')
           +(d.absent.length!==d.absentCount?`<div class="ceo-kpi-pop-note">The card's number is Total Employees − Present − On Leave; ${d.absent.length} employee${d.absent.length===1?' has':'s have'} no check-in or approved leave today.</div>`:'')};
     case 'onLeave':
       return {tip:'View employees on leave today',title:'On Leave Today',count:d.onLeave.length,links:att,
         body:()=>ceoKpiTable(['Name','Leave type','From','To'],d.onLeave.map(l=>[l.userName||ceoKpiUserName(l.userId),l.leaveType||l.type||'Leave',ceoKpiDmy(l.from),ceoKpiDmy(l.to)]),'No one is on approved leave today.')};
     case 'late':
       return {tip:'View late check-ins (after 9:30 AM)',title:'Late Check-ins',count:d.late.length,links:att,
-        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.late),'No late check-ins today.')};
+        body:()=>ceoKpiTable(['Name','Role','Checked in'],peopleRows(d.late),'No late check-ins today.')};
     case 'remote':
       return {tip:'View remote workers today',title:'Remote Workers',count:d.remote.length,links:att,
-        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.remote),'No one is working remotely today.')};
+        body:()=>ceoKpiTable(['Name','Role','Checked in'],peopleRows(d.remote),'No one is working remotely today.')};
     case 'openJobs': {
       const links=ceoKpiHasView('hr_jobs')?[{label:'Open Job Openings',view:'hr_jobs'}]:[];
       if(!d.openJobs.length&&!links.length) return null;
