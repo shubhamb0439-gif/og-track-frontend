@@ -3954,6 +3954,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div class="form-group"><label>Quantity *</label><input type="number" id="inv-outward-qty" min="0.01" step="any"></div>
         <div class="form-group"><label>Date</label><input type="date" id="inv-outward-date"></div>
       </div>
+      <div class="form-row full"><div class="form-group"><label for="inv-outward-invoice">Invoice Number</label><input type="text" id="inv-outward-invoice" placeholder="Optional" maxlength="100" autocomplete="off"></div></div>
       <div class="form-row full"><div class="form-group"><label>Details</label><textarea id="inv-outward-details" placeholder="Optional notes"></textarea></div></div>
     </div>
     <div class="modal-footer">
@@ -3999,6 +4000,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div class="form-group"><label>Quantity *</label><input type="number" id="inv-inward-qty" min="0.01" step="any"></div>
         <div class="form-group"><label>Date</label><input type="date" id="inv-inward-date"></div>
       </div>
+      <div class="form-row full"><div class="form-group"><label for="inv-inward-invoice">Invoice Number</label><input type="text" id="inv-inward-invoice" placeholder="Optional" maxlength="100" autocomplete="off"></div></div>
       <div class="form-row full"><div class="form-group"><label>Details</label><textarea id="inv-inward-details" placeholder="Optional notes"></textarea></div></div>
     </div>
     <div class="modal-footer">
@@ -15090,19 +15092,84 @@ async function loadInvEpReceipts(id){
     if(!r.ok) throw new Error();
     const rows=await r.json();
     if(invEditPurchaseId!==id) return;
+    window._invEpReceipts=rows;
     if(!rows.length){ box.innerHTML='<div style="font-size:12px;color:var(--g3)">No receipts yet</div>'; return; }
     box.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px">
       <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px">Invoice No.</th></tr></thead>
-      <tbody>${rows.map(rc=>{
-        const d=rc.receivedDate||rc.createdAt;
+      <tbody>${rows.map((rc,i)=>{
         return `<tr style="border-top:1px solid var(--border)">
-          <td style="padding:4px 6px">${invDmy(d)||'—'}</td>
+          <td style="padding:4px 6px" class="inv-rc-date" data-idx="${i}">${invRcDateCellHtml(rc,i)}</td>
           <td style="padding:4px 6px">${esc(invItemName(rc.itemId))}</td>
           <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}</td>
           <td style="padding:4px 6px">${rc.invoiceNumber?esc(rc.invoiceNumber):'—'}</td>
         </tr>`;}).join('')}</tbody></table>`;
   }catch(e){
     if(invEditPurchaseId===id) box.innerHTML='<div style="font-size:12px;color:var(--g3)">Receipts unavailable</div>';
+  }
+}
+// Who can edit purchases = who gets the Purchases page: superadmin, manager,
+// or a custom role with the Inventory permission.
+function invCanEditPurchases(){
+  const role=currentUser&&currentUser.role;
+  if(role==='superadmin'||role==='manager') return true;
+  if(!role||BUILTIN_ROLES.includes(role)) return false;
+  const cr=(typeof allCustomRoles!=='undefined'&&Array.isArray(allCustomRoles))?allCustomRoles.find(r=>r.id===role||r.name===role):null;
+  return !!cr&&(cr.permissions||[]).includes('inventory');
+}
+function invRcLotId(rc){ return rc&&(rc.lotId||rc.lot_id||rc.id)||null; }
+// Receipt date cell: DD/MM/YYYY plus a pencil (for users who can edit purchases).
+function invRcDateCellHtml(rc,i){
+  const label=invDmy(rc.receivedDate||rc.createdAt)||'—';
+  if(!invCanEditPurchases()||!invRcLotId(rc)) return label;
+  return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Change receipt date" aria-label="Change receipt date" onclick="invRcDateEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
+}
+function invRcDateCell(i){ return document.querySelector(`#inv-ep-receipts td.inv-rc-date[data-idx="${i}"]`); }
+function invRcDateEdit(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcDateCell(i);
+  if(!rc||!td) return;
+  td.innerHTML=`<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+      <input type="date" class="inv-rc-date-input" value="${invYmd(rc.receivedDate||rc.createdAt)}" style="padding:3px 4px;border:1px solid var(--border);border-radius:6px;font-size:12px">
+      <button type="button" class="btn-sm btn-primary inv-rc-date-save" onclick="invRcDateSave(${i})">Save</button>
+      <button type="button" class="btn-sm btn-ghost inv-rc-date-cancel" onclick="invRcDateCancel(${i})">Cancel</button>
+    </div>
+    <div class="inv-rc-date-error" style="display:none;color:var(--red);font-size:11px;margin-top:3px"></div>`;
+  td.querySelector('input').focus();
+}
+function invRcDateCancel(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcDateCell(i);
+  if(rc&&td) td.innerHTML=invRcDateCellHtml(rc,i);
+}
+async function invRcDateSave(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcDateCell(i);
+  if(!rc||!td) return;
+  const purchaseId=invEditPurchaseId;
+  const input=td.querySelector('.inv-rc-date-input'), err=td.querySelector('.inv-rc-date-error'), btn=td.querySelector('.inv-rc-date-save');
+  const showErr=m=>{ err.textContent=m; err.style.display='block'; };
+  const value=input.value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)){ showErr('Pick a valid date.'); return; }
+  if(value===invYmd(rc.receivedDate||rc.createdAt)){ invRcDateCancel(i); return; }
+  err.style.display='none'; btn.disabled=true;
+  try{
+    const r=await fetch(`/api/inventory/purchases/${purchaseId}/receipts/${encodeURIComponent(invRcLotId(rc))}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({receivedDate:value})});
+    if(!r.ok){
+      const d=await r.json().catch(()=>({}));
+      throw new Error(d.error||d.message||`Could not update the receipt date (error ${r.status}).`);
+    }
+    rc.receivedDate=value;
+    if(invEditPurchaseId===purchaseId){ const c=invRcDateCell(i); if(c) c.innerHTML=invRcDateCellHtml(rc,i); }
+    showToast('Receipt date updated','success');
+    // Refresh the purchase so its received date follows the receipt.
+    const rdInput=document.getElementById('inv-ep-receiveddate');
+    const oldRd=invYmd((invPurchases.find(p=>p.id===purchaseId)||{}).receivedDate);
+    await loadInvData();
+    const p=invPurchases.find(p=>p.id===purchaseId);
+    // Only overwrite the modal's Receive Date if the user hasn't changed it.
+    if(p&&invEditPurchaseId===purchaseId&&rdInput&&rdInput.value===oldRd) rdInput.value=invYmd(p.receivedDate);
+    renderView();
+  }catch(e){
+    btn.disabled=false;
+    showErr(e.message);
+    showToast(e.message,'error');
   }
 }
 // Invoice-number prompt shown before saving when any line's Received
@@ -15394,6 +15461,7 @@ let invIssuesLoaded=false;
 let invIssueCustomers=[]; // same data source as the CRM module's own customer list
 let invIssueCustomersLoaded=false;
 let invIssueFilters={customerId:'',vendorId:'',itemId:'',dateFrom:'',dateTo:''};
+let invIssueSearch='';
 let invOutwardFormError='';
 let invInwardFormError='';
 async function loadInvIssueCustomers(){
@@ -15434,17 +15502,22 @@ function invIssuesTableHtml(){
     if(r.batchId){
       const key=r.direction+':'+r.batchId;
       let g=byBatch.get(key);
-      if(!g){ g={direction:r.direction,batchId:r.batchId,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,items:[]}; byBatch.set(key,g); groups.push(g); }
+      if(!g){ g={direction:r.direction,batchId:r.batchId,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,invoiceNumber:r.invoiceNumber||null,items:[]}; byBatch.set(key,g); groups.push(g); }
+      if(!g.invoiceNumber&&r.invoiceNumber) g.invoiceNumber=r.invoiceNumber;
       g.items.push(r);
     } else {
-      groups.push({direction:r.direction,batchId:null,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,items:[r]});
+      groups.push({direction:r.direction,batchId:null,date:r.date,customerName:r.customerName,vendorName:r.vendorName,details:r.details,invoiceNumber:r.invoiceNumber||null,items:[r]});
     }
   }
   groups.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
-  if(!groups.length){
-    return `<tr><td colspan="7" class="empty-state">No stock movements match your filters.</td></tr>`;
+  // Search box: invoice number, item name/code, customer, vendor, details.
+  const q=String(invIssueSearch||'').toLowerCase().trim();
+  const shown=!q?groups:groups.filter(g=>[g.invoiceNumber,g.customerName,g.vendorName,g.details,...g.items.flatMap(it=>[it.itemName,it.itemCode,it.invoiceNumber])]
+    .some(v=>v&&String(v).toLowerCase().includes(q)));
+  if(!shown.length){
+    return `<tr><td colspan="8" class="empty-state">No stock movements match your filters.</td></tr>`;
   }
-  return groups.map(g=>{
+  return shown.map(g=>{
     const itemsHtml=g.items.map(it=>`${esc(it.itemName||'—')}${it.itemCode?' ('+esc(it.itemCode)+')':''} × ${it.quantity}`).join('<br>');
     const totalQty=g.items.reduce((s,it)=>s+Number(it.quantity||0),0);
     const deleteArgs=g.batchId?`'${g.direction}','batch','${g.batchId}'`:`'${g.direction}','single','${g.items[0].id}'`;
@@ -15454,6 +15527,7 @@ function invIssuesTableHtml(){
       <td>${itemsHtml}</td>
       <td style="text-align:center">${totalQty}</td>
       <td>${g.customerName||!g.vendorName?esc(g.customerName||'—'):''}${g.vendorName?`${g.customerName?'<br>':''}<span style="font-size:12px;color:var(--g3)">Vendor: ${esc(g.vendorName)}</span>`:''}</td>
+      <td>${esc(g.invoiceNumber||'—')}</td>
       <td>${esc(g.details||'—')}</td>
       <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px;color:#C0392B" onclick="deleteInvTransaction(${deleteArgs})">Delete</button></td>
     </tr>`;
@@ -15478,6 +15552,13 @@ async function deleteInvTransaction(direction,mode,idOrBatchId){
 function invSetIssueFilter(key,val){
   invIssueFilters[key]=val;
   loadInvIssues();
+}
+// Client-side search over the loaded rows; re-renders only the table body so
+// the search box keeps focus.
+function invSetIssueSearch(val){
+  invIssueSearch=val;
+  const tbody=document.getElementById('inv-issues-tbody');
+  if(tbody) tbody.innerHTML=invIssuesTableHtml();
 }
 function renderInvIssues(){
   const ca=document.getElementById('content-area');
@@ -15506,6 +15587,7 @@ function renderInvIssues(){
       </div>
     </div>
     <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">History</h2>
+    <div class="search-bar" style="margin-bottom:10px"><input type="search" id="inv-issues-search" placeholder="Search by invoice no., item, customer, vendor…" value="${esc(invIssueSearch)}" oninput="invSetIssueSearch(this.value)" aria-label="Search stock movements"></div>
     <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
       <select onchange="invSetIssueFilter('customerId',this.value)" style="flex:1 1 180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px">
         <option value="">All Customers</option>
@@ -15527,7 +15609,7 @@ function renderInvIssues(){
       </div>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th>Customer / Vendor</th><th>Details</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th>Customer / Vendor</th><th>Invoice No.</th><th>Details</th><th>Actions</th></tr></thead>
       <tbody id="inv-issues-tbody">${invIssuesTableHtml()}</tbody>
     </table></div>`;
 }
@@ -15544,6 +15626,7 @@ function openInvOutwardModal(){
   document.getElementById('inv-outward-qty').value='';
   document.getElementById('inv-outward-date').value=new Date().toISOString().slice(0,10);
   document.getElementById('inv-outward-details').value='';
+  document.getElementById('inv-outward-invoice').value='';
   document.getElementById('inv-outward-modal').classList.add('open');
 }
 async function submitInvOutward(){
@@ -15558,12 +15641,15 @@ async function submitInvOutward(){
     errEl.style.display='block';
     return;
   }
+  const invoiceNumber=document.getElementById('inv-outward-invoice').value.trim();
   try{
+    const body={quantity,customerId,details,issueDate};
+    if(invoiceNumber) body.invoiceNumber=invoiceNumber;
     const r=await fetch(`/api/inventory/items/${itemId}/issue`,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({quantity,customerId,details,issueDate}),
+      body:JSON.stringify(body),
     });
-    if(!r.ok){ const d=await r.json(); throw new Error(d.error||'Could not send this item to the customer.'); }
+    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||'Could not send this item to the customer.'); }
     showToast('Sent to customer ✓','success');
     closeModal('inv-outward-modal');
     await loadInvData(); // item stock (and the summary tile) changed
@@ -15583,6 +15669,7 @@ function openInvInwardModal(){
   document.getElementById('inv-inward-qty').value='';
   document.getElementById('inv-inward-date').value=new Date().toISOString().slice(0,10);
   document.getElementById('inv-inward-details').value='';
+  document.getElementById('inv-inward-invoice').value='';
   document.getElementById('inv-inward-modal').classList.add('open');
 }
 // ── Record Inward: searchable pickers (Item, Vendor) ──
@@ -15706,11 +15793,13 @@ async function submitInvInward(){
     const body={quantity,details,returnDate};
     if(customerId) body.customerId=customerId;
     if(vendorId) body.vendorId=vendorId;
+    const invoiceNumber=document.getElementById('inv-inward-invoice').value.trim();
+    if(invoiceNumber) body.invoiceNumber=invoiceNumber;
     const r=await fetch(`/api/inventory/items/${itemId}/receive-from-customer`,{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),
     });
-    if(!r.ok){ const d=await r.json(); throw new Error(d.error||'Could not receive this item from the customer.'); }
+    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||'Could not receive this item from the customer.'); }
     showToast('Inward recorded ✓','success');
     closeModal('inv-inward-modal');
     await loadInvData(); // item stock (and the summary tile) changed
