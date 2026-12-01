@@ -757,6 +757,7 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .ceo-kpi-pop .ceo-kpi-pop-sec:first-child{margin-top:0;}
 .ceo-kpi-pop .ceo-kpi-pop-empty{font-size:13px;color:var(--g3);padding:6px 0;}
 .ceo-kpi-pop .ceo-kpi-pop-note{font-size:12px;color:var(--g3);margin-top:10px;}
+.ceo-kpi-pop .ceo-kpi-unknown-role{color:var(--g3);font-style:italic;cursor:help;}
 .ceo-kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
 .ceo-kpi-card.green::before{background:#27AE60;}.ceo-kpi-card.red::before{background:#E74C3C;}.ceo-kpi-card.blue::before{background:#3498DB;}.ceo-kpi-card.purple::before{background:#9B59B6;}.ceo-kpi-card.orange::before{background:#F39C12;}.ceo-kpi-card.teal::before{background:#1ABC9C;}.ceo-kpi-card.indigo::before{background:#6C5CE7;}
 .ceo-kpi-num{font-size:30px;font-weight:800;line-height:1.1;margin:4px 0;}
@@ -11907,6 +11908,8 @@ async function renderCeoDashboard(){
     fetch('/api/leave').then(r=>r.json()).catch(()=>[]),
     fetch('/api/attendance/regularize').then(r=>r.json()).catch(()=>[]),
     fetch('/api/sub-tickets').then(r=>r.json()).catch(()=>[]),
+    // Fresh custom roles, so the KPI popups name roles created since login
+    fetch('/api/roles').then(r=>r.json()).then(r=>{ if(Array.isArray(r)) allCustomRoles=r; }).catch(()=>{}),
   ]);
   // The user may have already navigated to a different view while these
   // fetches were in flight (e.g. the /aida direct link switches views
@@ -12216,7 +12219,10 @@ function ceoKpiRoleLabel(role){
   if(!role) return '—';
   const cr=(typeof allCustomRoles!=='undefined'&&Array.isArray(allCustomRoles))?allCustomRoles.find(r=>r.id===role||r.name===role):null;
   if(cr) return cr.name;
-  const t=String(role).replace(/_/g,' '); return t.charAt(0).toUpperCase()+t.slice(1);
+  if(BUILTIN_ROLES.includes(role)){ const t=String(role).replace(/_/g,' '); return t.charAt(0).toUpperCase()+t.slice(1); }
+  // A custom role that was deleted: users keep its id (deleting a role
+  // doesn't reassign them), so flag it for the admin to reassign.
+  return {html:`<span class="ceo-kpi-unknown-role" title="${esc(role)} — this role no longer exists; reassign it in User Management">Unknown role</span>`};
 }
 function ceoKpiUserRole(id){ const u=(allUsers||[]).find(u=>u.id===id); return u?ceoKpiRoleLabel(u.role):'—'; }
 function ceoKpiTime(iso){ return iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—'; }
@@ -12226,7 +12232,7 @@ function ceoKpiCandName(id,fallback){ const c=((window._ceoKpi||{}).candidatesAl
 function ceoKpiStatus(s){ return String(s||'—').replace(/_/g,' '); }
 function ceoKpiTable(cols,rows,empty){
   if(!rows.length) return `<div class="ceo-kpi-pop-empty">${esc(empty)}</div>`;
-  return `<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c==null||c===''?'—':String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c&&c.html?c.html:esc(c==null||c===''?'—':String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 // What each card does. go: open a page (setup applies its filter); pop: popup.
 function ceoKpiAction(key){
