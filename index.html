@@ -663,6 +663,21 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .inv-il-err:empty{display:none;}
 .inv-il-row.has-err input[aria-invalid=true],.inv-il-row.has-err .inv-ipick-btn[aria-invalid=true]{border-color:#C0392B;}
 .inv-il-mlabel{display:none;font-size:11px;color:var(--g3);margin-bottom:3px;}
+/* Inward / Outward edit mode */
+.inv-io-note{background:var(--g5);color:var(--g2,var(--g3));border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;}
+.inv-io-hint{font-size:12px;color:var(--g3);margin-top:4px;}
+.inv-io-hint.inv-il-hint{grid-column:1/-1;margin-top:-2px;}
+.inv-ipick-btn:disabled{cursor:not-allowed;opacity:.75;}
+.inv-ipick-btn:disabled::after{display:none;}
+#inv-outward-qty[aria-invalid=true]{border-color:#C0392B !important;}
+.inv-il-row input:disabled,#inv-outward-qty:disabled,#inv-outward-item:disabled{opacity:.6;cursor:not-allowed;}
+.inv-io-menu{position:fixed;z-index:250;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:200px;max-width:min(320px,calc(100vw - 16px));}
+.inv-io-menu-title{font-size:11px;color:var(--g3);padding:4px 8px 6px;}
+.inv-io-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px;border-radius:6px;font:inherit;font-size:13px;color:var(--dark);cursor:pointer;}
+.inv-io-menu button:hover,.inv-io-menu button:focus{background:var(--g5);outline:none;}
+[data-theme="dark"] .inv-io-menu{background:#2A2A2A;border-color:#333;}
+[data-theme="dark"] .inv-io-menu button{color:#F0F0F0;}
+[data-theme="dark"] .inv-io-menu button:hover,[data-theme="dark"] .inv-io-menu button:focus{background:#3A3A3A;}
 .inv-il-total{display:flex;justify-content:space-between;align-items:center;background:var(--g5);border-radius:8px;padding:10px 14px;margin-top:8px;font-size:14px;}
 [data-theme="dark"] .inv-il-row input[type=number]{background:#2A2A2A;border-color:#333;color:#F0F0F0;}
 [data-theme="dark"] .inv-il-err,[data-theme="dark"] #inv-inward-error{color:#FF8A7A;}
@@ -3986,15 +4001,16 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <!-- Inward Outward: Outward (stock leaving for a customer) -->
 <div class="modal-overlay" id="inv-outward-modal">
   <div class="modal" style="max-width:480px">
-    <div class="modal-header"><h2>Record Outward</h2><button class="modal-close" onclick="closeModal('inv-outward-modal')">×</button></div>
+    <div class="modal-header"><h2 id="inv-outward-title">Record Outward</h2><button class="modal-close" onclick="closeModal('inv-outward-modal')">×</button></div>
     <div class="modal-body">
       <div id="inv-outward-error" style="display:none;background:#C0392B15;color:#C0392B;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px"></div>
+      <div id="inv-outward-batch-note" class="inv-io-note" style="display:none">Part of a multi-item entry — editing this item only</div>
       <div class="form-row">
-        <div class="form-group"><label>Item *</label><select id="inv-outward-item"><option value="">Select Item</option></select></div>
+        <div class="form-group"><label>Item *</label><select id="inv-outward-item"><option value="">Select Item</option></select><div id="inv-outward-item-note" class="inv-io-hint" style="display:none">To change the item, delete this entry and record a new one</div></div>
         <div class="form-group"><label>Customer *</label><select id="inv-outward-customer"><option value="">Select Customer</option></select></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Quantity *</label><input type="number" id="inv-outward-qty" min="0.01" step="any"></div>
+        <div class="form-group"><label>Quantity *</label><input type="number" id="inv-outward-qty" min="0.01" step="any" oninput="this.removeAttribute('aria-invalid')"><div id="inv-outward-qty-note" class="inv-io-hint" style="display:none">Serial-tracked item: quantity can't be edited here</div></div>
         <div class="form-group"><label>Date</label><input type="date" id="inv-outward-date"></div>
       </div>
       <div class="form-row full"><div class="form-group"><label for="inv-outward-invoice">Invoice Number</label><input type="text" id="inv-outward-invoice" placeholder="Optional" maxlength="100" autocomplete="off"></div></div>
@@ -4002,7 +4018,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('inv-outward-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="submitInvOutward()">Send to Customer</button>
+      <button class="btn btn-primary" id="inv-outward-submit" onclick="submitInvOutward()">Send to Customer</button>
     </div>
   </div>
 </div>
@@ -4010,9 +4026,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <!-- Inward Outward: Inward (stock coming back from a customer) -->
 <div class="modal-overlay" id="inv-inward-modal">
   <div class="modal inv-inward-modal" style="max-width:640px">
-    <div class="modal-header"><h2>Record Inward</h2><button class="modal-close" onclick="closeModal('inv-inward-modal')">×</button></div>
+    <div class="modal-header"><h2 id="inv-inward-title">Record Inward</h2><button class="modal-close" onclick="closeModal('inv-inward-modal')">×</button></div>
     <div class="modal-body">
       <div id="inv-inward-error" style="display:none;background:#C0392B15;color:#C0392B;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px"></div>
+      <div id="inv-inward-batch-note" class="inv-io-note" style="display:none">Part of a multi-item entry — editing this item only</div>
       <div class="form-row" style="margin-bottom:4px">
         <div class="form-group"><label for="inv-inward-customer">Customer</label><select id="inv-inward-customer"><option value="">Select Customer</option></select></div>
         <div class="form-group"><label for="inv-inward-vendor-btn">Vendor</label>
@@ -4035,7 +4052,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div class="inv-il-head" aria-hidden="true"><span>Item *</span><span>Quantity *</span><span>Unit Cost</span><span class="r">Subtotal</span><span></span></div>
       <div class="inv-il-scroll" id="inv-inward-lines-wrap">
         <div id="inv-inward-lines"></div>
-        <div style="display:flex;justify-content:flex-end;margin:2px 0 4px">
+        <div id="inv-inward-addrow" style="display:flex;justify-content:flex-end;margin:2px 0 4px">
           <button type="button" class="btn-sm btn-primary" onclick="invInwardAddLineAndFocus()">+ Add Item</button>
         </div>
       </div>
@@ -15668,7 +15685,9 @@ function invIssuesTableHtml(){
       <td>${g.customerName||!g.vendorName?esc(g.customerName||'—'):''}${g.vendorName?`${g.customerName?'<br>':''}<span style="font-size:12px;color:var(--g3)">Vendor: ${esc(g.vendorName)}</span>`:''}</td>
       <td>${esc(g.invoiceNumber||'—')}</td>
       <td>${esc(g.details||'—')}</td>
-      <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px;color:#C0392B" onclick="deleteInvTransaction(${deleteArgs})">Delete</button></td>
+      <td><div style="display:flex;gap:6px;flex-wrap:nowrap">${g.items.length>1
+        ? `<button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" aria-haspopup="menu" onclick="invIoEditMenu(this,'${g.direction}','${g.batchId}')">Edit</button>`
+        : `<button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="invIoEditOpen('${g.direction}','${g.items[0].id}')">Edit</button>`}<button class="btn btn-ghost" style="padding:4px 10px;font-size:12px;color:#C0392B" onclick="deleteInvTransaction(${deleteArgs})">Delete</button></div></td>
     </tr>`;
   }).join('');
 }
@@ -15761,6 +15780,13 @@ function invFillItemCustomerSelects(itemSelId,custSelId){
 function openInvOutwardModal(){
   invOutwardFormError='';
   document.getElementById('inv-outward-error').style.display='none';
+  // Back to normal "Record" mode (edit mode may have changed these).
+  window._invIoEdit=null;
+  document.getElementById('inv-outward-title').textContent='Record Outward';
+  const sb=document.getElementById('inv-outward-submit'); sb.disabled=false; sb.textContent='Send to Customer';
+  ['inv-outward-batch-note','inv-outward-item-note','inv-outward-qty-note'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('inv-outward-item').disabled=false;
+  const oq=document.getElementById('inv-outward-qty'); oq.disabled=false; oq.removeAttribute('aria-invalid');
   invFillItemCustomerSelects('inv-outward-item','inv-outward-customer');
   document.getElementById('inv-outward-qty').value='';
   document.getElementById('inv-outward-date').value=new Date().toISOString().slice(0,10);
@@ -15769,6 +15795,7 @@ function openInvOutwardModal(){
   document.getElementById('inv-outward-modal').classList.add('open');
 }
 async function submitInvOutward(){
+  if(window._invIoEdit&&window._invIoEdit.direction==='Outward') return invIoSaveEdit();
   const itemId=document.getElementById('inv-outward-item').value;
   const customerId=document.getElementById('inv-outward-customer').value;
   const quantity=Number(document.getElementById('inv-outward-qty').value);
@@ -15802,6 +15829,11 @@ async function submitInvOutward(){
 function openInvInwardModal(){
   invInwardFormError='';
   document.getElementById('inv-inward-error').style.display='none';
+  // Back to normal "Record" mode (edit mode may have changed these).
+  window._invIoEdit=null;
+  document.getElementById('inv-inward-title').textContent='Record Inward';
+  document.getElementById('inv-inward-batch-note').style.display='none';
+  document.getElementById('inv-inward-addrow').style.display='flex';
   invFillItemCustomerSelects(null,'inv-inward-customer'); // items use the searchable pickers in each row
   invInwardPickReset('vendor');
   document.getElementById('inv-inward-date').value=new Date().toISOString().slice(0,10);
@@ -16053,7 +16085,195 @@ document.addEventListener('scroll',function(ev){
   invInwardPickPlaceOpen();
 },true);
 window.addEventListener('resize',invInwardPickPlaceOpen);
+// ── Edit an Inward / Outward transaction ──
+// Reuses the Record Inward / Record Outward modal in an edit mode that edits
+// exactly one history row (one item) via PATCH /returns/:id or /issues/:id,
+// sending only the fields that changed. openInv*Modal() resets it back to
+// normal "Record" mode.
+function invIoFindRow(direction,id){
+  const list=direction==='Outward'?invIssues:invReturns;
+  return (Array.isArray(list)?list:[]).find(r=>String(r.id)===String(id))||null;
+}
+function invIoBatchSize(direction,row){
+  if(!row||!row.batchId) return 1;
+  const list=direction==='Outward'?invIssues:invReturns;
+  return (Array.isArray(list)?list:[]).filter(r=>r.batchId===row.batchId).length;
+}
+// Multi-item entries: Edit opens a small menu to choose which item to edit.
+function invIoEditMenuClose(){ document.querySelectorAll('.inv-io-menu').forEach(m=>m.remove()); }
+function invIoEditMenu(btn,direction,batchId){
+  const wasOpen=document.querySelector(`.inv-io-menu[data-batch="${direction}:${batchId}"]`);
+  invIoEditMenuClose();
+  if(wasOpen) return;
+  const list=(direction==='Outward'?invIssues:invReturns)||[];
+  const rows=list.filter(r=>r.batchId===batchId);
+  const m=document.createElement('div');
+  m.className='inv-io-menu'; m.setAttribute('role','menu'); m.dataset.batch=direction+':'+batchId;
+  m.innerHTML='<div class="inv-io-menu-title">Edit which item?</div>'+rows.map(r=>
+    `<button type="button" role="menuitem" onclick="invIoEditMenuClose();invIoEditOpen('${direction}','${r.id}')">${esc(r.itemName||'—')}${r.itemCode?' ('+esc(r.itemCode)+')':''} × ${esc(r.quantity)}</button>`).join('');
+  document.body.appendChild(m);
+  const b=btn.getBoundingClientRect(), mw=m.offsetWidth, mh=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(b.right-mw,window.innerWidth-mw-8))+'px';
+  m.style.top=(b.bottom+4+mh>window.innerHeight&&b.top-4-mh>0?b.top-4-mh:b.bottom+4)+'px';
+  m.querySelector('button')?.focus();
+}
+document.addEventListener('pointerdown',ev=>{ if(!ev.target.closest('.inv-io-menu')&&!ev.target.closest('[aria-haspopup="menu"]')) invIoEditMenuClose(); },true);
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') invIoEditMenuClose(); });
+window.addEventListener('scroll',invIoEditMenuClose,true);
+// Adds an <option> for a value missing from a select (e.g. a customer that
+// isn't in the loaded list) so the saved value still shows.
+function invIoEnsureOption(sel,value,label){
+  if(!value||[...sel.options].some(o=>o.value===String(value))) return;
+  const o=document.createElement('option'); o.value=value; o.textContent=label||value; sel.appendChild(o);
+}
+function invIoEditOpen(direction,id){
+  const row=invIoFindRow(direction,id);
+  if(!row){ showToast('This transaction could not be found — refresh and try again.','error'); return; }
+  const item=(invItems||[]).find(i=>String(i.id)===String(row.itemId));
+  const serial=!!(item&&item.serialTracked);
+  const multi=invIoBatchSize(direction,row)>1;
+  if(direction==='Outward'){
+    openInvOutwardModal();
+    window._invIoEdit={direction,id:row.id,row};
+    document.getElementById('inv-outward-title').textContent='Edit Outward';
+    document.getElementById('inv-outward-submit').textContent='Save Changes';
+    document.getElementById('inv-outward-batch-note').style.display=multi?'block':'none';
+    const itemSel=document.getElementById('inv-outward-item');
+    invIoEnsureOption(itemSel,row.itemId,(row.itemName||'—')+(row.itemCode?' ('+row.itemCode+')':''));
+    itemSel.value=row.itemId||''; itemSel.disabled=true;
+    document.getElementById('inv-outward-item-note').style.display='block';
+    const custSel=document.getElementById('inv-outward-customer');
+    invIoEnsureOption(custSel,row.customerId,row.customerName);
+    custSel.value=row.customerId||'';
+    const q=document.getElementById('inv-outward-qty'); q.value=row.quantity??''; q.disabled=serial;
+    document.getElementById('inv-outward-qty-note').style.display=serial?'block':'none';
+    document.getElementById('inv-outward-date').value=invYmd(row.issueDate);
+    document.getElementById('inv-outward-invoice').value=row.invoiceNumber||'';
+    document.getElementById('inv-outward-details').value=row.details||'';
+    return;
+  }
+  openInvInwardModal();
+  window._invIoEdit={direction,id:row.id,row};
+  document.getElementById('inv-inward-title').textContent='Edit Inward';
+  document.getElementById('inv-inward-submit').textContent='Save Changes';
+  document.getElementById('inv-inward-batch-note').style.display=multi?'block':'none';
+  document.getElementById('inv-inward-addrow').style.display='none';
+  const custSel=document.getElementById('inv-inward-customer');
+  invIoEnsureOption(custSel,row.customerId,row.customerName);
+  custSel.value=row.customerId||'';
+  if(row.vendorId){
+    const v=(invVendors||[]).find(v=>String(v.id)===String(row.vendorId));
+    const e=invInwardPickEls('vendor');
+    e.hidden.value=row.vendorId;
+    const lbl=e.btn.querySelector('.inv-ipick-val');
+    lbl.textContent=v?INV_INWARD_PICKERS.vendor.label(v):(row.vendorName||row.vendorId); lbl.classList.remove('placeholder');
+  }
+  document.getElementById('inv-inward-date').value=invYmd(row.returnDate);
+  document.getElementById('inv-inward-invoice').value=row.invoiceNumber||'';
+  // The single item row: item shown but locked, no remove button.
+  const lineRow=invInwardRows()[0], n=lineRow.dataset.n;
+  const e=invInwardPickEls('item-'+n);
+  e.hidden.value=row.itemId||'';
+  const lbl=e.btn.querySelector('.inv-ipick-val');
+  lbl.textContent=item?INV_INWARD_PICKERS.item.label(item):((row.itemCode?row.itemCode+' — ':'')+(row.itemName||'—')); lbl.classList.remove('placeholder');
+  e.btn.disabled=true; e.btn.title='To change the item, delete this entry and record a new one';
+  lineRow.querySelector('.inv-il-rm').style.visibility='hidden';
+  const qty=lineRow.querySelector('.inv-il-qty'); qty.value=row.quantity??''; qty.disabled=serial;
+  const cost=lineRow.querySelector('.inv-il-cost'); cost.value=row.unitCost!=null&&row.unitCost!==''?+Number(row.unitCost):'';
+  invInwardCostPlaceholder(Number(n));
+  lineRow.querySelector('.inv-il-err').insertAdjacentHTML('beforebegin',
+    `<div class="inv-io-hint inv-il-hint">To change the item, delete this entry and record a new one${serial?'<br>Serial-tracked item: quantity can\'t be edited here':''}</div>`);
+  invInwardUpdateTotals();
+}
+function invIoShowEditError(direction,msg,code){
+  const errEl=document.getElementById(direction==='Outward'?'inv-outward-error':'inv-inward-error');
+  errEl.textContent=msg; errEl.style.display='block';
+  if(code==='QUANTITY_BELOW_USED'||code==='INSUFFICIENT_STOCK'){
+    const q=direction==='Outward'?document.getElementById('inv-outward-qty'):invInwardRows()[0]?.querySelector('.inv-il-qty');
+    if(q){
+      q.setAttribute('aria-invalid','true');
+      if(direction!=='Outward'){ const row=q.closest('.inv-il-row'); row.classList.add('has-err'); }
+      q.focus();
+    }
+  }
+}
+async function invIoSaveEdit(){
+  const ed=window._invIoEdit; if(!ed) return;
+  const out=ed.direction==='Outward', o=ed.row;
+  const errEl=document.getElementById(out?'inv-outward-error':'inv-inward-error');
+  errEl.style.display='none';
+  const norm=v=>v==null||v===''?null:String(v);
+  const body={};
+  const fail=msg=>{ invIoShowEditError(ed.direction,msg); };
+  if(out){
+    const date=document.getElementById('inv-outward-date').value;
+    const customerId=document.getElementById('inv-outward-customer').value||null;
+    const invoice=document.getElementById('inv-outward-invoice').value.trim()||null;
+    const details=document.getElementById('inv-outward-details').value.trim()||null;
+    const qEl=document.getElementById('inv-outward-qty');
+    if(!customerId) return fail('Select a customer.');
+    if(date&&date!==invYmd(o.issueDate)) body.issueDate=date;
+    if(norm(customerId)!==norm(o.customerId)) body.customerId=customerId;
+    if(invoice!==norm(o.invoiceNumber)) body.invoiceNumber=invoice;
+    if(details!==norm(o.details)) body.details=details;
+    if(!qEl.disabled){
+      const q=Number(qEl.value);
+      if(qEl.value.trim()===''||!Number.isFinite(q)||q<=0){ qEl.setAttribute('aria-invalid','true'); return fail('Enter a quantity greater than 0.'); }
+      if(q!==Number(o.quantity)) body.quantity=q;
+    }
+  }else{
+    const date=document.getElementById('inv-inward-date').value;
+    const customerId=document.getElementById('inv-inward-customer').value||null;
+    const vendorId=document.getElementById('inv-inward-vendor').value||null;
+    const invoice=document.getElementById('inv-inward-invoice').value.trim()||null;
+    const row=invInwardRows()[0];
+    const v=invInwardLineValues(row);
+    invInwardRowError(row,'');
+    if(!customerId&&!vendorId) return fail('Select a customer or a vendor');
+    if(date&&date!==invYmd(o.returnDate)) body.returnDate=date;
+    if(norm(customerId)!==norm(o.customerId)) body.customerId=customerId;
+    if(norm(vendorId)!==norm(o.vendorId)) body.vendorId=vendorId;
+    if(invoice!==norm(o.invoiceNumber)) body.invoiceNumber=invoice;
+    if(!v.qtyEl.disabled){
+      if(v.qtyBad||v.quantity===null||!Number.isFinite(v.quantity)||v.quantity<=0){
+        v.qtyEl.setAttribute('aria-invalid','true'); invInwardRowError(row,'Enter a quantity greater than 0'); return;
+      }
+      if(v.quantity!==Number(o.quantity)) body.quantity=v.quantity;
+    }
+    // Unit Cost: an empty field leaves the saved cost as it is.
+    if(v.costBad||(v.unitCost!==null&&(!Number.isFinite(v.unitCost)||v.unitCost<0))){
+      v.costEl.setAttribute('aria-invalid','true'); invInwardRowError(row,'Unit cost must be 0 or more'); return;
+    }
+    if(v.unitCost!==null&&(o.unitCost==null||o.unitCost===''||v.unitCost!==Number(o.unitCost))) body.unitCost=v.unitCost;
+  }
+  const modalId=out?'inv-outward-modal':'inv-inward-modal';
+  if(!Object.keys(body).length){ closeModal(modalId); window._invIoEdit=null; return; }
+  const btn=document.getElementById(out?'inv-outward-submit':'inv-inward-submit');
+  btn.disabled=true;
+  try{
+    const r=await fetch(`/api/inventory/${out?'issues':'returns'}/${encodeURIComponent(ed.id)}`,{
+      method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+    });
+    if(!r.ok){
+      const d=await r.json().catch(()=>({}));
+      const msg=d.error||d.message||(r.status===404?'Transaction not found':`Could not save changes (error ${r.status}).`);
+      invIoShowEditError(ed.direction,msg,d.code);
+      return;
+    }
+    showToast(out?'Outward updated ✓':'Inward updated ✓','success');
+    closeModal(modalId);
+    window._invIoEdit=null;
+    await loadInvData(); // item stock (and the summary tile) changed
+    await loadInvIssues();
+    renderView();
+  }catch(e){
+    invIoShowEditError(ed.direction,e.message||'Could not save changes.');
+  }finally{
+    btn.disabled=false;
+  }
+}
 async function submitInvInward(){
+  if(window._invIoEdit&&window._invIoEdit.direction==='Inward') return invIoSaveEdit();
   const customerId=document.getElementById('inv-inward-customer').value;
   const vendorId=document.getElementById('inv-inward-vendor').value;
   const returnDate=document.getElementById('inv-inward-date').value||null;
