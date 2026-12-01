@@ -557,6 +557,10 @@ body{font-family:var(--font);background:var(--g5);color:var(--dark);font-size:14
 .stat-card.clickable{cursor:pointer;transition:border-color .15s,transform .1s;}
 .stat-card.clickable:hover{border-color:var(--red);transform:translateY(-1px);}
 .stat-card.clickable.active{border-color:var(--red);border-width:2px;}
+/* User Management filter cards: selected card readable in light and dark */
+.stat-card.um-card.active{background:color-mix(in srgb,var(--red) 7%,var(--white));}
+[data-theme="dark"] .stat-card.um-card.active{border-color:var(--red) !important;background:color-mix(in srgb,var(--red) 14%,var(--white)) !important;}
+.stat-card.um-card:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
 .stat-card .label{font-size:10px;color:var(--g3);text-transform:uppercase;letter-spacing:.4px;}
 .stat-card .value{font-size:22px;font-weight:600;margin-top:4px;}
 .stat-card .value.red{color:var(--red);}.stat-card .value.grey{color:var(--g2);}
@@ -586,6 +590,9 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .badge-open{background:var(--red-light);color:var(--red);}.badge-inprogress{background:#f0f0f0;color:var(--g2);}
 .badge-fixed{background:var(--g1);color:#fff;}.badge-closed{background:var(--g4);color:var(--g2);}
 .badge-wontfix{background:var(--g2);color:#fff;}
+/* Record counts: badge next to a page title + "Showing X of Y" line */
+.badge.list-count-badge{background:var(--g5);color:var(--g2);margin-left:8px;vertical-align:middle;font-size:12px;box-shadow:inset 0 0 0 1px var(--border);}
+.list-count-line{font-size:12.5px;color:var(--g3);margin:-6px 0 10px;}
 .action-btn{padding:3px 9px;border-radius:5px;border:1px solid var(--border);background:none;font-size:11px;cursor:pointer;color:var(--g2);white-space:nowrap;}
 .action-btn:hover{background:var(--g5);}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;background:none;border-radius:6px;color:var(--g3);cursor:pointer;flex-shrink:0;}
@@ -736,6 +743,20 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .ceo-kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:24px;}
 .ceo-kpi-card{background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px 14px;position:relative;overflow:hidden;transition:box-shadow .2s,transform .2s;cursor:pointer;}
 .ceo-kpi-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.1);transform:translateY(-2px);}
+/* KPI cards that open something are focusable buttons; the rest don't look clickable */
+.ceo-kpi-card[role=button]:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
+.ceo-kpi-card.no-link{cursor:default;}
+.ceo-kpi-card.no-link:hover{transform:none;box-shadow:var(--shadow-xs,none);border-color:var(--border);}
+/* KPI details popup */
+.ceo-kpi-pop .modal{max-width:520px;}
+.ceo-kpi-pop table{width:100%;min-width:0;border-collapse:collapse;font-size:13px;}
+.ceo-kpi-pop th{text-align:left;font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.4px;padding:6px 8px;border-bottom:1px solid var(--border);}
+.ceo-kpi-pop td{padding:8px;border-bottom:1px solid var(--border);color:var(--dark);vertical-align:top;}
+.ceo-kpi-pop tr:last-child td{border-bottom:none;}
+.ceo-kpi-pop .ceo-kpi-pop-sec{font-size:12px;font-weight:700;color:var(--g2);margin:14px 0 4px;}
+.ceo-kpi-pop .ceo-kpi-pop-sec:first-child{margin-top:0;}
+.ceo-kpi-pop .ceo-kpi-pop-empty{font-size:13px;color:var(--g3);padding:6px 0;}
+.ceo-kpi-pop .ceo-kpi-pop-note{font-size:12px;color:var(--g3);margin-top:10px;}
 .ceo-kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
 .ceo-kpi-card.green::before{background:#27AE60;}.ceo-kpi-card.red::before{background:#E74C3C;}.ceo-kpi-card.blue::before{background:#3498DB;}.ceo-kpi-card.purple::before{background:#9B59B6;}.ceo-kpi-card.orange::before{background:#F39C12;}.ceo-kpi-card.teal::before{background:#1ABC9C;}.ceo-kpi-card.indigo::before{background:#6C5CE7;}
 .ceo-kpi-num{font-size:30px;font-weight:800;line-height:1.1;margin:4px 0;}
@@ -2546,18 +2567,50 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 [data-theme="dark"] .att-clock-time{color:#F0F0F0;}
 .att-clock-sub{font-size:13px;color:var(--g3);margin-top:2px;}
 .att-chip{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;}
-.att-chip.present{background:#eafaf1;color:#1a5c33;} .att-chip.absent{background:#fdecea;color:#b71c1c;}
-.att-chip.clocked-out{background:#fff3e0;color:#e65100;} .att-chip.regularized{background:#e8f4fd;color:#1a5276;}
-.att-chip.pending{background:#fef9e7;color:#7d5a00;} .att-chip.approved{background:#eafaf1;color:#1a5c33;}
-.att-chip.rejected{background:#fdecea;color:#c0392b;} .att-chip.leave{background:#f3e5f5;color:#6a1b9a;}
+/* Attendance status colours — fixed, never the company brand colour (branding
+   overrides --red/--red2), so Absent is always red and Present always green. */
+:root{
+  --att-present:#15803D; --att-present-bg:#E8F6EE; --att-present-bd:#A9DFBF;
+  --att-absent:#C62828;  --att-absent-bg:#FDECEA;  --att-absent-bd:#F1948A;
+  --att-leave:#6A1B9A;   --att-leave-bg:#F3E5F5;   --att-leave-bd:#CE93D8;
+  --att-regularized:#1A5276; --att-regularized-bg:#E8F4FD; --att-regularized-bd:#AED6F1;
+  --att-pending:#7D5A00; --att-pending-bg:#FEF9E7;
+  --att-notin:#6B7280;   --att-notin-bg:#F1F2F4;   --att-notin-bd:#D1D5DB;
+  --att-today:#1F2937;
+}
+[data-theme="dark"]{
+  --att-present:#4ADE80; --att-present-bg:rgba(34,197,94,.16); --att-present-bd:rgba(74,222,128,.35);
+  --att-absent:#F87171;  --att-absent-bg:rgba(239,68,68,.16);  --att-absent-bd:rgba(248,113,113,.35);
+  --att-leave:#C4B5FD;   --att-leave-bg:rgba(139,92,246,.18);  --att-leave-bd:rgba(196,181,253,.35);
+  --att-regularized:#93C5FD; --att-regularized-bg:rgba(59,130,246,.16); --att-regularized-bd:rgba(147,197,253,.35);
+  --att-pending:#FCD34D; --att-pending-bg:rgba(245,158,11,.16);
+  --att-notin:#B0B5BD;   --att-notin-bg:rgba(156,163,175,.14); --att-notin-bd:rgba(176,181,189,.35);
+  --att-today:#E5E7EB;
+}
+.att-chip.present{background:var(--att-present-bg);color:var(--att-present);} .att-chip.absent{background:var(--att-absent-bg);color:var(--att-absent);}
+.att-chip.clocked-out{background:#fff3e0;color:#e65100;} .att-chip.regularized{background:var(--att-regularized-bg);color:var(--att-regularized);}
+.att-chip.pending{background:var(--att-pending-bg);color:var(--att-pending);} .att-chip.approved{background:var(--att-present-bg);color:var(--att-present);}
+.att-chip.rejected{background:var(--att-absent-bg);color:var(--att-absent);} .att-chip.leave{background:var(--att-leave-bg);color:var(--att-leave);}
+.att-chip.notin{background:var(--att-notin-bg);color:var(--att-notin);}
 .att-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;}
 .att-cal-hdr{font-size:10px;font-weight:700;color:var(--g3);text-align:center;padding:4px 0;text-transform:uppercase;}
 .att-cal-day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;font-size:12px;border:1.5px solid transparent;cursor:default;position:relative;}
-.att-cal-day.present{background:#eafaf1;color:#1a5c33;border-color:#a9dfbf;}
-.att-cal-day.absent{background:#fdecea;color:#c0392b;border-color:#f1948a;}
-.att-cal-day.leave{background:#f3e5f5;color:#6a1b9a;border-color:#ce93d8;}
-.att-cal-day.regularized{background:#e8f4fd;color:#1a5276;border-color:#aed6f1;}
-.att-cal-day.today{outline:2px solid var(--red);font-weight:700;}
+.att-cal-day.present{background:var(--att-present-bg);color:var(--att-present);border-color:var(--att-present-bd);}
+.att-cal-day.absent{background:var(--att-absent-bg);color:var(--att-absent);border-color:var(--att-absent-bd);}
+.att-cal-day.leave{background:var(--att-leave-bg);color:var(--att-leave);border-color:var(--att-leave-bd);}
+.att-cal-day.regularized{background:var(--att-regularized-bg);color:var(--att-regularized);border-color:var(--att-regularized-bd);}
+.att-cal-day.notin{background:var(--att-notin-bg);color:var(--att-notin);border-color:var(--att-notin-bd);}
+.att-cal-day.today{outline:2px solid var(--att-today);font-weight:800;}
+/* Legend under the calendar — same colours as the days */
+.att-legend{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:var(--g2);}
+.att-legend-item{display:inline-flex;align-items:center;gap:6px;}
+.att-legend-sw{width:12px;height:12px;border-radius:3px;border:1px solid transparent;flex-shrink:0;}
+.att-legend-sw.present{background:var(--att-present-bg);border-color:var(--att-present);}
+.att-legend-sw.absent{background:var(--att-absent-bg);border-color:var(--att-absent);}
+.att-legend-sw.leave{background:var(--att-leave-bg);border-color:var(--att-leave);}
+.att-legend-sw.regularized{background:var(--att-regularized-bg);border-color:var(--att-regularized);}
+.att-legend-sw.notin{background:var(--att-notin-bg);border-color:var(--att-notin);}
+.att-legend-sw.today{background:transparent;border:2px solid var(--att-today);}
 .att-cal-day.empty,.att-cal-day.future{color:var(--g4);}
 .att-section{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:20px;}
 [data-theme="dark"] .att-section{background:#1E1E1E;border-color:#333;}
@@ -6354,12 +6407,30 @@ function renderManagerSummary(){
 }
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
+// User Management: Total / Pending / Active / Rejected cards filter the table.
+// Same status rules as the card numbers, so the rows always match the card.
+const UM_FILTERS={
+  all:{label:'Total',title:'All users',tip:'Show all users',empty:'No users yet'},
+  pending:{label:'Pending',title:'Pending users',tip:'Show pending users',empty:'No pending users'},
+  active:{label:'Active',title:'Active users',tip:'Show active users',empty:'No active users'},
+  rejected:{label:'Rejected',title:'Rejected users',tip:'Show rejected users',empty:'No rejected users'},
+};
+function umSetFilter(f){
+  // Clicking the selected card (or Total) clears the filter.
+  window._umFilter=(f==='all'||window._umFilter===f)?'all':f;
+  renderAdmin();
+  const c=document.querySelector('.um-card[data-um="'+f+'"]'); if(c) c.focus();
+}
+function umCardKey(e,f){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); umSetFilter(f); } }
 function renderAdmin(){
   const users=allUsers.filter(u=>u.role!=='superadmin');
+  const umF=UM_FILTERS[window._umFilter]?window._umFilter:'all';
+  const umShown=umF==='all'?users:users.filter(u=>u.status===umF);
+  const umCard=(f,val,color)=>{ const sel=umF===f; return `<div class="stat-card clickable um-card${sel?' active':''}" data-um="${f}" role="button" tabindex="0" aria-pressed="${sel}" title="${UM_FILTERS[f].tip}" onclick="umSetFilter('${f}')" onkeydown="umCardKey(event,'${f}')"><div class="label">${UM_FILTERS[f].label}</div><div class="value ${color}">${val}</div></div>`; };
   const builtinRoles=['manager','developer','tester','accounts_manager','senior_accountant','accountant','intern','hr'];
   const customRoleOpts=allCustomRoles.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
   const allRoleOpts=builtinRoles.map(r=>`<option value="${r}">${r}</option>`).join('')+customRoleOpts;
-  const rows=users.map(u=>{
+  const rows=umShown.map(u=>{
     const cr=allCustomRoles.find(r=>r.id===u.role);
     const roleLabel=cr?cr.name:u.role;
     const roleCls=builtinRoles.includes(u.role)?`role-badge role-${u.role}`:'role-badge role-manager';
@@ -6385,14 +6456,14 @@ function renderAdmin(){
   }).join('');
   document.getElementById('content-area').innerHTML=`
     <div class="stats-grid" style="margin-bottom:14px">
-      <div class="stat-card"><div class="label">Total</div><div class="value grey">${users.length}</div></div>
-      <div class="stat-card"><div class="label">Pending</div><div class="value red">${users.filter(u=>u.status==='pending').length}</div></div>
-      <div class="stat-card"><div class="label">Active</div><div class="value grey">${users.filter(u=>u.status==='active').length}</div></div>
-      <div class="stat-card"><div class="label">Rejected</div><div class="value grey">${users.filter(u=>u.status==='rejected').length}</div></div>
+      ${umCard('all',users.length,'grey')}
+      ${umCard('pending',users.filter(u=>u.status==='pending').length,'red')}
+      ${umCard('active',users.filter(u=>u.status==='active').length,'grey')}
+      ${umCard('rejected',users.filter(u=>u.status==='rejected').length,'grey')}
     </div>
-    <div class="table-wrap"><div class="table-toolbar"><h3>All users</h3></div><div class="table-scroll">
+    <div class="table-wrap"><div class="table-toolbar"><h3>${UM_FILTERS[umF].title} (${umShown.length})</h3></div><div class="table-scroll">
     <table><thead><tr><th>Name</th><th class="hide-mobile">Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${rows||'<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--g3)">No users yet</td></tr>'}</tbody></table></div></div>`;
+    <tbody>${rows||`<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--g3)">${UM_FILTERS[umF].empty}</td></tr>`}</tbody></table></div></div>`;
 }
 async function approveUser(id){await updateUserStatus(id,'active');showToast('User approved','success');}
 async function rejectUser(id){await updateUserStatus(id,'rejected');showToast('User rejected','alert');}
@@ -8112,7 +8183,7 @@ async function renderAttendance(){
   }
 
   clearInterval(attClockInterval);
-  const today=new Date().toISOString().slice(0,10);
+  const today=todayStr(); // local date (toISOString() is UTC — wrong day before 05:30 IST)
   const clockedIn=attToday?.clockIn&&!attToday?.clockOut;
   const clockedOut=attToday?.clockOut;
 
@@ -8128,10 +8199,13 @@ async function renderAttendance(){
   const recMap={};
   attRecords.forEach(r=>{ recMap[r.date]=r; });
   const leaveMap={};
+  // Leave dates are "YYYY-MM-DD": walk them as local dates (no UTC shift).
+  const attLocalDate=s=>{ const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?new Date(+m[1],+m[2]-1,+m[3]):new Date(NaN); };
+  const attYmd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   attLeaves.filter(l=>l.status==='approved').forEach(l=>{
-    let d=new Date(l.from);
-    const end=new Date(l.to);
-    while(d<=end){ leaveMap[d.toISOString().slice(0,10)]='leave'; d.setDate(d.getDate()+1); }
+    let d=attLocalDate(l.from);
+    const end=attLocalDate(l.to);
+    while(d<=end){ leaveMap[attYmd(d)]='leave'; d.setDate(d.getDate()+1); }
   });
 
   const calCells=[];
@@ -8145,6 +8219,7 @@ async function renderAttendance(){
     let tip='';
     if(leaveMap[ds]){ cls+=' leave'; tip='Leave'; }
     else if(rec){ cls+=rec.status==='regularized'?' regularized':' present'; tip=rec.totalHours?`${rec.totalHours}h`:'Present'; }
+    else if(isToday){ cls+=' notin'; tip='Not in yet'; } // no Absent while today is in progress
     else if(!isFuture){ cls+=' absent'; tip='Absent'; }
     else cls+=' future';
     if(isToday) cls+=' today';
@@ -8168,7 +8243,7 @@ async function renderAttendance(){
         </div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
-        <span class="att-chip ${clockedOut?'clocked-out':clockedIn?'present':'absent'}">${clockedOut?'Clocked Out':clockedIn?'Clocked In':'Not clocked in'}</span>
+        <span class="att-chip ${clockedOut?'clocked-out':clockedIn?'present':'notin'}">${clockedOut?'Clocked Out':clockedIn?'Clocked In':'Not clocked in'}</span>
         ${!clockedIn&&!clockedOut?`<button class="btn btn-primary" onclick="doClockIn()">Clock In</button>`:''}
         ${clockedIn?`<button class="btn btn-ghost" style="border-color:var(--red);color:var(--red)" onclick="doClockOut()">Clock Out</button>`:''}
         ${clockedOut?`<div style="font-size:12px;color:var(--g3)">Have a good day!</div>`:''}
@@ -8183,11 +8258,13 @@ async function renderAttendance(){
         ${dayNames.map(d=>`<div class="att-cal-hdr">${d}</div>`).join('')}
         ${calCells.join('')}
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:11px">
-        <span><span class="att-chip present">■</span> Present</span>
-        <span><span class="att-chip absent">■</span> Absent</span>
-        <span><span class="att-chip leave">■</span> Leave</span>
-        <span><span class="att-chip regularized">■</span> Regularized</span>
+      <div class="att-legend">
+        <span class="att-legend-item"><span class="att-legend-sw present"></span>Present</span>
+        <span class="att-legend-item"><span class="att-legend-sw absent"></span>Absent</span>
+        <span class="att-legend-item"><span class="att-legend-sw leave"></span>Leave</span>
+        <span class="att-legend-item"><span class="att-legend-sw regularized"></span>Regularized</span>
+        <span class="att-legend-item"><span class="att-legend-sw notin"></span>Not in yet</span>
+        <span class="att-legend-item"><span class="att-legend-sw today"></span>Today</span>
       </div>
     </div>
 
@@ -11988,6 +12065,34 @@ async function renderCeoDashboard(){
   if(window._ceoRefreshTimer)clearTimeout(window._ceoRefreshTimer);
   window._ceoRefreshTimer=setTimeout(()=>{if(currentView==='ceo_dashboard')renderCeoDashboard();},300000);
 
+  // The records behind each KPI number, for the cards' details popups
+  // (same filters as the numbers above; the numbers themselves are unchanged).
+  {
+    const nonSuper=(allUsers||[]).filter(u=>u.role!=='superadmin');
+    const leaveToday=allLeave.filter(l=>l.status==='approved'&&l.from<=today&&l.to>=today);
+    const presentRecs=todayAtt.filter(a=>a.clockIn);
+    const presentIds=new Set(presentRecs.map(a=>a.userId));
+    const leaveIds=new Set(leaveToday.map(l=>l.userId));
+    window._ceoKpi={
+      today, absentCount:absentToday,
+      employees:nonSuper,
+      present:presentRecs,
+      absent:nonSuper.filter(u=>!presentIds.has(u.id)&&!leaveIds.has(u.id)),
+      onLeave:leaveToday,
+      late:todayAtt.filter(a=>{ if(!a.clockIn)return false; const t=new Date(a.clockIn); return t.getHours()>9||(t.getHours()===9&&t.getMinutes()>30); }),
+      remote:todayAtt.filter(a=>a.mode==='remote'||a.workMode==='remote'),
+      openJobs:jobs.filter(j=>j.status==='published'||j.status==='open'||!j.status),
+      pipeline:candidates.filter(c=>c.status!=='rejected'&&c.status!=='joined'),
+      interviews:interviews.filter(i=>i.scheduledAt&&i.scheduledAt.slice(0,10)===today),
+      offers:candidates.filter(c=>c.status==='offer_released'),
+      pendLeave:allLeave.filter(l=>l.status==='pending'),
+      pendReg:allReg.filter(r=>r.status==='pending'),
+      pendST:allST.filter(t=>t.status==='open'||t.status==='pending'),
+      projects:projList.filter(p=>p.status==='active'||!p.status),
+      projectsTotal:projList.length,
+      jobsAll:jobs, candidatesAll:candidates,
+    };
+  }
   el.innerHTML=`
 <div class="ceo-header-bar">
   <div>
@@ -12003,18 +12108,18 @@ async function renderCeoDashboard(){
 <!-- KPI Cards -->
 <div class="ceo-section-title">Key Performance Indicators</div>
 <div class="ceo-kpi-grid">
-  <div class="ceo-kpi-card green"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M16 14.5c2.8.3 5 2.7 5 5.5"/><circle cx="17" cy="7.5" r="2.6"/></svg></span><div class="ceo-kpi-label">Total Employees</div><div class="ceo-kpi-num">${totalEmp}</div><div class="ceo-kpi-sub">Active workforce</div></div>
-  <div class="ceo-kpi-card green"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg></span><div class="ceo-kpi-label">Present Today</div><div class="ceo-kpi-num">${presentToday}</div><div class="ceo-kpi-sub">${totalEmp?Math.round(presentToday/totalEmp*100):0}% attendance</div></div>
-  <div class="ceo-kpi-card red"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span><div class="ceo-kpi-label">Absent Today</div><div class="ceo-kpi-num">${absentToday}</div><div class="ceo-kpi-sub">Not checked in</div></div>
-  <div class="ceo-kpi-card orange"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12A10 10 0 0 0 2 12z"/><path d="M12 12v8a2 2 0 0 1-4 0"/><path d="M12 4v1"/></svg></span><div class="ceo-kpi-label">On Leave</div><div class="ceo-kpi-num">${onLeaveToday}</div><div class="ceo-kpi-sub">Approved leave</div></div>
-  <div class="ceo-kpi-card orange"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 14.5"/><path d="M5 3 2 6M19 3l3 3"/></svg></span><div class="ceo-kpi-label">Late Check-ins</div><div class="ceo-kpi-num">${lateArrivals}</div><div class="ceo-kpi-sub">After 9:30 AM</div></div>
-  <div class="ceo-kpi-card teal"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/></svg></span><div class="ceo-kpi-label">Remote Workers</div><div class="ceo-kpi-num">${remoteToday}</div><div class="ceo-kpi-sub">Working remotely</div></div>
-  <div class="ceo-kpi-card purple"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span><div class="ceo-kpi-label">Open Positions</div><div class="ceo-kpi-num">${openJobs}</div><div class="ceo-kpi-sub">Active job openings</div></div>
-  <div class="ceo-kpi-card blue"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span><div class="ceo-kpi-label">In Pipeline</div><div class="ceo-kpi-num">${pipelineCandidates}</div><div class="ceo-kpi-sub">Active candidates</div></div>
-  <div class="ceo-kpi-card blue"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><div class="ceo-kpi-label">Interviews Today</div><div class="ceo-kpi-num">${todayInterviews}</div><div class="ceo-kpi-sub">Scheduled</div></div>
-  <div class="ceo-kpi-card teal"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></span><div class="ceo-kpi-label">Offers Released</div><div class="ceo-kpi-num">${offersReleased}</div><div class="ceo-kpi-sub">Pending acceptance</div></div>
-  <div class="ceo-kpi-card red"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><div class="ceo-kpi-label">Pending Approvals</div><div class="ceo-kpi-num">${pendingTotal}</div><div class="ceo-kpi-sub">${pendLeave}L · ${pendReg}R · ${pendST}T</div></div>
-  <div class="ceo-kpi-card indigo"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span><div class="ceo-kpi-label">Active Projects</div><div class="ceo-kpi-num">${activeProjects}</div><div class="ceo-kpi-sub">${deptCount} departments</div></div>
+  <div class="ceo-kpi-card green" data-kpi="employees"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M16 14.5c2.8.3 5 2.7 5 5.5"/><circle cx="17" cy="7.5" r="2.6"/></svg></span><div class="ceo-kpi-label">Total Employees</div><div class="ceo-kpi-num">${totalEmp}</div><div class="ceo-kpi-sub">Active workforce</div></div>
+  <div class="ceo-kpi-card green" data-kpi="present"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg></span><div class="ceo-kpi-label">Present Today</div><div class="ceo-kpi-num">${presentToday}</div><div class="ceo-kpi-sub">${totalEmp?Math.round(presentToday/totalEmp*100):0}% attendance</div></div>
+  <div class="ceo-kpi-card red" data-kpi="absent"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span><div class="ceo-kpi-label">Absent Today</div><div class="ceo-kpi-num">${absentToday}</div><div class="ceo-kpi-sub">Not checked in</div></div>
+  <div class="ceo-kpi-card orange" data-kpi="onLeave"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12A10 10 0 0 0 2 12z"/><path d="M12 12v8a2 2 0 0 1-4 0"/><path d="M12 4v1"/></svg></span><div class="ceo-kpi-label">On Leave</div><div class="ceo-kpi-num">${onLeaveToday}</div><div class="ceo-kpi-sub">Approved leave</div></div>
+  <div class="ceo-kpi-card orange" data-kpi="late"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 14.5"/><path d="M5 3 2 6M19 3l3 3"/></svg></span><div class="ceo-kpi-label">Late Check-ins</div><div class="ceo-kpi-num">${lateArrivals}</div><div class="ceo-kpi-sub">After 9:30 AM</div></div>
+  <div class="ceo-kpi-card teal" data-kpi="remote"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/></svg></span><div class="ceo-kpi-label">Remote Workers</div><div class="ceo-kpi-num">${remoteToday}</div><div class="ceo-kpi-sub">Working remotely</div></div>
+  <div class="ceo-kpi-card purple" data-kpi="openJobs"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span><div class="ceo-kpi-label">Open Positions</div><div class="ceo-kpi-num">${openJobs}</div><div class="ceo-kpi-sub">Active job openings</div></div>
+  <div class="ceo-kpi-card blue" data-kpi="pipeline"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span><div class="ceo-kpi-label">In Pipeline</div><div class="ceo-kpi-num">${pipelineCandidates}</div><div class="ceo-kpi-sub">Active candidates</div></div>
+  <div class="ceo-kpi-card blue" data-kpi="interviews"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><div class="ceo-kpi-label">Interviews Today</div><div class="ceo-kpi-num">${todayInterviews}</div><div class="ceo-kpi-sub">Scheduled</div></div>
+  <div class="ceo-kpi-card teal" data-kpi="offers"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></span><div class="ceo-kpi-label">Offers Released</div><div class="ceo-kpi-num">${offersReleased}</div><div class="ceo-kpi-sub">Pending acceptance</div></div>
+  <div class="ceo-kpi-card red" data-kpi="pending"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><div class="ceo-kpi-label">Pending Approvals</div><div class="ceo-kpi-num">${pendingTotal}</div><div class="ceo-kpi-sub">${pendLeave}L · ${pendReg}R · ${pendST}T</div></div>
+  <div class="ceo-kpi-card indigo" data-kpi="projects"><span class="ceo-kpi-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span><div class="ceo-kpi-label">Active Projects</div><div class="ceo-kpi-num">${activeProjects}</div><div class="ceo-kpi-sub">${deptCount} departments</div></div>
 </div>
 
 <!-- Charts Row 1 -->
@@ -12097,7 +12202,167 @@ async function renderCeoDashboard(){
 <div id="ceo-report-output" style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:18px;min-height:60px;"></div>
 `;
   liveClock();
+  ceoKpiWire();
   _generateCeoReport();
+}
+// ── KPI cards: open the matching page, or a details popup ────────────────────
+// A card goes to a page only when that page (in the user's sidebar) shows
+// exactly the records behind the number; otherwise it opens a popup listing
+// them. A card with no page and nothing to list doesn't look clickable.
+function ceoKpiHasView(v){ return !!document.getElementById('nav-'+v); }
+function ceoKpiUserName(id,fallback){ const u=(allUsers||[]).find(u=>u.id===id); return (u&&(u.name||u.email))||fallback||'—'; }
+function ceoKpiUserDept(id){ const u=(allUsers||[]).find(u=>u.id===id); return (u&&(u.department||u.dept))||'—'; }
+function ceoKpiTime(iso){ return iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—'; }
+function ceoKpiDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:(v||'—'); }
+function ceoKpiJobTitle(id){ const j=((window._ceoKpi||{}).jobsAll||[]).find(j=>j.id===id); return (j&&j.title)||'—'; }
+function ceoKpiCandName(id,fallback){ const c=((window._ceoKpi||{}).candidatesAll||[]).find(c=>c.id===id); return (c&&(c.name||c.email))||fallback||'Candidate'; }
+function ceoKpiStatus(s){ return String(s||'—').replace(/_/g,' '); }
+function ceoKpiTable(cols,rows,empty){
+  if(!rows.length) return `<div class="ceo-kpi-pop-empty">${esc(empty)}</div>`;
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c==null||c===''?'—':String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+// What each card does. go: open a page (setup applies its filter); pop: popup.
+function ceoKpiAction(key){
+  const d=window._ceoKpi; if(!d) return null;
+  const att=ceoKpiHasView('attendance')?[{label:'Open Attendance',view:'attendance'}]:[];
+  const peopleRows=list=>list.map(a=>[a.userName||ceoKpiUserName(a.userId),ceoKpiUserDept(a.userId),ceoKpiTime(a.clockIn)]);
+  switch(key){
+    case 'employees':
+      if(ceoKpiHasView('admin')) return {go:'admin',tip:'View employees in User Management'};
+      return {tip:'View employees',title:'Employees',count:d.employees.length,
+        body:()=>ceoKpiTable(['Name','Department','Status'],d.employees.map(u=>[u.name||u.email,u.department||u.dept,u.status]),'No employees.')};
+    case 'present':
+      return {tip:'View employees present today',title:'Present Today',count:d.present.length,links:att,
+        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.present),'No one has checked in yet today.')};
+    case 'absent':
+      return {tip:'View absent employees',title:'Absent Today',count:d.absentCount,links:att,
+        body:()=>ceoKpiTable(['Name','Department'],d.absent.map(u=>[u.name||u.email,u.department||u.dept]),'Nobody is absent today.')
+          +(d.absent.length!==d.absentCount?`<div class="ceo-kpi-pop-note">The card's number is Total Employees − Present − On Leave; ${d.absent.length} employee${d.absent.length===1?' has':'s have'} no check-in or approved leave today.</div>`:'')};
+    case 'onLeave':
+      return {tip:'View employees on leave today',title:'On Leave Today',count:d.onLeave.length,links:att,
+        body:()=>ceoKpiTable(['Name','Leave type','From','To'],d.onLeave.map(l=>[l.userName||ceoKpiUserName(l.userId),l.leaveType||l.type||'Leave',ceoKpiDmy(l.from),ceoKpiDmy(l.to)]),'No one is on approved leave today.')};
+    case 'late':
+      return {tip:'View late check-ins (after 9:30 AM)',title:'Late Check-ins',count:d.late.length,links:att,
+        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.late),'No late check-ins today.')};
+    case 'remote':
+      return {tip:'View remote workers today',title:'Remote Workers',count:d.remote.length,links:att,
+        body:()=>ceoKpiTable(['Name','Department','Checked in'],peopleRows(d.remote),'No one is working remotely today.')};
+    case 'openJobs': {
+      const links=ceoKpiHasView('hr_jobs')?[{label:'Open Job Openings',view:'hr_jobs'}]:[];
+      if(!d.openJobs.length&&!links.length) return null;
+      return {tip:'View open positions',title:'Open Positions',count:d.openJobs.length,links,
+        body:()=>ceoKpiTable(['Position','Department','Status'],d.openJobs.map(j=>[j.title,j.department,ceoKpiStatus(j.status||'open')]),'No open positions.')};
+    }
+    case 'pipeline': {
+      const links=ceoKpiHasView('hr_candidates')?[{label:'Open Candidates',view:'hr_candidates',setup:()=>{_hrCandFilter='';_hrJobFilter='';_hrCandStatus='';}}]:[];
+      if(!d.pipeline.length&&!links.length) return null;
+      return {tip:'View candidates in the pipeline',title:'In Pipeline',count:d.pipeline.length,links,
+        body:()=>ceoKpiTable(['Candidate','Position','Status'],d.pipeline.map(c=>[c.name||c.email,ceoKpiJobTitle(c.jobId),ceoKpiStatus(c.status||'applied')]),'No active candidates.')};
+    }
+    case 'interviews': {
+      const links=ceoKpiHasView('hr_interviews')?[{label:'Open Interviews',view:'hr_interviews'}]:[];
+      if(!d.interviews.length&&!links.length) return null;
+      return {tip:"View today's interviews",title:'Interviews Today',count:d.interviews.length,links,
+        body:()=>ceoKpiTable(['Candidate','Position','Time'],d.interviews.slice().sort((a,b)=>String(a.scheduledAt).localeCompare(String(b.scheduledAt))).map(i=>[ceoKpiCandName(i.candidateId,i.candidateName),ceoKpiJobTitle(i.jobId),ceoKpiTime(i.scheduledAt)]),'No interviews scheduled today.')};
+    }
+    case 'offers':
+      if(ceoKpiHasView('hr_candidates')) return {go:'hr_candidates',tip:'View candidates with offers released',setup:()=>{_hrCandFilter='';_hrJobFilter='';_hrCandStatus='offer_released';}};
+      if(!d.offers.length) return null;
+      return {tip:'View offers released',title:'Offers Released',count:d.offers.length,
+        body:()=>ceoKpiTable(['Candidate','Position'],d.offers.map(c=>[c.name||c.email,ceoKpiJobTitle(c.jobId)]),'No offers released.')};
+    case 'pending': {
+      const links=[...att];
+      if(ceoKpiHasView('sub_tickets')) links.push({label:'Open pending Requests',view:'sub_tickets',setup:()=>{_subFilter='pending';}});
+      return {tip:'View pending approvals',title:'Pending Approvals',count:d.pendLeave.length+d.pendReg.length+d.pendST.length,links,
+        body:()=>`<div class="ceo-kpi-pop-sec">Leave (${d.pendLeave.length})</div>`
+          +ceoKpiTable(['Name','Type','From','To'],d.pendLeave.map(l=>[l.userName||ceoKpiUserName(l.userId),l.leaveType||l.type||'Leave',ceoKpiDmy(l.from),ceoKpiDmy(l.to)]),'No pending leave requests.')
+          +`<div class="ceo-kpi-pop-sec">Regularization (${d.pendReg.length})</div>`
+          +ceoKpiTable(['Name','Date','Reason'],d.pendReg.map(r=>[r.userName||ceoKpiUserName(r.userId),ceoKpiDmy(r.date),r.reason]),'No pending regularization requests.')
+          +`<div class="ceo-kpi-pop-sec">Requests (${d.pendST.length})</div>`
+          +ceoKpiTable(['Request','Raised by','Status'],d.pendST.map(t=>[t.name||t.ticketId,t.raisedByName,ceoKpiStatus(t.status)]),'No pending requests.')};
+    }
+    case 'projects': {
+      // The Projects page lists every project (for an admin); go there only
+      // when every project counts as active, otherwise list the active ones.
+      const page=ceoKpiHasView('projects');
+      if(page&&currentUser.role==='superadmin'&&d.projects.length===d.projectsTotal) return {go:'projects',tip:'View active projects'};
+      const links=page?[{label:'Open Projects',view:'projects'}]:[];
+      return {tip:'View active projects',title:'Active Projects',count:d.projects.length,links,
+        body:()=>ceoKpiTable(['Project','Description'],d.projects.map(p=>[p.name,p.description]),'No active projects.')};
+    }
+  }
+  return null;
+}
+// Open a page from a card; Back returns to the Dashboard.
+function ceoKpiGo(view,setup){
+  ceoKpiPopClose(false);
+  try{
+    history.replaceState(Object.assign({},history.state||{},{ogView:'ceo_dashboard'}),'');
+    history.pushState({ogView:view,ogFromCeo:true},'');
+  }catch(e){}
+  if(setup) setup();
+  showView(view);
+}
+function ceoKpiOpen(card){
+  const a=ceoKpiAction(card.dataset.kpi); if(!a) return;
+  if(a.go) return ceoKpiGo(a.go,a.setup);
+  ceoKpiPopOpen(a,card);
+}
+function ceoKpiPopEl(){
+  let ov=document.getElementById('ceo-kpi-modal');
+  if(ov) return ov;
+  ov=document.createElement('div');
+  ov.className='modal-overlay ceo-kpi-pop'; ov.id='ceo-kpi-modal';
+  ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ceo-kpi-modal-title">
+    <div class="modal-header"><h2 id="ceo-kpi-modal-title"></h2><button type="button" class="modal-close" aria-label="Close" onclick="ceoKpiPopClose(true)">×</button></div>
+    <div class="modal-body" id="ceo-kpi-modal-body"></div>
+    <div class="modal-footer"><div id="ceo-kpi-modal-links" style="display:flex;gap:8px;flex-wrap:wrap"></div><button type="button" class="btn btn-ghost" onclick="ceoKpiPopClose(true)">Close</button></div>
+  </div>`;
+  ov.addEventListener('click',e=>{ if(e.target===ov) ceoKpiPopClose(true); });
+  ov.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); ceoKpiPopClose(true); } });
+  document.body.appendChild(ov);
+  return ov;
+}
+function ceoKpiPopOpen(a,card){
+  const ov=ceoKpiPopEl();
+  ov._returnFocus=card||null;
+  ov._links=a.links||[];
+  document.getElementById('ceo-kpi-modal-title').textContent=a.title+' ('+a.count+')';
+  document.getElementById('ceo-kpi-modal-body').innerHTML=a.body();
+  document.getElementById('ceo-kpi-modal-links').innerHTML=ov._links.map((l,i)=>`<button type="button" class="btn btn-primary" onclick="ceoKpiPopLink(${i})">${esc(l.label)}</button>`).join('');
+  ov.classList.add('open');
+  ov.querySelector('.modal-close').focus();
+}
+function ceoKpiPopLink(i){ const ov=document.getElementById('ceo-kpi-modal'); const l=ov&&ov._links[i]; if(l) ceoKpiGo(l.view,l.setup); }
+function ceoKpiPopClose(refocus){
+  const ov=document.getElementById('ceo-kpi-modal');
+  if(!ov||!ov.classList.contains('open')) return;
+  ov.classList.remove('open');
+  if(refocus&&ov._returnFocus&&document.contains(ov._returnFocus)) ov._returnFocus.focus();
+}
+// Called after each Dashboard render: make the cards that open something
+// focusable buttons with a tooltip; the rest lose the clickable look.
+function ceoKpiWire(){
+  const grid=document.querySelector('#content-area .ceo-kpi-grid'); if(!grid) return;
+  grid.querySelectorAll('.ceo-kpi-card[data-kpi]').forEach(card=>{
+    const a=ceoKpiAction(card.dataset.kpi);
+    if(a){ card.setAttribute('role','button'); card.tabIndex=0; card.title=a.tip; card.setAttribute('aria-label',a.tip); }
+    else { card.classList.add('no-link'); card.removeAttribute('role'); card.removeAttribute('tabindex'); }
+  });
+  grid.addEventListener('click',e=>{ const c=e.target.closest('.ceo-kpi-card[role=button]'); if(c) ceoKpiOpen(c); });
+  grid.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' ') return;
+    const c=e.target.closest('.ceo-kpi-card[role=button]'); if(!c||c!==e.target) return;
+    e.preventDefault(); ceoKpiOpen(c);
+  });
+}
+// Browser Back after opening a page from a KPI card → back to the Dashboard.
+if(!window._ceoKpiPopstateBound){
+  window._ceoKpiPopstateBound=true;
+  window.addEventListener('popstate',e=>{
+    ceoKpiPopClose(false);
+    if(e.state&&e.state.ogView==='ceo_dashboard'&&typeof currentView!=='undefined'&&currentView!=='ceo_dashboard') showView('ceo_dashboard');
+  });
 }
 
 function _generateCeoReport(){
@@ -13265,10 +13530,25 @@ function invSearchInput(value,oninput,placeholder){
   </div>`;
 }
 
+// ── List record counts (shared: Vendors, Purchases; Items can use it too) ────
+// c = {shown, total, one:'vendor', many:'vendors', filtered:true|false}
+// Badge next to the page title shows the total; the line above the table shows
+// "Showing X of Y …" while a search/filter is active, otherwise just "Y …".
+function listCountText(c){
+  const n=c.total+' '+(c.total===1?c.one:c.many);
+  return c.filtered?`Showing ${c.shown} of ${n}`:n;
+}
+function listCountBadgeHtml(id,c){ return `<span class="badge list-count-badge" id="${id}-count-badge" title="${esc(c.total+' '+(c.total===1?c.one:c.many))}">${c.total}</span>`; }
+function listCountLineHtml(id,c){ return `<div class="list-count-line" id="${id}-count-line" aria-live="polite">${esc(listCountText(c))}</div>`; }
+function listCountUpdate(id,c){
+  const b=document.getElementById(id+'-count-badge'); if(b){ b.textContent=c.total; b.title=c.total+' '+(c.total===1?c.one:c.many); }
+  const l=document.getElementById(id+'-count-line'); if(l) l.textContent=listCountText(c);
+}
+
 // ── Vendors ───────────────────────────────────────────────────────────────────
-function invVendorsTableHtml(){
+function invVendorsFiltered(){
   const q=(invVendorFilters.search||'').trim().toLowerCase();
-  const list=invVendors.filter(v=>{
+  return invVendors.filter(v=>{
     if(invVendorFilters.group && v.vendorGroup!==invVendorFilters.group) return false;
     if(q){
       const hay=[v.name,v.vendorCode,v.email].filter(Boolean).join(' ').toLowerCase();
@@ -13276,6 +13556,13 @@ function invVendorsTableHtml(){
     }
     return true;
   });
+}
+function invVendorsCount(){
+  return {shown:invVendorsFiltered().length, total:invVendors.length, one:'vendor', many:'vendors',
+    filtered:!!((invVendorFilters.search||'').trim()||invVendorFilters.group)};
+}
+function invVendorsTableHtml(){
+  const list=invVendorsFiltered();
   return !list.length
     ? `<tr><td colspan="6" class="empty-state">${invVendors.length?'No vendors match your filters.':'No vendors yet.'}</td></tr>`
     : list.map(v=>{
@@ -13308,9 +13595,10 @@ function renderInvVendors(){
     loadInvData().then(()=>{ if(currentView==='inv_vendors') renderView(); });
     return;
   }
+  const vc=invVendorsCount();
   ca.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-      <h1 style="font-size:22px;font-weight:700">Vendors</h1>
+      <h1 style="font-size:22px;font-weight:700">Vendors${listCountBadgeHtml('inv-vendors',vc)}</h1>
       <div style="display:flex;gap:8px">
         <button class="btn btn-ghost" onclick="openInvImportModal('vendors')">⬆ Import</button>
         <button class="btn btn-primary" onclick="openInvVendorModal()">+ Add Vendor</button>
@@ -13323,6 +13611,7 @@ function renderInvVendors(){
         ${INV_VENDOR_GROUPS.map(g=>`<option value="${g}" ${invVendorFilters.group===g?'selected':''}>${g}</option>`).join('')}
       </select>
     </div>
+    ${listCountLineHtml('inv-vendors',vc)}
     <div class="table-wrap"><table>
       <thead><tr><th>ID</th><th>Name</th><th>Group</th><th>Total Value</th><th>Actions</th></tr></thead>
       <tbody id="inv-vendors-tbody">${invVendorsTableHtml()}</tbody>
@@ -13331,6 +13620,7 @@ function renderInvVendors(){
 function invVendorsRerenderTableOnly(){
   const tbody=document.getElementById('inv-vendors-tbody');
   if(tbody) tbody.innerHTML=invVendorsTableHtml();
+  listCountUpdate('inv-vendors',invVendorsCount());
 }
 function invSetVendorFilter_search(v){ invVendorFilters.search=v; invVendorsRerenderTableOnly(); }
 function invSetVendorFilter_group(v){ invVendorFilters.group=v; renderInvVendors(); }
@@ -13699,9 +13989,9 @@ async function loadInvPurchaseLinesBulk(){
   }
 }
 
-function invPurchasesTableHtml(){
+function invPurchasesFiltered(){
   const q=(invPurchaseFilters.search||'').trim().toLowerCase();
-  const list=invPurchases.filter(p=>{
+  return invPurchases.filter(p=>{
     if(invPurchaseFilters.status && p.status!==invPurchaseFilters.status) return false;
     if(invPurchaseFilters.vendorId && p.vendorId!==invPurchaseFilters.vendorId) return false;
     if(q){
@@ -13710,6 +14000,13 @@ function invPurchasesTableHtml(){
     }
     return true;
   });
+}
+function invPurchasesCount(){
+  return {shown:invPurchasesFiltered().length, total:invPurchases.length, one:'purchase order', many:'purchase orders',
+    filtered:!!((invPurchaseFilters.search||'').trim()||invPurchaseFilters.status||invPurchaseFilters.vendorId)};
+}
+function invPurchasesTableHtml(){
+  const list=invPurchasesFiltered();
   const statusColor={pending:'#F39C12',partial:'#2980B9',received:'#27AE60',cancelled:'#7F7F7F'};
   const rows = !list.length
     ? `<tr><td colspan="7" class="empty-state">${invPurchases.length?'No purchases match your filters.':'No purchases yet.'}</td></tr>`
@@ -13753,9 +14050,10 @@ function renderInvPurchases(){
     loadInvData().then(()=>{ if(currentView==='inv_purchases') renderView(); });
     return;
   }
+  const pc=invPurchasesCount();
   ca.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-      <h1 style="font-size:22px;font-weight:700">Purchases</h1>
+      <h1 style="font-size:22px;font-weight:700">Purchases${listCountBadgeHtml('inv-purchases',pc)}</h1>
       <div style="display:flex;gap:8px">
         <button class="btn btn-ghost" onclick="openInvPurchaseImportModal()">⬆ Import</button>
         <button class="btn btn-primary" onclick="openInvPoModal()">+ Make Purchase</button>
@@ -13774,6 +14072,7 @@ function renderInvPurchases(){
         ${invVendors.map(v=>`<option value="${v.id}" ${invPurchaseFilters.vendorId===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}
       </select>
     </div>
+    ${listCountLineHtml('inv-purchases',pc)}
     <div class="table-wrap"><table>
       <thead><tr><th>Date</th><th>PO #</th><th>Vendor</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody id="inv-purchases-tbody">${invPurchasesTableHtml()}</tbody>
@@ -13782,6 +14081,7 @@ function renderInvPurchases(){
 function invPurchasesRerenderTableOnly(){
   const tbody=document.getElementById('inv-purchases-tbody');
   if(tbody) tbody.innerHTML=invPurchasesTableHtml();
+  listCountUpdate('inv-purchases',invPurchasesCount());
 }
 function invSetPurchaseFilter_search(v){ invPurchaseFilters.search=v; invPurchasesRerenderTableOnly(); }
 function invSetPurchaseFilter_status(v){ invPurchaseFilters.status=v; renderInvPurchases(); }

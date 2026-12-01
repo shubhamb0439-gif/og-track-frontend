@@ -307,11 +307,13 @@ td,th{transition:background var(--dur) var(--ease);}
 .att-clock-time{font-weight:600;letter-spacing:-.02em;}
 .att-cal{gap:6px;}
 .att-cal-day{aspect-ratio:auto;min-height:64px;max-height:96px;border-width:1px;border-radius:10px;font-weight:500;}
-.att-cal-day.present{background:var(--ok-bg);color:var(--ok);border-color:transparent;}
-.att-cal-day.absent{background:var(--brand-50);color:var(--red);border-color:transparent;}
-.att-cal-day.leave{background:var(--violet-bg);color:var(--violet);border-color:transparent;}
-.att-cal-day.regularized{background:var(--info-bg);color:var(--info);border-color:transparent;}
-.att-cal-day.today{outline:2px solid var(--red);outline-offset:-2px;}
+/* Fixed attendance status colours (index.html --att-*), never the brand colour */
+.att-cal-day.present{background:var(--att-present-bg);color:var(--att-present);border-color:transparent;}
+.att-cal-day.absent{background:var(--att-absent-bg);color:var(--att-absent);border-color:transparent;}
+.att-cal-day.leave{background:var(--att-leave-bg);color:var(--att-leave);border-color:transparent;}
+.att-cal-day.regularized{background:var(--att-regularized-bg);color:var(--att-regularized);border-color:transparent;}
+.att-cal-day.notin{background:var(--att-notin-bg);color:var(--att-notin);border-color:transparent;}
+.att-cal-day.today{outline:2px solid var(--att-today);outline-offset:-2px;font-weight:800;}
 .att-chip{border-radius:999px;}
 
 /* QR clock-in FAB (mobile; stacks below the AIDA launcher) */
