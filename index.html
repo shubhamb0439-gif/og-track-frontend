@@ -637,6 +637,46 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 [data-theme="dark"] .inv-ipick-btn,[data-theme="dark"] .inv-ipick-pop{background:#2A2A2A;border-color:#333;color:#F0F0F0;}
 [data-theme="dark"] .inv-ipick-opt.active{background:#3A3A3A;}
 @media (max-width:600px){ .inv-ipick-pop{min-width:0;} .inv-ipick-opt{padding:11px 10px;} }
+/* Record Inward (multi-item): the modal grows with its rows up to 85% of the
+   screen, then only the Items list scrolls; header and footer stay put.
+   Pickers open as fixed popups so the scrolling list never clips them. */
+#inv-inward-modal .modal.inv-inward-modal{max-height:85vh;display:flex;flex-direction:column;overflow:hidden;}
+#inv-inward-modal .inv-inward-modal>.modal-header,#inv-inward-modal .inv-inward-modal>.modal-footer{flex:none;position:static;}
+#inv-inward-modal .inv-inward-modal>.modal-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto;}
+#inv-inward-modal .inv-inward-modal>.modal-body>*{flex:none;}
+#inv-inward-modal .inv-inward-modal>.modal-body>.inv-il-scroll{flex:0 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px;}
+#inv-inward-modal .inv-ipick-pop.inv-ipick-fixed{position:fixed;z-index:300;min-width:0;}
+.inv-il-title{font-size:12px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px;margin:6px 0 6px;}
+.inv-il-head,.inv-il-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 112px 96px 28px;gap:8px;align-items:start;}
+.inv-il-head{font-size:12px;font-weight:600;color:var(--g2,var(--g3));margin-bottom:4px;}
+.inv-il-head .r,.inv-il-sub{text-align:right;}
+.inv-il-row{padding:6px 0;border-top:1px solid var(--border);}
+.inv-il-row:first-child{border-top:none;}
+.inv-il-row input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:var(--white);color:var(--dark);font-family:inherit;box-sizing:border-box;min-height:38px;}
+.inv-il-row input[type=number]:focus{outline:none;border-color:var(--red);}
+.inv-il-sub{padding-top:10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.inv-il-sub.avg{color:var(--g3);font-style:italic;}
+.inv-il-rm{width:28px;height:38px;border:none;background:none;color:var(--g3);font-size:20px;line-height:1;cursor:pointer;border-radius:6px;padding:0;}
+.inv-il-rm:hover{color:var(--red);background:var(--g5);}
+.inv-il-rm:disabled{opacity:.35;cursor:default;background:none;color:var(--g3);}
+.inv-il-err{grid-column:1/-1;color:#C0392B;font-size:12px;margin-top:-2px;}
+.inv-il-err:empty{display:none;}
+.inv-il-row.has-err input[aria-invalid=true],.inv-il-row.has-err .inv-ipick-btn[aria-invalid=true]{border-color:#C0392B;}
+.inv-il-mlabel{display:none;font-size:11px;color:var(--g3);margin-bottom:3px;}
+.inv-il-total{display:flex;justify-content:space-between;align-items:center;background:var(--g5);border-radius:8px;padding:10px 14px;margin-top:8px;font-size:14px;}
+[data-theme="dark"] .inv-il-row input[type=number]{background:#2A2A2A;border-color:#333;color:#F0F0F0;}
+[data-theme="dark"] .inv-il-err,[data-theme="dark"] #inv-inward-error{color:#FF8A7A;}
+@media (max-width:600px){
+  /* Phones: the shared fields stack and leave too little room for a separate
+     scrolling list, so the whole form body scrolls (header/footer stay put). */
+  #inv-inward-modal .inv-inward-modal>.modal-body>.inv-il-scroll{overflow:visible;min-height:0;flex:none;}
+  .inv-il-head{display:none;}
+  .inv-il-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px 28px;padding:10px 0;}
+  .inv-il-mlabel{display:block;}
+  .inv-il-sub{padding-top:28px;font-size:12px;}
+  .inv-il-rm{grid-column:4;grid-row:1;align-self:end;}
+  .inv-il-row>.inv-il-item{grid-column:1/4;}
+}
 /* ── Accountant module ── */
 .acc-running-banner{display:flex;align-items:center;justify-content:space-between;background:rgba(231,76,60,.07);border:1.5px solid var(--red);border-radius:10px;padding:12px 16px;margin-bottom:16px;cursor:pointer;gap:12px;flex-wrap:wrap;}
 .acc-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:8px;}
@@ -3901,7 +3941,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div class="form-group"><label>Currency</label><select id="inv-ep-currency" onchange="onInvEpCurrencyChange()"></select></div>
       </div>
       <div style="margin-top:10px">
-        <label id="inv-ep-items-count" style="font-size:12px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px">Items</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <label id="inv-ep-items-count" style="font-size:12px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px">Items</label>
+          <button type="button" class="btn-sm btn-ghost" id="inv-ep-receive-all" onclick="invEpReceiveAll()" title="Fill “Receive now” with the remaining quantity on every line">Receive all</button>
+        </div>
         <input type="text" id="inv-ep-items-search" placeholder="Search items by name or code…" oninput="setInvEpItemsSearch(this.value)" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin:8px 0;box-sizing:border-box">
         <div id="inv-ep-items"></div>
         <div id="inv-ep-new-items" style="margin-top:8px"></div>
@@ -3966,22 +4009,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 
 <!-- Inward Outward: Inward (stock coming back from a customer) -->
 <div class="modal-overlay" id="inv-inward-modal">
-  <div class="modal" style="max-width:480px">
+  <div class="modal inv-inward-modal" style="max-width:640px">
     <div class="modal-header"><h2>Record Inward</h2><button class="modal-close" onclick="closeModal('inv-inward-modal')">×</button></div>
     <div class="modal-body">
       <div id="inv-inward-error" style="display:none;background:#C0392B15;color:#C0392B;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px"></div>
-      <div class="form-row full">
-        <div class="form-group"><label for="inv-inward-item-btn">Item *</label>
-          <div class="inv-ipick" id="inv-inward-item-pick">
-            <input type="hidden" id="inv-inward-item">
-            <button type="button" class="inv-ipick-btn" id="inv-inward-item-btn" aria-haspopup="listbox" aria-expanded="false" onclick="invInwardPickToggle('item')" onkeydown="invInwardPickBtnKey(event,'item')"><span class="inv-ipick-val placeholder">Select Item</span></button>
-            <div class="inv-ipick-pop" hidden>
-              <input type="text" class="inv-ipick-search" id="inv-inward-item-search" placeholder="Search by code or name" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="inv-inward-item-list" aria-autocomplete="list" oninput="invInwardPickRender('item')" onkeydown="invInwardPickKey(event,'item')">
-              <div class="inv-ipick-list" id="inv-inward-item-list" role="listbox"></div>
-            </div>
-          </div>
-        </div>
-      </div>
       <div class="form-row" style="margin-bottom:4px">
         <div class="form-group"><label for="inv-inward-customer">Customer</label><select id="inv-inward-customer"><option value="">Select Customer</option></select></div>
         <div class="form-group"><label for="inv-inward-vendor-btn">Vendor</label>
@@ -3997,17 +4028,22 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div>
       <div style="font-size:12px;color:var(--g3);margin-bottom:12px">Select a customer or a vendor</div>
       <div class="form-row">
-        <div class="form-group"><label>Quantity *</label><input type="number" id="inv-inward-qty" min="0.01" step="any"></div>
-        <div class="form-group"><label>Date</label><input type="date" id="inv-inward-date"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label for="inv-inward-unitcost">Unit Cost</label><input type="number" id="inv-inward-unitcost" min="0" step="0.01" placeholder="Defaults to item's average cost"></div>
+        <div class="form-group"><label for="inv-inward-date">Date</label><input type="date" id="inv-inward-date"></div>
         <div class="form-group"><label for="inv-inward-invoice">Invoice Number</label><input type="text" id="inv-inward-invoice" placeholder="Optional" maxlength="100" autocomplete="off"></div>
       </div>
+      <div class="inv-il-title">Items</div>
+      <div class="inv-il-head" aria-hidden="true"><span>Item *</span><span>Quantity *</span><span>Unit Cost</span><span class="r">Subtotal</span><span></span></div>
+      <div class="inv-il-scroll" id="inv-inward-lines-wrap">
+        <div id="inv-inward-lines"></div>
+        <div style="display:flex;justify-content:flex-end;margin:2px 0 4px">
+          <button type="button" class="btn-sm btn-primary" onclick="invInwardAddLineAndFocus()">+ Add Item</button>
+        </div>
+      </div>
+      <div class="inv-il-total"><span>Total</span><strong id="inv-inward-total">₹0.00</strong></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('inv-inward-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="submitInvInward()">Receive</button>
+      <button class="btn btn-primary" id="inv-inward-submit" onclick="submitInvInward()">Receive</button>
     </div>
   </div>
 </div>
@@ -15069,8 +15105,17 @@ async function openInvPurchaseEditModal(id){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Lead Time (days)</label><input type="number" class="inv-ep-line-leadtime" value="${l.leadTimeDays??0}" min="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
         <div style="flex:1 1 100px"><label style="font-size:11px;color:var(--g3)">Quantity Ordered</label><input type="number" class="inv-ep-line-qty" value="${l.quantityOrdered}" min="${l.quantityReceived}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
-        <div style="flex:1 1 100px"><label style="font-size:11px;color:var(--g3)">Quantity Received</label><input type="number" class="inv-ep-line-received" value="${l.quantityReceived}" min="0" max="${l.quantityOrdered}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:2px solid #27AE60;border-radius:6px"></div>
       </div>
+      <div class="inv-ep-recv" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div style="flex:1 1 110px"><label style="font-size:11px;color:var(--g3)">Received so far</label><div class="inv-ep-line-sofar" style="padding:6px;background:var(--g5);border-radius:6px">${+Number(l.quantityReceived)} of ${+Number(l.quantityOrdered)}</div></div>
+        <div class="inv-ep-recvnow-wrap" style="flex:1 1 140px"><label style="font-size:11px;color:var(--g3)">Receive now</label><input type="number" class="inv-ep-line-recvnow" value="" min="0" step="any" placeholder="0" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:2px solid #27AE60;border-radius:6px">
+          <div class="inv-ep-recv-links" style="font-size:11px;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap"><a href="#" class="inv-ep-recv-all" onclick="event.preventDefault();invEpReceiveRemaining(this)" style="color:#27AE60;font-weight:600">Receive all remaining</a>${invCanEditPurchases()?`<a href="#" class="inv-ep-correct-link" onclick="event.preventDefault();invEpStartCorrection(this)" style="color:var(--g3)">Correct received total</a>`:''}</div>
+        </div>
+        <div class="inv-ep-correct-wrap" style="flex:1 1 140px;display:none"><label style="font-size:11px;color:var(--g3)">Correct received total</label><input type="number" class="inv-ep-line-received" value="${l.quantityReceived}" min="0" max="${l.quantityOrdered}" step="any" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:2px solid #F39C12;border-radius:6px">
+          <div style="font-size:11px;margin-top:3px"><a href="#" onclick="event.preventDefault();invEpCancelCorrection(this)" style="color:var(--g3)">Cancel correction</a></div>
+        </div>
+      </div>
+      <div class="inv-ep-recv-err" style="display:none;color:#C0392B;font-size:12px;margin:-4px 0 8px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Remaining</label><div class="inv-ep-line-remaining" style="padding:6px;background:var(--g5);border-radius:6px">${(l.quantityOrdered-l.quantityReceived).toFixed(2)}</div></div>
         <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Unit Cost</label><input type="number" class="inv-ep-line-cost" value="${l.unitCost}" min="0" step="0.01" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
@@ -15080,7 +15125,7 @@ async function openInvPurchaseEditModal(id){
       </div>
       <div class="inv-ep-line-status-pill"></div>
     </div>`).join('');
-  document.querySelectorAll('#inv-ep-items > div').forEach(row=>invEpUpdateLineDerived(row.querySelector('.inv-ep-line-received')));
+  document.querySelectorAll('#inv-ep-items > div').forEach(row=>invEpUpdateLineDerived(row.querySelector('.inv-ep-line-recvnow')));
   document.getElementById('inv-purchase-edit-modal').classList.add('open');
   loadInvEpReceipts(id);
 }
@@ -15232,14 +15277,76 @@ function onInvEpCurrencyChange(){
 // its Ordered/Received/Unit Cost fields change — no separate status
 // dropdown or percentage slider; the status is purely derived from
 // received vs ordered, per the simplified design.
+// Receiving: "Received so far" (saved total, read-only) + "Receive now" (this
+// delivery, starts empty). The total sent on Save is so-far + now. "Correct
+// received total" switches the line to editing the total directly (the old
+// behaviour), e.g. to reduce it.
+function invEpLineRecv(row){
+  const ordered=Number(row.querySelector('.inv-ep-line-qty').value||0);
+  const saved=Number(row.dataset.savedReceived||0);
+  const correcting=row.dataset.correcting==='1';
+  const nowEl=row.querySelector('.inv-ep-line-recvnow'), totEl=row.querySelector('.inv-ep-line-received');
+  const remaining=Math.max(0,+(ordered-saved).toFixed(6));
+  let error='', total=saved, now=0;
+  if(correcting){
+    const raw=totEl.value.trim(), v=raw===''?saved:Number(raw);
+    if((raw===''&&totEl.validity&&totEl.validity.badInput)||!Number.isFinite(v)||v<0) error='Enter a received total of 0 or more.';
+    else if(v>ordered) error=`Received total can't be more than the ordered quantity (${+ordered}).`;
+    else total=v;
+  }else{
+    const raw=nowEl.value.trim(); now=raw===''?0:Number(raw);
+    if((raw===''&&nowEl.validity&&nowEl.validity.badInput)||!Number.isFinite(now)||now<0){ error='Enter a quantity of 0 or more.'; now=0; }
+    else if(now>remaining){ error=`Only ${+remaining} remaining — you can receive at most ${+remaining} now.`; }
+    else total=+(saved+now).toFixed(6);
+  }
+  return {ordered,saved,remaining,now,total,correcting,error};
+}
+function invEpReceiveRemaining(el){
+  const row=el.closest('[data-line-id]'); if(!row) return;
+  const r=invEpLineRecv(row); if(r.correcting||r.remaining<=0) return;
+  const inp=row.querySelector('.inv-ep-line-recvnow'); inp.value=+r.remaining;
+  invEpUpdateLineDerived(inp);
+}
+function invEpReceiveAll(){
+  document.querySelectorAll('#inv-ep-items > [data-line-id]').forEach(row=>invEpReceiveRemaining(row.querySelector('.inv-ep-line-recvnow')));
+}
+function invEpStartCorrection(el){
+  const row=el.closest('[data-line-id]'); if(!row) return;
+  if(!confirm('This will reduce received stock. Continue?')) return;
+  row.dataset.correcting='1';
+  const tot=row.querySelector('.inv-ep-line-received'); tot.value=+Number(row.dataset.savedReceived||0);
+  row.querySelector('.inv-ep-line-recvnow').value='';
+  row.querySelector('.inv-ep-recvnow-wrap').style.display='none';
+  row.querySelector('.inv-ep-correct-wrap').style.display='';
+  invEpUpdateLineDerived(tot); tot.focus();
+}
+function invEpCancelCorrection(el){
+  const row=el.closest('[data-line-id]'); if(!row) return;
+  delete row.dataset.correcting;
+  row.querySelector('.inv-ep-line-received').value=+Number(row.dataset.savedReceived||0);
+  row.querySelector('.inv-ep-recvnow-wrap').style.display='';
+  row.querySelector('.inv-ep-correct-wrap').style.display='none';
+  invEpUpdateLineDerived(row.querySelector('.inv-ep-line-recvnow'));
+}
 function invEpUpdateLineDerived(inputEl){
   const row=inputEl.closest('[data-line-id]');
   if(!row) return;
   const ordered=Number(row.querySelector('.inv-ep-line-qty').value||0);
-  const received=Math.min(Number(row.querySelector('.inv-ep-line-received').value||0), ordered);
+  const rv=invEpLineRecv(row);
+  const received=Math.min(rv.total, ordered);
   const cost=Number(row.querySelector('.inv-ep-line-cost').value||0);
+  // Receive now: max = remaining; a fully received line can't receive more.
+  const nowEl=row.querySelector('.inv-ep-line-recvnow');
+  nowEl.max=rv.remaining;
+  const full=rv.remaining<=0;
+  nowEl.disabled=full;
+  nowEl.placeholder=full?'Fully received':'0';
+  if(full&&!rv.correcting) nowEl.value='';
+  row.querySelector('.inv-ep-recv-all').style.display=full?'none':'';
   row.querySelector('.inv-ep-line-received').max=ordered;
-  row.querySelector('.inv-ep-line-received').value=received;
+  row.querySelector('.inv-ep-line-sofar').textContent=`${+rv.saved} of ${+ordered}`+(full?' · Fully received':'');
+  const errEl=row.querySelector('.inv-ep-recv-err');
+  errEl.textContent=rv.error; errEl.style.display=rv.error?'block':'none';
   row.querySelector('.inv-ep-line-remaining').textContent=(ordered-received).toFixed(2);
   const _epCurrency=document.getElementById('inv-ep-currency').value;
   const freight=Number(row.querySelector('.inv-ep-line-freight')?.value||0);
@@ -15335,11 +15442,23 @@ async function saveInvPurchaseEdit(){
   // loaded purchase lines). Any increase is a new delivery that needs its own
   // vendor invoice number, so ask for it before anything is sent — Cancel
   // leaves the user's unsaved edits in the form untouched.
+  // Any line with an invalid Receive now / corrected total blocks saving.
+  let badRow=null;
+  document.querySelectorAll('#inv-ep-items > div').forEach(row=>{
+    invEpUpdateLineDerived(row.querySelector('.inv-ep-line-recvnow'));
+    if(!badRow&&invEpLineRecv(row).error) badRow=row;
+  });
+  if(badRow){
+    badRow.style.display='';
+    badRow.scrollIntoView({behavior:'smooth',block:'center'});
+    showToast(`${badRow.dataset.itemLabel}: ${invEpLineRecv(badRow).error}`,'error');
+    return;
+  }
   const increases=[];
   document.querySelectorAll('#inv-ep-items > div').forEach(row=>{
     const ordered=Number(row.dataset.ordered);
     const qty=Number(row.querySelector('.inv-ep-line-qty').value||ordered);
-    const newReceived=Math.min(Number(row.querySelector('.inv-ep-line-received').value||0), qty);
+    const newReceived=Math.min(invEpLineRecv(row).total, qty);
     const savedReceived=Number(row.dataset.savedReceived||0);
     if(newReceived>savedReceived) increases.push(`${row.dataset.itemLabel}: +${+(newReceived-savedReceived).toFixed(2)}`);
   });
@@ -15393,7 +15512,9 @@ async function saveInvPurchaseEdit(){
       const vendorItemCode=row.querySelector('.inv-ep-line-vcode').value.trim()||null;
       lineUpdates.push({lineId,quantityOrdered:qty,unitCost:cost,vendorItemCode,leadTimeDays,freightCost,importCharges});
 
-      const quantityReceived=Math.min(Number(row.querySelector('.inv-ep-line-received').value||0), qty);
+      // Received so far + Receive now (or the corrected total); an empty
+      // Receive now sends the saved total unchanged.
+      const quantityReceived=Math.min(invEpLineRecv(row).total, qty);
       receiveUpdates.push({purchaseItemId:lineId,quantityReceived,previousQuantityReceived:Number(row.dataset.savedReceived||0)});
     });
 
@@ -15490,6 +15611,14 @@ async function loadInvIssues(){
   const tbody=document.getElementById('inv-issues-tbody');
   if(tbody) tbody.innerHTML=invIssuesTableHtml();
 }
+// Money for Inward costs: "₹1,320.00" for INR (or no currency), otherwise
+// "USD 1,320.00". "—" when there's no value. Returns HTML-safe text.
+function invMoney(v,cur){
+  if(v==null||v===''||!Number.isFinite(Number(v))) return '—';
+  const c=String(cur||'').trim();
+  const amt=Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return (!c||c.toUpperCase()==='INR'||c==='₹')?'₹'+amt:esc(c)+' '+amt;
+}
 function invIssuesTableHtml(){
   const raw=[
     ...(Array.isArray(invIssues)?invIssues.map(r=>({...r,direction:'Outward',date:r.issueDate})):[]),
@@ -15517,19 +15646,25 @@ function invIssuesTableHtml(){
   const shown=!q?groups:groups.filter(g=>[g.invoiceNumber,g.customerName,g.vendorName,g.details,...g.items.flatMap(it=>[it.itemName,it.itemCode,it.invoiceNumber])]
     .some(v=>v&&String(v).toLowerCase().includes(q)));
   if(!shown.length){
-    return `<tr><td colspan="8" class="empty-state">No stock movements match your filters.</td></tr>`;
+    return `<tr><td colspan="10" class="empty-state">No stock movements match your filters.</td></tr>`;
   }
   return shown.map(g=>{
-    // Inward rows: the unit cost the stock came back at, when the API sends it.
-    const costOf=it=>{ if(g.direction!=='Inward') return ''; const c=it.unitCost??it.unit_cost; return c!=null&&c!==''&&Number.isFinite(Number(c))?` <span style="font-size:12px;color:var(--g3);white-space:nowrap">@ ₹${Number(c).toFixed(2)}</span>`:''; };
-    const itemsHtml=g.items.map(it=>`${esc(it.itemName||'—')}${it.itemCode?' ('+esc(it.itemCode)+')':''} × ${it.quantity}${costOf(it)}`).join('<br>');
+    const itemsHtml=g.items.map(it=>`${esc(it.itemName||'—')}${it.itemCode?' ('+esc(it.itemCode)+')':''} × ${it.quantity}`).join('<br>');
     const totalQty=g.items.reduce((s,it)=>s+Number(it.quantity||0),0);
+    // Unit Cost / Total: Inward rows only (one unit cost per line, lined up
+    // with the item list); "—" when the API has no cost for it.
+    const isIn=g.direction==='Inward';
+    const unitHtml=isIn?g.items.map(it=>invMoney(it.unitCost,it.currency)).join('<br>'):'—';
+    const lineTotals=isIn?g.items.map(it=>it.totalCost!=null&&it.totalCost!==''?Number(it.totalCost):(it.unitCost!=null&&it.unitCost!==''?Number(it.unitCost)*Number(it.quantity||0):null)):[];
+    const totalHtml=isIn&&lineTotals.length&&lineTotals.every(t=>t!=null&&Number.isFinite(t))?invMoney(lineTotals.reduce((s,t)=>s+t,0),g.items[0].currency):'—';
     const deleteArgs=g.batchId?`'${g.direction}','batch','${g.batchId}'`:`'${g.direction}','single','${g.items[0].id}'`;
     return `<tr>
       <td>${g.date?new Date(g.date).toLocaleDateString('en-GB'):'—'}</td>
       <td><span class="badge" style="background:${g.direction==='Outward'?'#C0392B15;color:#C0392B':'#27AE6015;color:#27AE60'}">${g.direction}</span></td>
       <td>${itemsHtml}</td>
       <td style="text-align:center">${totalQty}</td>
+      <td style="text-align:right;white-space:nowrap">${unitHtml}</td>
+      <td style="text-align:right;white-space:nowrap">${totalHtml}</td>
       <td>${g.customerName||!g.vendorName?esc(g.customerName||'—'):''}${g.vendorName?`${g.customerName?'<br>':''}<span style="font-size:12px;color:var(--g3)">Vendor: ${esc(g.vendorName)}</span>`:''}</td>
       <td>${esc(g.invoiceNumber||'—')}</td>
       <td>${esc(g.details||'—')}</td>
@@ -15613,7 +15748,7 @@ function renderInvIssues(){
       </div>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th>Customer / Vendor</th><th>Invoice No.</th><th>Details</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Date</th><th>Direction</th><th>Item</th><th>Quantity</th><th style="text-align:right">Unit Cost</th><th style="text-align:right">Total</th><th>Customer / Vendor</th><th>Invoice No.</th><th>Details</th><th>Actions</th></tr></thead>
       <tbody id="inv-issues-tbody">${invIssuesTableHtml()}</tbody>
     </table></div>`;
 }
@@ -15667,19 +15802,121 @@ async function submitInvOutward(){
 function openInvInwardModal(){
   invInwardFormError='';
   document.getElementById('inv-inward-error').style.display='none';
-  invFillItemCustomerSelects(null,'inv-inward-customer'); // the item field is the searchable picker below
-  invInwardPickReset('item');
+  invFillItemCustomerSelects(null,'inv-inward-customer'); // items use the searchable pickers in each row
   invInwardPickReset('vendor');
-  document.getElementById('inv-inward-qty').value='';
   document.getElementById('inv-inward-date').value=new Date().toISOString().slice(0,10);
-  document.getElementById('inv-inward-unitcost').value='';
-  invInwardUnitCostPlaceholder();
   document.getElementById('inv-inward-invoice').value='';
+  // Start with a single empty item row.
+  Object.keys(invInwardPickState).forEach(k=>{ if(k!=='vendor') delete invInwardPickState[k]; });
+  document.getElementById('inv-inward-lines').innerHTML='';
+  invInwardLineSeq=0;
+  invInwardAddLine();
+  const btn=document.getElementById('inv-inward-submit');
+  btn.disabled=false; btn.textContent='Receive';
   document.getElementById('inv-inward-modal').classList.add('open');
+  document.getElementById('inv-inward-lines-wrap').scrollTop=0;
 }
-// ── Record Inward: searchable pickers (Item, Vendor) ──
-// The chosen id goes into the hidden #inv-inward-item / #inv-inward-vendor,
-// which submitInvInward() reads.
+// ── Record Inward: item rows ──
+// One row per item (searchable Item picker, Quantity, optional Unit Cost,
+// Subtotal, ×). All rows are saved together in one batch request.
+let invInwardLineSeq=0;
+function invInwardLineHtml(n){
+  const k='item-'+n;
+  return `<div class="inv-il-row" id="inv-inward-line-${n}" data-n="${n}">
+    <div class="inv-il-item"><div class="inv-il-mlabel">Item *</div>
+      <div class="inv-ipick" id="inv-inward-${k}-pick">
+        <input type="hidden" class="inv-il-itemid" id="inv-inward-${k}">
+        <button type="button" class="inv-ipick-btn" id="inv-inward-${k}-btn" aria-label="Item" aria-haspopup="listbox" aria-expanded="false" onclick="invInwardPickToggle('${k}')" onkeydown="invInwardPickBtnKey(event,'${k}')"><span class="inv-ipick-val placeholder">Select Item</span></button>
+        <div class="inv-ipick-pop" hidden>
+          <input type="text" class="inv-ipick-search" id="inv-inward-${k}-search" placeholder="Search by code or name" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="inv-inward-${k}-list" aria-autocomplete="list" oninput="invInwardPickRender('${k}')" onkeydown="invInwardPickKey(event,'${k}')">
+          <div class="inv-ipick-list" id="inv-inward-${k}-list" role="listbox"></div>
+        </div>
+      </div>
+    </div>
+    <div><div class="inv-il-mlabel">Quantity *</div><input type="number" class="inv-il-qty" min="0.01" step="any" aria-label="Quantity" oninput="invInwardLineChanged(${n})"></div>
+    <div><div class="inv-il-mlabel">Unit Cost</div><input type="number" class="inv-il-cost" min="0" step="0.01" placeholder="Avg cost" aria-label="Unit cost" oninput="invInwardLineChanged(${n})"></div>
+    <div class="inv-il-sub" title="Subtotal">—</div>
+    <button type="button" class="inv-il-rm" title="Remove item" aria-label="Remove item" onclick="invInwardRemoveLine(${n})">×</button>
+    <div class="inv-il-err" role="alert"></div>
+  </div>`;
+}
+function invInwardRows(){ return [...document.querySelectorAll('#inv-inward-lines .inv-il-row')]; }
+function invInwardAddLine(){
+  const n=invInwardLineSeq++;
+  document.getElementById('inv-inward-lines').insertAdjacentHTML('beforeend',invInwardLineHtml(n));
+  invInwardSyncRemoveButtons();
+  invInwardUpdateTotals();
+  return n;
+}
+// "+ Add Item" (below the last row): add a row, scroll it into view, focus its Item picker.
+function invInwardAddLineAndFocus(){
+  const n=invInwardAddLine();
+  const row=document.getElementById('inv-inward-line-'+n);
+  document.getElementById('inv-inward-item-'+n+'-btn').focus({preventScroll:true});
+  row.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function invInwardRemoveLine(n){
+  if(invInwardRows().length<=1) return;
+  invInwardPickClose('item-'+n,false);
+  delete invInwardPickState['item-'+n];
+  document.getElementById('inv-inward-line-'+n)?.remove();
+  invInwardSyncRemoveButtons();
+  invInwardUpdateTotals();
+}
+// The last remaining row can't be removed (an entry needs at least one item).
+function invInwardSyncRemoveButtons(){
+  const rows=invInwardRows();
+  rows.forEach(r=>{ r.querySelector('.inv-il-rm').disabled=rows.length<=1; });
+}
+function invInwardRowError(row,msg){
+  row.querySelector('.inv-il-err').textContent=msg||'';
+  row.classList.toggle('has-err',!!msg);
+  if(!msg) row.querySelectorAll('[aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'));
+}
+function invInwardLineChanged(n){
+  const row=document.getElementById('inv-inward-line-'+n);
+  if(row) invInwardRowError(row,'');
+  invInwardUpdateTotals();
+}
+function invInwardLineValues(row){
+  const costEl=row.querySelector('.inv-il-cost'), qtyEl=row.querySelector('.inv-il-qty');
+  const qtyRaw=qtyEl.value.trim(), costRaw=costEl.value.trim();
+  return {
+    itemId:row.querySelector('.inv-il-itemid').value,
+    qtyEl, costEl, qtyRaw, costRaw,
+    quantity:qtyRaw===''?null:Number(qtyRaw),
+    unitCost:costRaw===''?null:Number(costRaw),
+    // Number inputs report "" for text that isn't a number; badInput flags it.
+    costBad:costRaw===''&&!!(costEl.validity&&costEl.validity.badInput),
+    qtyBad:qtyRaw===''&&!!(qtyEl.validity&&qtyEl.validity.badInput),
+  };
+}
+// Row subtotals (qty × unit cost, or "avg" with no unit cost) and the total
+// of the rows that have a unit cost entered.
+function invInwardUpdateTotals(){
+  let total=0, avgRows=0;
+  invInwardRows().forEach(row=>{
+    const v=invInwardLineValues(row), sub=row.querySelector('.inv-il-sub');
+    const qtyOk=v.quantity!==null&&Number.isFinite(v.quantity)&&v.quantity>0;
+    const costOk=v.unitCost!==null&&Number.isFinite(v.unitCost)&&v.unitCost>=0;
+    sub.classList.remove('avg');
+    if(v.unitCost===null&&!v.costBad){ sub.textContent='avg'; sub.classList.add('avg'); sub.title='Uses the item\'s average cost'; if(v.itemId) avgRows++; }
+    else if(qtyOk&&costOk){ const s=v.quantity*v.unitCost; total+=s; sub.textContent=invMoney(s); sub.title='Subtotal'; }
+    else { sub.textContent='—'; sub.title='Subtotal'; }
+  });
+  const el=document.getElementById('inv-inward-total');
+  if(el) el.innerHTML=invMoney(total)+(avgRows?` <span style="font-weight:400;font-size:12px;color:var(--g3)">+ ${avgRows} at avg cost</span>`:'');
+}
+function invInwardCostPlaceholder(n){
+  const row=document.getElementById('inv-inward-line-'+n); if(!row) return;
+  const id=row.querySelector('.inv-il-itemid').value;
+  const it=id?(invItems||[]).find(i=>String(i.id)===id):null;
+  const avg=it&&it.avgCost!=null&&it.avgCost!==''?Number(it.avgCost):NaN;
+  row.querySelector('.inv-il-cost').placeholder=Number.isFinite(avg)?'Avg: '+avg.toFixed(2):'Avg cost';
+}
+// ── Record Inward: searchable pickers (Vendor, and one Item picker per row) ──
+// Picker keys: 'vendor' and 'item-<n>'. The chosen id goes into the hidden
+// #inv-inward-<key>, which submitInvInward() reads.
 const INV_INWARD_PICKERS={
   item:{placeholder:'Select Item', empty:'No items found', source:()=>invItems||[],
     label:i=>(i.itemCode?i.itemCode+' — ':'')+(i.name||''), keys:i=>[i.itemCode,i.name],
@@ -15688,44 +15925,65 @@ const INV_INWARD_PICKERS={
     label:v=>(v.vendorCode?v.vendorCode+' — ':'')+(v.name||''), keys:v=>[v.vendorCode,v.name],
     sub:()=>''},
 };
-const invInwardPickState={item:{matches:[],active:-1},vendor:{matches:[],active:-1}};
+const invInwardPickState={vendor:{matches:[],active:-1}};
+function invInwardPickCfg(k){ return INV_INWARD_PICKERS[k==='vendor'?'vendor':'item']; }
+function invInwardPickSt(k){ return invInwardPickState[k]||(invInwardPickState[k]={matches:[],active:-1}); }
 function invInwardPickNorm(v){ return String(v||'').toLowerCase().replace(/\s+/g,' ').trim(); }
 function invInwardPickEls(k){
   const root=document.getElementById('inv-inward-'+k+'-pick');
+  if(!root) return null;
   return {root, hidden:document.getElementById('inv-inward-'+k), btn:document.getElementById('inv-inward-'+k+'-btn'),
     pop:root.querySelector('.inv-ipick-pop'), search:document.getElementById('inv-inward-'+k+'-search'), list:document.getElementById('inv-inward-'+k+'-list')};
 }
+function invInwardPickKeys(){
+  return [...document.querySelectorAll('#inv-inward-modal .inv-ipick')].map(r=>r.id.replace(/^inv-inward-/,'').replace(/-pick$/,''));
+}
 function invInwardPickReset(k){
-  k=k||'item';
-  const e=invInwardPickEls(k);
+  const e=invInwardPickEls(k); if(!e) return;
   e.hidden.value=''; e.search.value='';
-  e.btn.querySelector('.inv-ipick-val').textContent=INV_INWARD_PICKERS[k].placeholder;
+  e.btn.querySelector('.inv-ipick-val').textContent=invInwardPickCfg(k).placeholder;
   e.btn.querySelector('.inv-ipick-val').classList.add('placeholder');
   invInwardPickClose(k,false);
 }
+// The popup is fixed-positioned under (or, with no room, above) its button,
+// so the scrolling Items list and the modal never clip it.
+function invInwardPickPlace(k){
+  const e=invInwardPickEls(k); if(!e||e.pop.hidden) return;
+  const r=e.btn.getBoundingClientRect(), vw=window.innerWidth, vh=window.innerHeight;
+  const w=Math.min(Math.max(r.width,260),vw-16);
+  e.pop.classList.add('inv-ipick-fixed');
+  e.pop.style.width=w+'px';
+  // A transformed/filtered ancestor can make "fixed" relative to it rather
+  // than the screen: measure where (0,0) lands and offset by that.
+  e.pop.style.left='0px'; e.pop.style.top='0px';
+  const o=e.pop.getBoundingClientRect();
+  e.pop.style.left=(Math.max(8,Math.min(r.left,vw-w-8))-o.left)+'px';
+  const ph=e.pop.offsetHeight, below=vh-r.bottom-8, above=r.top-8;
+  e.pop.style.top=((ph>below&&above>below?Math.max(8,r.top-4-ph):r.bottom+4)-o.top)+'px';
+}
 function invInwardPickOpen(k){
-  Object.keys(INV_INWARD_PICKERS).forEach(o=>{ if(o!==k) invInwardPickClose(o,false); });
-  const e=invInwardPickEls(k), st=invInwardPickState[k];
+  invInwardPickKeys().forEach(o=>{ if(o!==k) invInwardPickClose(o,false); });
+  const e=invInwardPickEls(k), st=invInwardPickSt(k);
   e.pop.hidden=false; e.root.classList.add('open'); e.btn.setAttribute('aria-expanded','true');
   e.search.value='';
   invInwardPickRender(k);
   const cur=st.matches.findIndex(i=>String(i.id)===e.hidden.value);
   if(cur>=0) invInwardPickSetActive(cur,false,k);
-  e.search.focus();
+  invInwardPickPlace(k);
+  e.search.focus({preventScroll:true});
 }
 function invInwardPickClose(k,refocus){
   const e=invInwardPickEls(k);
-  if(e.pop.hidden) return;
+  if(!e||e.pop.hidden) return;
   e.pop.hidden=true; e.root.classList.remove('open'); e.btn.setAttribute('aria-expanded','false');
-  if(refocus) e.btn.focus();
+  if(refocus) e.btn.focus({preventScroll:true});
 }
-function invInwardPickToggle(k){ k=k||'item'; invInwardPickEls(k).pop.hidden ? invInwardPickOpen(k) : invInwardPickClose(k,true); }
+function invInwardPickToggle(k){ invInwardPickEls(k).pop.hidden ? invInwardPickOpen(k) : invInwardPickClose(k,true); }
 function invInwardPickBtnKey(ev,k){
-  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); invInwardPickOpen(k||'item'); }
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); invInwardPickOpen(k); }
 }
 function invInwardPickRender(k){
-  k=k||'item';
-  const cfg=INV_INWARD_PICKERS[k], st=invInwardPickState[k], e=invInwardPickEls(k);
+  const cfg=invInwardPickCfg(k), st=invInwardPickSt(k), e=invInwardPickEls(k);
   const q=invInwardPickNorm(e.search.value);
   st.matches=cfg.source().filter(i=>{
     if(!q) return true;
@@ -15741,8 +15999,7 @@ function invInwardPickRender(k){
   if(st.active>=0) e.search.setAttribute('aria-activedescendant','inv-inward-'+k+'-opt-0'); else e.search.removeAttribute('aria-activedescendant');
 }
 function invInwardPickSetActive(n,fromMouse,k){
-  k=k||'item';
-  const e=invInwardPickEls(k), st=invInwardPickState[k];
+  const e=invInwardPickEls(k), st=invInwardPickSt(k);
   if(n===st.active) return;
   const prev=e.list.querySelector('.inv-ipick-opt.active'); if(prev) prev.classList.remove('active');
   const el=e.list.querySelector('[data-n="'+n+'"]'); if(!el) return;
@@ -15751,26 +16008,27 @@ function invInwardPickSetActive(n,fromMouse,k){
   if(!fromMouse) el.scrollIntoView({block:'nearest'});
 }
 function invInwardPickChoose(n,k){
-  k=k||'item';
-  const rec=invInwardPickState[k].matches[n]; if(!rec) return;
+  const rec=invInwardPickSt(k).matches[n]; if(!rec) return;
   const e=invInwardPickEls(k);
+  if(k!=='vendor'){
+    // The same item can't be in two rows.
+    const row=e.root.closest('.inv-il-row');
+    const dup=invInwardRows().some(r=>r!==row&&r.querySelector('.inv-il-itemid').value===String(rec.id));
+    if(dup){
+      invInwardPickClose(k,true);
+      invInwardRowError(row,'Already added — update the quantity in that row');
+      return;
+    }
+    invInwardRowError(row,'');
+  }
   e.hidden.value=rec.id;
   const v=e.btn.querySelector('.inv-ipick-val');
-  v.textContent=INV_INWARD_PICKERS[k].label(rec); v.classList.remove('placeholder');
-  if(k==='item') invInwardUnitCostPlaceholder();
+  v.textContent=invInwardPickCfg(k).label(rec); v.classList.remove('placeholder');
+  if(k!=='vendor'){ invInwardCostPlaceholder(Number(k.slice(5))); invInwardUpdateTotals(); }
   invInwardPickClose(k,true);
 }
-// Unit Cost placeholder: the selected item's average cost, when loaded.
-function invInwardUnitCostPlaceholder(){
-  const el=document.getElementById('inv-inward-unitcost'); if(!el) return;
-  const id=document.getElementById('inv-inward-item').value;
-  const it=id?(invItems||[]).find(i=>String(i.id)===id):null;
-  const avg=it&&it.avgCost!=null&&it.avgCost!==''?Number(it.avgCost):NaN;
-  el.placeholder=Number.isFinite(avg)?'Avg: '+avg.toFixed(2):"Defaults to item's average cost";
-}
 function invInwardPickKey(ev,k){
-  k=k||'item';
-  const st=invInwardPickState[k], n=st.matches.length;
+  const st=invInwardPickSt(k), n=st.matches.length;
   if(ev.key==='ArrowDown'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.min(n-1,st.active+1),false,k); }
   else if(ev.key==='ArrowUp'){ ev.preventDefault(); if(n) invInwardPickSetActive(Math.max(0,st.active-1),false,k); }
   else if(ev.key==='Enter'){ ev.preventDefault(); if(st.active>=0) invInwardPickChoose(st.active,k); }
@@ -15779,51 +16037,69 @@ function invInwardPickKey(ev,k){
 }
 // Click / tap outside closes it.
 document.addEventListener('pointerdown',function(ev){
-  Object.keys(INV_INWARD_PICKERS).forEach(k=>{
-    const root=document.getElementById('inv-inward-'+k+'-pick');
-    if(root&&!root.contains(ev.target)) invInwardPickClose(k,false);
+  invInwardPickKeys().forEach(k=>{
+    const e=invInwardPickEls(k);
+    if(e&&!e.root.contains(ev.target)) invInwardPickClose(k,false);
   });
 },true);
+// Keep an open popup attached to its button while the list/modal scrolls.
+function invInwardPickPlaceOpen(){
+  const m=document.getElementById('inv-inward-modal');
+  if(!m||!m.classList.contains('open')) return;
+  invInwardPickKeys().forEach(k=>{ const e=invInwardPickEls(k); if(e&&!e.pop.hidden) invInwardPickPlace(k); });
+}
+document.addEventListener('scroll',function(ev){
+  if(ev.target&&ev.target.classList&&ev.target.classList.contains('inv-ipick-list')) return;
+  invInwardPickPlaceOpen();
+},true);
+window.addEventListener('resize',invInwardPickPlaceOpen);
 async function submitInvInward(){
-  const itemId=document.getElementById('inv-inward-item').value;
   const customerId=document.getElementById('inv-inward-customer').value;
   const vendorId=document.getElementById('inv-inward-vendor').value;
-  const quantity=Number(document.getElementById('inv-inward-qty').value);
   const returnDate=document.getElementById('inv-inward-date').value||null;
-  const unitCostEl=document.getElementById('inv-inward-unitcost');
-  const unitCostRaw=unitCostEl.value.trim();
+  const invoiceNumber=document.getElementById('inv-inward-invoice').value.trim();
   const errEl=document.getElementById('inv-inward-error');
-  if(!itemId||!quantity||quantity<=0){
-    errEl.textContent='Item and a quantity greater than 0 are required.';
+  errEl.style.display='none';
+  // Validate every row; errors show under the row they belong to.
+  const rows=invInwardRows();
+  const lines=[]; let firstBad=null;
+  rows.forEach(row=>{
+    const v=invInwardLineValues(row);
+    const msgs=[];
+    invInwardRowError(row,'');
+    if(!v.itemId){ msgs.push('Select an item'); row.querySelector('.inv-ipick-btn').setAttribute('aria-invalid','true'); }
+    if(v.qtyBad||v.quantity===null||!Number.isFinite(v.quantity)||v.quantity<=0){ msgs.push('Enter a quantity greater than 0'); v.qtyEl.setAttribute('aria-invalid','true'); }
+    if(v.costBad||(v.unitCost!==null&&(!Number.isFinite(v.unitCost)||v.unitCost<0))){ msgs.push('Unit cost must be 0 or more'); v.costEl.setAttribute('aria-invalid','true'); }
+    if(msgs.length){ invInwardRowError(row,msgs.join(' · ')); if(!firstBad) firstBad=row; return; }
+    const line={itemId:v.itemId,quantity:v.quantity};
+    if(v.unitCost!==null) line.unitCost=v.unitCost;
+    lines.push(line);
+  });
+  if(!rows.length){
+    errEl.textContent='Add at least one item.';
     errEl.style.display='block';
     return;
   }
   if(!customerId&&!vendorId){
     errEl.textContent='Select a customer or a vendor';
     errEl.style.display='block';
-    return;
   }
-  // Number inputs give "" for non-numeric text; badInput catches that case.
-  const unitCost=unitCostRaw===''?null:Number(unitCostRaw);
-  if((unitCostRaw===''&&unitCostEl.validity&&unitCostEl.validity.badInput)||(unitCost!==null&&(!Number.isFinite(unitCost)||unitCost<0))){
-    errEl.textContent='Unit Cost must be a number of 0 or more.';
-    errEl.style.display='block';
-    return;
-  }
-  errEl.style.display='none';
+  if(firstBad){ firstBad.scrollIntoView({block:'nearest'}); return; }
+  if(!customerId&&!vendorId) return;
+  const btn=document.getElementById('inv-inward-submit');
+  btn.disabled=true; btn.textContent='Receiving…';
   try{
-    const body={quantity,returnDate};
-    if(unitCost!==null) body.unitCost=unitCost;
+    const body={lines};
     if(customerId) body.customerId=customerId;
     if(vendorId) body.vendorId=vendorId;
-    const invoiceNumber=document.getElementById('inv-inward-invoice').value.trim();
+    if(returnDate) body.returnDate=returnDate;
     if(invoiceNumber) body.invoiceNumber=invoiceNumber;
-    const r=await fetch(`/api/inventory/items/${itemId}/receive-from-customer`,{
+    const r=await fetch('/api/inventory/items/receive-from-customer-batch',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),
     });
-    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||'Could not receive this item from the customer.'); }
-    showToast('Inward recorded ✓','success');
+    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||'Could not record this inward entry.'); }
+    showToast(`Inward recorded ✓ — ${lines.length} ${lines.length===1?'item':'items'}`,'success');
     closeModal('inv-inward-modal');
     await loadInvData(); // item stock (and the summary tile) changed
     await loadInvIssues();
@@ -15831,6 +16107,9 @@ async function submitInvInward(){
   }catch(e){
     errEl.textContent=e.message;
     errEl.style.display='block';
+    errEl.scrollIntoView({block:'nearest'});
+  }finally{
+    btn.disabled=false; btn.textContent='Receive';
   }
 }
 
