@@ -1857,6 +1857,26 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 <script src="/js/og-aida-orb.js"></script>
 <link rel="stylesheet" href="/css/og-aida-morph.css">
 <script src="/js/og-aida-morph.js"></script>
+<!-- Number inputs (every form, including ones added later): no up/down
+     spinners, and the mouse wheel never changes the value — the page or
+     modal just scrolls. -->
+<style>
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+</style>
+<script>
+(function(){
+  if(window.__ogNumberWheelGuard) return;
+  window.__ogNumberWheelGuard=true;
+  // Browsers only step a number input on wheel while it has focus, so blur it
+  // when the wheel is used over it. Passive: scrolling is never blocked.
+  document.addEventListener('wheel',function(e){
+    var el=document.activeElement;
+    if(el&&el.tagName==='INPUT'&&el.type==='number'&&e.target instanceof Element&&(e.target===el||el.contains(e.target))) el.blur();
+  },{passive:true,capture:true});
+})();
+</script>
 </head>
 <body>
 

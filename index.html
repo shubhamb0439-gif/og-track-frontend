@@ -2874,10 +2874,6 @@ body { transition: background .3s ease, color .3s ease; }
   transition:opacity .3s ease;
 }
 #hexagon-overlay.active{ opacity:var(--hex-overlay-opacity, 0.06); }
-/* Make Purchase modal: hide number spinners on item fields */
-#inv-po-lines input[type=number]::-webkit-outer-spin-button,
-#inv-po-lines input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
-#inv-po-lines input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 /* Shared import modal: scrollable tables, amber warnings, summary pills */
 .import-scroll{max-height:320px;overflow:auto;border:1px solid var(--g5);border-radius:8px;}
 .import-warn-title{font-size:13px;color:#9a6700;margin-bottom:8px;font-weight:600;}
@@ -2931,6 +2927,26 @@ body { transition: background .3s ease, color .3s ease; }
 <script src="/js/og-aida-orb.js"></script>
 <link rel="stylesheet" href="/css/og-aida-morph.css">
 <script src="/js/og-aida-morph.js"></script>
+<!-- Number inputs (every form, including ones added later): no up/down
+     spinners, and the mouse wheel never changes the value — the page or
+     modal just scrolls. -->
+<style>
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+</style>
+<script>
+(function(){
+  if(window.__ogNumberWheelGuard) return;
+  window.__ogNumberWheelGuard=true;
+  // Browsers only step a number input on wheel while it has focus, so blur it
+  // when the wheel is used over it. Passive: scrolling is never blocked.
+  document.addEventListener('wheel',function(e){
+    var el=document.activeElement;
+    if(el&&el.tagName==='INPUT'&&el.type==='number'&&e.target instanceof Element&&(e.target===el||el.contains(e.target))) el.blur();
+  },{passive:true,capture:true});
+})();
+</script>
 </head>
 <body>
 <div id="hexagon-overlay"></div>
@@ -13809,24 +13825,7 @@ function openInvPoModal(prefillItemId){
   invPoLineIdx=0;
   addInvPoLine(prefillItemId);
   updateInvPoTotal();
-  invPoBindWheelGuard();
   document.getElementById('inv-po-modal').classList.add('open');
-}
-// Mouse wheel over an item's number input must never change its value —
-// cancel the browser's default and scroll the modal body instead. Delegated
-// on the lines container (bound once) so dynamically added items are covered.
-function invPoBindWheelGuard(){
-  const lines=document.getElementById('inv-po-lines');
-  if(lines.dataset.wheelGuard) return;
-  lines.dataset.wheelGuard='1';
-  lines.addEventListener('wheel',e=>{
-    if(!(e.target instanceof HTMLInputElement) || e.target.type!=='number') return;
-    e.preventDefault();
-    const body=lines.closest('.modal-body');
-    if(!body) return;
-    const unit=e.deltaMode===1?16:e.deltaMode===2?body.clientHeight:1;
-    body.scrollBy({top:e.deltaY*unit,left:e.deltaX*unit});
-  },{passive:false});
 }
 // "+ Add Item" button (below the list): append a line, scroll it into view,
 // and focus its item search field.
@@ -14696,13 +14695,26 @@ function invPurchaseImportPoTableHtml(){
 }
 
 // ── Edit Purchase modal (vendor/PO/date + per-line receiving) ───────────────
+// Date-only values (order / receive dates) come back as "YYYY-MM-DD" or as
+// midnight UTC ("YYYY-MM-DDT00:00:00.000Z"): use those digits as they are, so
+// the date never shifts by a day. A real timestamp (e.g. createdAt) is shown
+// in the user's local date.
+function invYmd(v){
+  if(!v) return '';
+  const str=String(v);
+  const m=str.match(/^(\d{4}-\d{2}-\d{2})(?:$|T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?$)/);
+  if(m) return m[1];
+  const d=new Date(v); if(isNaN(d)) return '';
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function invDmy(v){ const y=invYmd(v); return y?y.slice(8,10)+'/'+y.slice(5,7)+'/'+y.slice(0,4):''; }
 let invEditPurchaseId=null;
 async function openInvPurchaseEditModal(id){
   invEditPurchaseId=id;
   const p=invPurchases.find(p=>p.id===id);
   if(!p) return;
-  document.getElementById('inv-ep-date').value=p.orderDate?new Date(p.orderDate).toISOString().slice(0,10):'';
-  document.getElementById('inv-ep-receiveddate').value=p.receivedDate?new Date(p.receivedDate).toISOString().slice(0,10):'';
+  document.getElementById('inv-ep-date').value=invYmd(p.orderDate);
+  document.getElementById('inv-ep-receiveddate').value=invYmd(p.receivedDate);
   document.getElementById('inv-ep-po').value=p.poNumber||'';
   document.getElementById('inv-ep-invoice').value=p.invoiceNumber||'';
   document.getElementById('inv-ep-currency').innerHTML=invCurrencyOptionsHtml(p.currency||'');
@@ -14761,7 +14773,7 @@ async function loadInvEpReceipts(id){
       <tbody>${rows.map(rc=>{
         const d=rc.receivedDate||rc.createdAt;
         return `<tr style="border-top:1px solid var(--border)">
-          <td style="padding:4px 6px">${d?new Date(d).toLocaleDateString():'—'}</td>
+          <td style="padding:4px 6px">${invDmy(d)||'—'}</td>
           <td style="padding:4px 6px">${esc(invItemName(rc.itemId))}</td>
           <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}</td>
           <td style="padding:4px 6px">${rc.invoiceNumber?esc(rc.invoiceNumber):'—'}</td>
@@ -14925,7 +14937,7 @@ async function saveInvPurchaseEdit(){
   const vendorId=document.getElementById('inv-ep-vendor').value||null;
   const orderDate=document.getElementById('inv-ep-date').value||undefined;
   const invoiceNumber=document.getElementById('inv-ep-invoice').value.trim()||null;
-  const receivedDate=document.getElementById('inv-ep-receiveddate').value||null;
+  let receivedDate=document.getElementById('inv-ep-receiveddate').value||null;
   const currency=document.getElementById('inv-ep-currency').value||null;
   // Compare each line's Received Quantity with the last SAVED value (from the
   // loaded purchase lines). Any increase is a new delivery that needs its own
@@ -14940,6 +14952,12 @@ async function saveInvPurchaseEdit(){
     if(newReceived>savedReceived) increases.push(`${row.dataset.itemLabel}: +${+(newReceived-savedReceived).toFixed(2)}`);
   });
   const receiptSummary=increases.join(', ');
+  // Receiving more with no Receive Date → fill in today (local date) so the
+  // user sees which date the receipt is recorded with.
+  if(increases.length&&!receivedDate){
+    receivedDate=invYmd(new Date());
+    document.getElementById('inv-ep-receiveddate').value=receivedDate;
+  }
   let receiptInvoice;
   if(increases.length){
     receiptInvoice=await promptInvReceiptInvoice(receiptSummary);
@@ -14996,6 +15014,7 @@ async function saveInvPurchaseEdit(){
     while(true){
       const receiveBody={lines:receiveUpdates};
       if(receiptInvoice) receiveBody.invoiceNumber=receiptInvoice;
+      if(receivedDate) receiveBody.receivedDate=receivedDate;
       const r=await fetch(`/api/inventory/purchases/${invEditPurchaseId}/receive-lines`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(receiveBody)});
       if(r.ok) break;
       const d=await r.json().catch(()=>({}));
