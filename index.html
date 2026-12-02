@@ -18721,7 +18721,18 @@ function sitaraTimeInStatus(iso){
   return days+' days';
 }
 function sitaraOrdersFilteredList(){
-  const oq=sitaraOrderFilters.search.trim().toLowerCase();
+  const dateVal=o=>new Date(o.createdAt||0).getTime();
+  if(sitaraOrderFilters.search.trim()){
+    // A search term is active — sitaraOrdersSearchResults is already
+    // status/source/date/product/international-filtered AND text-matched by
+    // the backend (order #, customer name, or a linked Razorpay payment id).
+    // Rendered as-is, not re-filtered client-side — only staleOnly/sort
+    // (which the backend doesn't do) still apply on top.
+    let list=sitaraOrdersSearchResults||[];
+    if(sitaraOrderFilters.staleOnly) list=list.filter(o=>o.isStale);
+    list=[...list].sort((a,b)=>sitaraOrderFilters.sort==='oldest'?dateVal(a)-dateVal(b):dateVal(b)-dateVal(a));
+    return list;
+  }
   // dateTo is inclusive of the whole picked day — compare against the start
   // of the next day, same convention as the backend's createdTo filter.
   const fromTs=sitaraOrderFilters.dateFrom?new Date(sitaraOrderFilters.dateFrom).getTime():null;
@@ -18733,12 +18744,42 @@ function sitaraOrdersFilteredList(){
     (!sitaraOrderFilters.internationalOnly||o.isInternationalPayment) &&
     (!sitaraOrderFilters.productId||!sitaraProductFilterIds||sitaraProductFilterIds.has(o.id)) &&
     (fromTs==null||new Date(o.createdAt||0).getTime()>=fromTs) &&
-    (toTs==null||new Date(o.createdAt||0).getTime()<toTs) &&
-    (!oq||(o.orderNumber||'').toLowerCase().includes(oq)||(o.customerName||'').toLowerCase().includes(oq)||(o.customerEmail||'').toLowerCase().includes(oq))
+    (toTs==null||new Date(o.createdAt||0).getTime()<toTs)
   );
-  const dateVal=o=>new Date(o.createdAt||0).getTime();
   list.sort((a,b)=>sitaraOrderFilters.sort==='oldest'?dateVal(a)-dateVal(b):dateVal(b)-dateVal(a));
   return list;
+}
+function sitaraOrdersSearchParams(){
+  const p=new URLSearchParams();
+  const term=sitaraOrderFilters.search.trim();
+  if(term) p.set('search',term);
+  if(sitaraOrderFilters.status) p.set('status',sitaraOrderFilters.status);
+  if(sitaraOrderFilters.source) p.set('source',sitaraOrderFilters.source);
+  if(sitaraOrderFilters.dateFrom) p.set('createdFrom',sitaraOrderFilters.dateFrom);
+  if(sitaraOrderFilters.dateTo) p.set('createdTo',sitaraOrderFilters.dateTo);
+  if(sitaraOrderFilters.internationalOnly) p.set('international','true');
+  if(sitaraOrderFilters.productId) p.set('productId',sitaraOrderFilters.productId);
+  return p;
+}
+async function sitaraOrdersRunSearch(){
+  const seq=++sitaraOrdersSearchSeq;
+  if(!sitaraOrderFilters.search.trim()){ sitaraOrdersSearchResults=null; renderSitaraOrdersListOnly(); return; }
+  try{
+    const rows=await fetch('/api/sitara/orders?'+sitaraOrdersSearchParams().toString()).then(r=>r.json());
+    if(seq!==sitaraOrdersSearchSeq) return; // a newer search (or a cleared box) already superseded this
+    sitaraOrdersSearchResults=Array.isArray(rows)?rows:[];
+  }catch(e){
+    if(seq!==sitaraOrdersSearchSeq) return;
+    sitaraOrdersSearchResults=[];
+  }
+  if(currentView==='sitara_business_orders') renderSitaraOrdersListOnly();
+}
+function renderSitaraOrdersListOnly(){
+  const list=sitaraOrdersFilteredList();
+  const tbody=document.getElementById('sitara-orders-tbody');
+  if(tbody) tbody.innerHTML=sitaraOrdersTbodyHtml(list);
+  const countEl=document.getElementById('sitara-orders-count');
+  if(countEl) countEl.innerHTML=sitaraOrdersCountHtml(list);
 }
 // The "stale" count used to sit next to the order count at the top of the
 // page as plain text — moved into the filters row as an actual filter (see
@@ -18838,10 +18879,12 @@ function renderSitaraOrders(){
 }
 function setSitaraOrderFilter(key,val){
   sitaraOrderFilters[key]=val;
-  if(key==='productId'){
+  if(key==='productId'&&!sitaraOrderFilters.search.trim()){
     // An order's items aren't in the already-loaded list, so this one
     // filter needs a round trip — resolve the matching order ids first,
-    // then render like any other filter change.
+    // then render like any other filter change. Skipped while a search term
+    // is active: sitaraOrdersRunSearch() below sends productId straight to
+    // the backend as part of that same request instead.
     sitaraProductFilterIds=null;
     if(!val){ renderSitaraOrders(); return; }
     fetch(`/api/sitara/orders?productId=${encodeURIComponent(val)}`).then(r=>r.json()).then(rows=>{
@@ -18850,15 +18893,25 @@ function setSitaraOrderFilter(key,val){
     }).catch(()=>{ sitaraProductFilterIds=new Set(); if(currentView==='sitara_business_orders') renderSitaraOrders(); });
     return;
   }
-  if(key==='search'||key==='dateFrom'||key==='dateTo'){
-    const list=sitaraOrdersFilteredList();
-    const tbody=document.getElementById('sitara-orders-tbody');
-    if(tbody) tbody.innerHTML=sitaraOrdersTbodyHtml(list);
-    const countEl=document.getElementById('sitara-orders-count');
-    if(countEl) countEl.innerHTML=sitaraOrdersCountHtml(list);
+  if(key==='search'){
+    clearTimeout(sitaraOrdersSearchDebounce);
+    if(!val.trim()){ sitaraOrdersSearchResults=null; renderSitaraOrdersListOnly(); return; }
+    sitaraOrdersSearchDebounce=setTimeout(sitaraOrdersRunSearch,300);
+    return;
+  }
+  // Every other filter: keep the existing render pattern (fast tbody-only
+  // refresh for date-range/product, full re-render otherwise so the filter
+  // bar's own styling — e.g. the Stale/International toggle backgrounds —
+  // stays in sync). If a search term is already active, the backend results
+  // behind it also depend on status/source/dates/product/international, so
+  // re-run that search too; sort/staleOnly are applied purely client-side on
+  // top of whichever list is current and need no round trip.
+  if(key==='dateFrom'||key==='dateTo'||key==='productId'){
+    renderSitaraOrdersListOnly();
   }else{
     renderSitaraOrders();
   }
+  if(sitaraOrderFilters.search.trim()&&key!=='sort'&&key!=='staleOnly') sitaraOrdersRunSearch();
 }
 function openSitaraExportModal(){
   document.getElementById('sex-from').value=sitaraOrderFilters.dateFrom||'';
