@@ -663,6 +663,16 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .inv-il-err:empty{display:none;}
 .inv-il-row.has-err input[aria-invalid=true],.inv-il-row.has-err .inv-ipick-btn[aria-invalid=true]{border-color:#C0392B;}
 .inv-il-mlabel{display:none;font-size:11px;color:var(--g3);margin-bottom:3px;}
+/* BOM pickers (Finished Good, Add Component) */
+.mfg-pick-opt{padding:9px 12px;border-bottom:1px solid var(--border);cursor:pointer;}
+.mfg-pick-opt.active{background:var(--g5);}
+.mfg-pick-opt.disabled{cursor:not-allowed;opacity:.55;}
+.mfg-pick-label{font-weight:600;font-size:13px;color:var(--dark);}
+.mfg-pick-sub{font-size:11.5px;color:var(--g3);margin-top:2px;}
+.mfg-pick-empty{padding:10px 12px;font-size:13px;color:var(--g3);}
+.mfg-pick-note{padding:8px 12px;font-size:12px;color:var(--g3);background:var(--g5);}
+[data-theme="dark"] .mfg-pick-opt.active{background:#3A3A3A;}
+[data-theme="dark"] .mfg-pick-label{color:#F0F0F0;}
 /* Inward / Outward edit mode */
 .inv-io-note{background:var(--g5);color:var(--g2,var(--g3));border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;}
 .inv-io-hint{font-size:12px;color:var(--g3);margin-top:4px;}
@@ -4074,7 +4084,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div class="form-row full"><div class="form-group"><label>Finished Good *</label>
         <input type="hidden" id="mfg-b-product">
         <input type="text" id="mfg-b-product-search" placeholder="Search components..." autocomplete="off"
-          oninput="mfgRenderFinishedGoodOptions(this.value)" onfocus="mfgRenderFinishedGoodOptions(this.value)"
+          oninput="mfgRenderFinishedGoodOptions(this.value)" onfocus="mfgRenderFinishedGoodOptions(this.value)" onkeydown="mfgPickListKey(event,'mfg-b-product-options')"
           style="width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px">
         <div id="mfg-b-product-options" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
         <div style="font-size:12px;color:var(--g3);margin-top:4px">The item this BOM's recipe produces — a Component or Product (not a Part).</div>
@@ -4094,8 +4104,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="modal-body">
       <div class="form-row full"><div class="form-group"><label>Part / Component *</label>
         <input type="hidden" id="mfg-comp-part">
-        <input type="text" id="mfg-comp-search" placeholder="Search components..." autocomplete="off"
-          oninput="mfgRenderComponentOptions(this.value)" onfocus="mfgRenderComponentOptions(this.value)"
+        <input type="text" id="mfg-comp-search" placeholder="Search by code or name..." autocomplete="off"
+          oninput="mfgRenderComponentOptions(this.value)" onfocus="mfgRenderComponentOptions(this.value)" onkeydown="mfgPickListKey(event,'mfg-comp-part-options')"
           style="width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px">
         <div id="mfg-comp-part-options" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
         <div id="mfg-comp-allowed-hint" style="font-size:12px;color:var(--g3);margin-top:4px"></div>
@@ -16511,12 +16521,74 @@ function mfgRenderFinishedGoodOptions(search){
   // A BOM's Finished Good must be a Component or a Product — never a Part.
   // A Part is a raw input you buy/consume, not something you build a recipe
   // for; only Components and Products get manufactured from a BOM.
-  const q=(search||'').trim().toLowerCase();
-  const items=invItems.filter(i=>i.itemGroup==='Component'||i.itemGroup==='Product').filter(i=>{
-    if(!q) return true;
-    return (i.name||'').toLowerCase().includes(q) || (i.itemCode||'').toLowerCase().includes(q) || (i.displayName||'').toLowerCase().includes(q);
-  });
-  mfgRenderItemPickerResults(document.getElementById('mfg-b-product-options'), items, 'mfgPickFinishedGood');
+  // Groups compare loosely (mfgGroupKey), so "product", "Products " count too.
+  mfgRenderPickList('mfg-b-product-options',{search, allowed:['component','product'], onPick:'mfgPickFinishedGood'});
+}
+// ── BOM item pickers (Finished Good, Add Component) ──
+// Item groups are compared case-insensitively, ignoring spaces and a trailing
+// "s": "part", "Parts", " PART " → "part". An empty group gives "".
+function mfgGroupKey(g){ return String(g||'').toLowerCase().replace(/\s+/g,'').replace(/s$/,''); }
+function mfgGroupLabel(k){ return k?k.charAt(0).toUpperCase()+k.slice(1):'(none)'; }
+function mfgItemMatches(i,q){
+  if(!q) return true;
+  return (i.name||'').toLowerCase().includes(q) || (i.itemCode||'').toLowerCase().includes(q) || (i.displayName||'').toLowerCase().includes(q);
+}
+// Renders a searchable, keyboard-navigable list into containerId.
+// opts: {search, allowed:[group keys], exclude:Set(ids hidden), disabled:Map(id→reason), onPick}
+const mfgPickListState={};
+function mfgRenderPickList(containerId,opts){
+  const el=document.getElementById(containerId); if(!el) return;
+  const q=(opts.search||'').trim().toLowerCase();
+  const exclude=opts.exclude||new Set(), disabled=opts.disabled||new Map();
+  const pool=(invItems||[]).filter(i=>!exclude.has(String(i.id)));
+  const inGroup=pool.filter(i=>opts.allowed.includes(mfgGroupKey(i.itemGroup)));
+  const shown=inGroup.filter(i=>mfgItemMatches(i,q));
+  // Search matches hidden only by the group rule → say so.
+  const hiddenByGroup=q?pool.filter(i=>!opts.allowed.includes(mfgGroupKey(i.itemGroup))&&mfgItemMatches(i,q)):[];
+  const hiddenGroups=[...new Set(hiddenByGroup.map(i=>String(i.itemGroup||'').trim()||'(none)'))];
+  const hiddenNote=hiddenByGroup.length?`<div class="mfg-pick-note">${hiddenByGroup.length} ${hiddenByGroup.length===1?'item matches but is':'items match but are'} excluded because ${hiddenByGroup.length===1?'its':'their'} Item Group is ${esc(hiddenGroups.join(', '))}</div>`:'';
+  const st=mfgPickListState[containerId]={ids:shown.map(i=>String(i.id)),disabled,onPick:opts.onPick,active:-1};
+  el.setAttribute('role','listbox');
+  if(!shown.length){
+    el.innerHTML=(!inGroup.length
+      ? '<div class="mfg-pick-empty">No items available. Check the Item Group of your items in Inventory → Items.</div>'
+      : (hiddenNote?'':'<div class="mfg-pick-empty">No matching items.</div>'))+hiddenNote;
+    return;
+  }
+  el.innerHTML=shown.map((i,n)=>{
+    const why=disabled.get(String(i.id));
+    const label=(i.itemCode?i.itemCode+' — ':'')+(i.name||'');
+    const sub=[i.displayName&&i.displayName!==i.name?i.displayName:'', String(i.itemGroup||'').trim()||'No group'].filter(Boolean).join(' · ');
+    return `<div class="mfg-pick-opt${why?' disabled':''}" role="option" id="${containerId}-opt-${n}" data-n="${n}" aria-disabled="${!!why}"
+      onmousedown="event.preventDefault()" onclick="mfgPickListChoose('${containerId}',${n})" onmousemove="mfgPickListSetActive('${containerId}',${n},true)">
+      <div class="mfg-pick-label">${esc(label)}</div>
+      <div class="mfg-pick-sub">${esc(sub)}${why?` · <strong>${esc(why)}</strong>`:''}</div>
+    </div>`;
+  }).join('')+hiddenNote;
+  el.scrollTop=0;
+  const first=st.ids.findIndex(id=>!disabled.has(id));
+  if(first>=0) mfgPickListSetActive(containerId,first,true);
+}
+function mfgPickListSetActive(containerId,n,fromMouse){
+  const st=mfgPickListState[containerId], el=document.getElementById(containerId); if(!st||!el) return;
+  el.querySelectorAll('.mfg-pick-opt.active').forEach(o=>o.classList.remove('active'));
+  const opt=el.querySelector(`[data-n="${n}"]`); if(!opt) return;
+  st.active=n; opt.classList.add('active');
+  if(!fromMouse) opt.scrollIntoView({block:'nearest'});
+}
+function mfgPickListChoose(containerId,n){
+  const st=mfgPickListState[containerId]; if(!st) return;
+  const id=st.ids[n]; if(id==null||st.disabled.has(id)) return;
+  window[st.onPick](id);
+}
+function mfgPickListKey(ev,containerId){
+  const st=mfgPickListState[containerId]; if(!st||!st.ids.length) return;
+  if(!document.getElementById(containerId)?.querySelector('.mfg-pick-opt')) return; // list closed (item picked)
+  const step=d=>{ let n=st.active; for(let k=0;k<st.ids.length;k++){ n=Math.min(st.ids.length-1,Math.max(0,n+d)); if(!st.disabled.has(st.ids[n])) return n; if(n===0||n===st.ids.length-1) break; } return st.active; };
+  if(ev.key==='ArrowDown'){ ev.preventDefault(); const n=step(1); if(n>=0) mfgPickListSetActive(containerId,n,false); }
+  else if(ev.key==='ArrowUp'){ ev.preventDefault(); const n=step(-1); if(n>=0) mfgPickListSetActive(containerId,n,false); }
+  else if(ev.key==='Enter'){ if(st.active>=0){ ev.preventDefault(); mfgPickListChoose(containerId,st.active); } }
+  else if(ev.key==='Escape'){ const el=document.getElementById(containerId); if(el&&el.innerHTML){ ev.preventDefault(); ev.stopPropagation(); el.innerHTML=''; st.ids=[]; } }
 }
 function mfgPickFinishedGood(itemId){
   const item=invItemRecord(itemId);
@@ -16563,24 +16635,25 @@ function openMfgAddComponentModal(){
   document.getElementById('mfg-comp-qty').value='';
   const allowedGroups=mfgAllowedComponentGroups();
   document.getElementById('mfg-comp-allowed-hint').textContent=
-    allowedGroups.length>1 ? 'Parts and Components can both be added here.' : 'Only Parts can be added here — this BOM\'s Finished Good is a Component.';
+    allowedGroups.includes('component') ? 'Parts, Components and items without a group can be added here.' : 'Parts and items without a group can be added here.';
   mfgRenderComponentOptions('');
   document.getElementById('mfg-add-component-modal').classList.add('open');
 }
+// Group keys (see mfgGroupKey) allowed as components. Items with no group
+// count as Parts. A Product-type BOM also takes Components (sub-assemblies).
 function mfgAllowedComponentGroups(){
   const bom=mfgBomRecord(mfgSelectedBomId);
   const finishedGood=bom?invItemRecord(bom.productItemId):null;
-  if(finishedGood?.itemGroup==='Product') return ['Part','Component'];
-  return ['Part']; // Component-type BOMs (and anything unrecognized) default to Parts-only
+  if(mfgGroupKey(finishedGood?.itemGroup)==='product') return ['part','','component'];
+  return ['part','']; // Component-type BOMs (and anything unrecognized) default to Parts-only
 }
 function mfgRenderComponentOptions(search){
-  const q=(search||'').trim().toLowerCase();
-  const allowedGroups=mfgAllowedComponentGroups();
-  const candidates=invItems.filter(i=>allowedGroups.includes(i.itemGroup)).filter(i=>{
-    if(!q) return true;
-    return (i.name||'').toLowerCase().includes(q) || (i.itemCode||'').toLowerCase().includes(q) || (i.displayName||'').toLowerCase().includes(q);
-  });
-  mfgRenderItemPickerResults(document.getElementById('mfg-comp-part-options'), candidates, 'mfgPickComponent');
+  const bom=mfgBomRecord(mfgSelectedBomId);
+  // Never the BOM's own finished good; items already in this BOM show disabled.
+  const exclude=new Set(bom&&bom.productItemId?[String(bom.productItemId)]:[]);
+  const disabled=new Map();
+  if(mfgComponentsBomId===mfgSelectedBomId) (mfgComponentsCache||[]).forEach(l=>disabled.set(String(l.componentItemId),'Already in BOM'));
+  mfgRenderPickList('mfg-comp-part-options',{search, allowed:mfgAllowedComponentGroups(), exclude, disabled, onPick:'mfgPickComponent'});
 }
 function mfgPickComponent(itemId){
   const item=invItemRecord(itemId);
