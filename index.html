@@ -18033,6 +18033,16 @@ let sitaraOrderFilters={status:'',source:'',search:'',sort:'latest',staleOnly:fa
 // fields are, so this can't be filtered client-side like status/source).
 // null = no product filter active (don't restrict).
 let sitaraProductFilterIds=null;
+// Search is answered by the backend, not filtered client-side — confirmed
+// live that GET /orders?search=... also matches a linked Razorpay payment
+// id (via a join the frontend has no equivalent of), which a client-side
+// substring check over orderNumber/customerName alone was silently missing.
+// null = no search term active (render sitaraOrders, filtered client-side
+// like every other field below); otherwise the backend's own filtered rows,
+// rendered as-is.
+let sitaraOrdersSearchResults=null;
+let sitaraOrdersSearchSeq=0;      // ignores a response superseded by a newer keystroke
+let sitaraOrdersSearchDebounce=null;
 let sitaraExpandedPoId=null;
 let sitaraExpandedOrderId=null;
 let sitaraPoDetailCache={};
