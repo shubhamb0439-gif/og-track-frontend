@@ -18027,7 +18027,7 @@ let sitaraPeopleSearch={weavers:'',vendors:'',customers:''};
 let sitaraCustomerSourceFilter='';
 let sitaraProductSearch='';
 let sitaraPoFilters={search:'',status:'',weaverId:''};
-let sitaraOrderFilters={status:'',source:'',search:'',sort:'latest',staleOnly:false,dateFrom:'',dateTo:'',productId:''};
+let sitaraOrderFilters={status:'',source:'',search:'',sort:'latest',staleOnly:false,internationalOnly:false,dateFrom:'',dateTo:'',productId:''};
 // Order IDs matching the current productId filter — resolved from the
 // backend (an order's items aren't in the list payload, only its own
 // fields are, so this can't be filtered client-side like status/source).
@@ -18530,12 +18530,20 @@ function sitaraOrderCustomerDetailHtml(o){
 function sitaraOrderPaymentDetailHtml(o){
   const rid=o.razorpayId;
   const multiple=!!rid&&rid.includes(',');
+  // Razorpay only flags international vs. domestic for card payments — UPI/
+  // netbanking/wallet have no such concept, so this stays unset (no badge)
+  // for the vast majority of orders. Only ever shown true, never a "Local"
+  // badge on every other order (that would be visual noise for the common case).
+  const intlBadge=o.isInternationalPayment?`<span title="Razorpay flagged this as an international card payment" style="display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700;background:#2980B922;color:#2980B9">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/></svg> International Payment
+  </span>`:'';
   return `<div style="margin-bottom:12px">
     <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;margin-bottom:4px">Payment</div>
     <div style="font-size:12px;color:var(--g3)">Created ${fmt(o.createdAt)}</div>
-    <div style="font-size:13px;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:6px">
+    <div style="font-size:13px;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       ${rid?esc(rid):'—'}
       ${multiple?'<span title="More than one payment matched to this order — usually a duplicate/retried payment, worth a second look" style="color:#C0392B;display:inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>':''}
+      ${intlBadge}
     </div>
   </div>`;
 }
@@ -18712,6 +18720,7 @@ function sitaraOrdersFilteredList(){
     (!sitaraOrderFilters.status||o.status===sitaraOrderFilters.status) &&
     (!sitaraOrderFilters.source||o.source===sitaraOrderFilters.source) &&
     (!sitaraOrderFilters.staleOnly||o.isStale) &&
+    (!sitaraOrderFilters.internationalOnly||o.isInternationalPayment) &&
     (!sitaraOrderFilters.productId||!sitaraProductFilterIds||sitaraProductFilterIds.has(o.id)) &&
     (fromTs==null||new Date(o.createdAt||0).getTime()>=fromTs) &&
     (toTs==null||new Date(o.createdAt||0).getTime()<toTs) &&
@@ -18806,6 +18815,10 @@ function renderSitaraOrders(){
       <label style="display:flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid ${sitaraOrderFilters.staleOnly?'#C0392B':'var(--border)'};border-radius:6px;font-size:12.5px;color:#C0392B;cursor:pointer;background:${sitaraOrderFilters.staleOnly?'#C0392B15':'none'}">
         <input type="checkbox" ${sitaraOrderFilters.staleOnly?'checked':''} onchange="setSitaraOrderFilter('staleOnly',this.checked)">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px;margin-right:2px"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Stale only (${staleCount})
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid ${sitaraOrderFilters.internationalOnly?'#2980B9':'var(--border)'};border-radius:6px;font-size:12.5px;color:#2980B9;cursor:pointer;background:${sitaraOrderFilters.internationalOnly?'#2980B915':'none'}">
+        <input type="checkbox" ${sitaraOrderFilters.internationalOnly?'checked':''} onchange="setSitaraOrderFilter('internationalOnly',this.checked)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px;margin-right:2px"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/></svg> International only
       </label>
     </div>
     <div class="table-wrap"><table>
