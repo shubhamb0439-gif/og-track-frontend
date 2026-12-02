@@ -18521,6 +18521,24 @@ function sitaraOrderCustomerDetailHtml(o){
     <div style="font-size:12px;color:var(--g3);margin-top:4px">${addressLines.length?addressLines.map(l=>esc(l)).join('<br>'):'No address on file'}</div>
   </div>`;
 }
+// Lets a staff member reconcile an order against Razorpay's own dashboard by
+// eye (same payment id, same date) without a separate tool. razorpayId is
+// null when no payment has matched yet (a real, expected state, not a
+// loading glitch) — shown as "—", never blank. A comma-separated value means
+// more than one payment matched this order (usually a duplicate/retried
+// payment) — flagged, not blocked, since it isn't necessarily wrong.
+function sitaraOrderPaymentDetailHtml(o){
+  const rid=o.razorpayId;
+  const multiple=!!rid&&rid.includes(',');
+  return `<div style="margin-bottom:12px">
+    <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;margin-bottom:4px">Payment</div>
+    <div style="font-size:12px;color:var(--g3)">Created ${fmt(o.createdAt)}</div>
+    <div style="font-size:13px;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:6px">
+      ${rid?esc(rid):'—'}
+      ${multiple?'<span title="More than one payment matched to this order — usually a duplicate/retried payment, worth a second look" style="color:#C0392B;display:inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>':''}
+    </div>
+  </div>`;
+}
 function sitaraOrderDetailHtml(o){
   // The list row (`o`, from GET /sitara/orders) isn't guaranteed to carry
   // the full customer fields — the per-order fetch (GET /sitara/orders/:id,
@@ -18533,6 +18551,7 @@ function sitaraOrderDetailHtml(o){
   const full=detail?{...o,...detail}:o;
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:8px">
     ${sitaraOrderCustomerDetailHtml(full)}
+    ${sitaraOrderPaymentDetailHtml(full)}
     ${sitaraSendConfirmationBtnHtml(full,false)}
   </div>
   ${sitaraLineItemsHtml(detail)}`;
