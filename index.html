@@ -3040,6 +3040,9 @@ body { transition: background .3s ease, color .3s ease; }
 <link rel="stylesheet" href="/css/og-ui.css">
 <link rel="stylesheet" href="/css/og-app.css">
 <link rel="stylesheet" href="/css/og-public.css">
+<!-- Dropdowns (every <select> and searchable picker): clear focused/open look -->
+<link rel="stylesheet" href="/css/og-dropdown.css">
+<script src="/js/og-dropdown.js"></script>
 <link rel="stylesheet" href="/css/og-aida-mini.css">
 <script src="/js/og-aida-mini.js"></script>
 <link rel="stylesheet" href="/css/og-aida-orb.css">
@@ -16500,10 +16503,11 @@ function mfgItemOptionLabel(i){
 // show a description sub-line and type tag, matching the reference design's
 // two-line searchable picker.
 function mfgRenderItemPickerResults(containerEl, items, onPick){
+  containerEl.classList.add('og-dd-panel'); // shared dropdown open look (js/og-dropdown.js)
   containerEl.innerHTML = !items.length
     ? '<div style="padding:10px;font-size:13px;color:var(--g3)">No matching items.</div>'
     : items.map(i=>`
-      <div onclick="${onPick}('${i.id}')" style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='transparent'">
+      <div class="og-dd-opt" data-id="${esc(i.id)}" onclick="${onPick}('${i.id}')" style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='transparent'">
         <div style="font-weight:600;font-size:13px">${esc(i.displayName||i.name)}</div>
         <div style="font-size:12px;color:var(--g3);margin-top:2px">${esc(i.itemCode?`[${i.itemCode}] `:'')}${esc(i.name)}</div>
         <div style="font-size:11px;color:var(--g3);margin-top:2px;font-weight:600">${esc(i.itemGroup||'—')}</div>
@@ -16549,6 +16553,7 @@ function mfgRenderPickList(containerId,opts){
   const hiddenNote=hiddenByGroup.length?`<div class="mfg-pick-note">${hiddenByGroup.length} ${hiddenByGroup.length===1?'item matches but is':'items match but are'} excluded because ${hiddenByGroup.length===1?'its':'their'} Item Group is ${esc(hiddenGroups.join(', '))}</div>`:'';
   const st=mfgPickListState[containerId]={ids:shown.map(i=>String(i.id)),disabled,onPick:opts.onPick,active:-1};
   el.setAttribute('role','listbox');
+  el.classList.add('og-dd-panel'); // shared dropdown open look (js/og-dropdown.js)
   if(!shown.length){
     el.innerHTML=(!inGroup.length
       ? '<div class="mfg-pick-empty">No items available. Check the Item Group of your items in Inventory → Items.</div>'
@@ -16559,7 +16564,7 @@ function mfgRenderPickList(containerId,opts){
     const why=disabled.get(String(i.id));
     const label=(i.itemCode?i.itemCode+' — ':'')+(i.name||'');
     const sub=[i.displayName&&i.displayName!==i.name?i.displayName:'', String(i.itemGroup||'').trim()||'No group'].filter(Boolean).join(' · ');
-    return `<div class="mfg-pick-opt${why?' disabled':''}" role="option" id="${containerId}-opt-${n}" data-n="${n}" aria-disabled="${!!why}"
+    return `<div class="mfg-pick-opt og-dd-opt${why?' disabled':''}" role="option" id="${containerId}-opt-${n}" data-n="${n}" data-id="${esc(i.id)}" aria-disabled="${!!why}"
       onmousedown="event.preventDefault()" onclick="mfgPickListChoose('${containerId}',${n})" onmousemove="mfgPickListSetActive('${containerId}',${n},true)">
       <div class="mfg-pick-label">${esc(label)}</div>
       <div class="mfg-pick-sub">${esc(sub)}${why?` · <strong>${esc(why)}</strong>`:''}</div>
