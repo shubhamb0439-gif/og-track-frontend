@@ -676,6 +676,12 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .mfg-pick-stock{margin-left:6px;color:var(--g3);font-weight:600;}
 .mfg-pick-stock.zero{color:#C0392B;}
 [data-theme="dark"] .mfg-pick-stock.zero{color:#FF7B6B;}
+.mfg-bom-list{max-height:max(240px,calc(100vh - 300px));overflow-y:auto;}
+.mfg-bom-search-x{position:absolute;right:6px;top:6px;width:22px;height:22px;align-items:center;justify-content:center;border:none;border-radius:50%;background:transparent;color:var(--g3);font-size:17px;line-height:1;cursor:pointer;padding:0;}
+.mfg-bom-search-x:hover{background:var(--border);color:var(--dark);}
+[data-theme="dark"] .mfg-bom-search-x:hover{background:#3A3A3A;color:#F0F0F0;}
+mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
+[data-theme="dark"] mark.mfg-bom-hl{background:#F7DC6F44;}
 .mfg-form-error{margin-top:10px;padding:10px 12px;border:1px solid #C0392B55;background:#C0392B14;color:#C0392B;border-radius:8px;font-size:13px;}
 [data-theme="dark"] .mfg-form-error{color:#FF7B6B;border-color:#FF7B6B55;background:#FF7B6B14;}
 /* Inward / Outward edit mode */
@@ -16548,20 +16554,9 @@ function renderMfgBom(){
     return;
   }
   const selected=mfgSelectedBomId?mfgBomRecord(mfgSelectedBomId):null;
-  const bomListHtml = !mfgBoms.length
-    ? '<div class="empty-state" style="padding:16px 0">No BOMs yet.</div>'
-    : mfgBoms.map(b=>`
-      <div onclick="mfgSelectBom('${b.id}')" style="padding:12px 14px;border:1px solid ${mfgSelectedBomId===b.id?'#27AE60':'var(--border)'};background:${mfgSelectedBomId===b.id?'#27AE6011':'transparent'};border-radius:8px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
-        <div>
-          <div style="font-weight:600">${esc(b.name)}</div>
-          <div style="font-size:12px;color:var(--g3)">Produces: ${esc(invItemName(b.productItemId))}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
-          ${mfgIconBtn('copy','Duplicate BOM',`event.stopPropagation();openMfgBomDuplicateModal('${b.id}')`)}
-          ${mfgIconBtn('edit','Edit BOM',`event.stopPropagation();openMfgBomEditModal('${b.id}')`)}
-          ${mfgIconBtn('delete','Delete BOM',`event.stopPropagation();deleteMfgBom('${b.id}')`,'color:var(--red)')}
-        </div>
-      </div>`).join('');
+  // Keep focus/caret in the BOM search box if a re-render happens while typing.
+  const prevSearch=document.activeElement&&document.activeElement.id==='mfg-bom-search'?document.activeElement:null;
+  const caret=prevSearch?prevSearch.selectionStart:null;
 
   const componentsHtml = !selected
     ? '<div class="empty-state" style="padding:40px 0;text-align:center">Select a BOM to view components</div>'
@@ -16575,7 +16570,14 @@ function renderMfgBom(){
           <h2 style="font-size:16px;font-weight:700">BOMs</h2>
           <button class="btn btn-primary" onclick="openMfgBomModal()">+ New BOM</button>
         </div>
-        ${bomListHtml}
+        <div style="position:relative">
+          <input type="text" id="mfg-bom-search" placeholder="Search BOMs by name or finished good..." value="${esc(mfgBomSearch)}" autocomplete="off"
+            oninput="setMfgBomSearch(this.value)" onkeydown="if(event.key==='Escape'&&this.value){event.preventDefault();event.stopPropagation();clearMfgBomSearch();}"
+            style="width:100%;padding:8px 30px 8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;box-sizing:border-box">
+          <button type="button" id="mfg-bom-search-clear" class="mfg-bom-search-x" title="Clear search" onclick="clearMfgBomSearch()" style="display:${mfgBomSearch?'flex':'none'}">×</button>
+        </div>
+        <div id="mfg-bom-search-count" style="font-size:12px;color:var(--g3);margin:-4px 0 8px;${mfgBomQuery()?'':'display:none'}"></div>
+        <div id="mfg-bom-list" class="mfg-bom-list">${mfgBomListHtml()}</div>
       </div>
       <div style="background:var(--g5);border-radius:12px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -16588,7 +16590,68 @@ function renderMfgBom(){
         <div id="mfg-components-panel">${selected?'<div class="loading">Loading…</div>':'<div class="empty-state" style="padding:40px 0;text-align:center">Select a BOM to view components</div>'}</div>
       </div>
     </div>`;
+  mfgUpdateBomSearchCount();
+  if(prevSearch){ const inp=document.getElementById('mfg-bom-search'); if(inp){ inp.focus(); try{ inp.setSelectionRange(caret,caret); }catch(e){} } }
   if(selected) renderMfgComponentsPanel(selected);
+}
+// ── BOM list search (left panel) ──
+// Kept across re-renders (create / edit / duplicate / delete), so the user keeps their place.
+let mfgBomSearch='';
+function mfgNorm(s){ return String(s||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function mfgBomQuery(){ return mfgNorm(mfgBomSearch); }
+function mfgBomMatches(b,q){
+  if(!q) return true;
+  const it=invItemRecord(b.productItemId);
+  return [b.name,it?.name,it?.displayName,it?.itemCode,invItemName(b.productItemId)].some(v=>mfgNorm(v).includes(q));
+}
+function mfgBomFiltered(){ const q=mfgBomQuery(); return mfgBoms.filter(b=>mfgBomMatches(b,q)); }
+// Escapes text and wraps case-insensitive matches of q in <mark>.
+function mfgHighlight(text,q){
+  const s=String(text??'');
+  if(!q) return esc(s);
+  const low=s.toLowerCase(); let out='', i=0, k;
+  while((k=low.indexOf(q,i))!==-1){ out+=esc(s.slice(i,k))+`<mark class="mfg-bom-hl">${esc(s.slice(k,k+q.length))}</mark>`; i=k+q.length; }
+  return out+esc(s.slice(i));
+}
+function mfgBomListHtml(){
+  if(!mfgBoms.length) return '<div class="empty-state" style="padding:16px 0">No BOMs yet.</div>';
+  const q=mfgBomQuery(), list=mfgBomFiltered();
+  if(!list.length) return `<div class="empty-state" style="padding:16px 0">No BOMs match your search. <a href="#" onclick="event.preventDefault();clearMfgBomSearch()" style="color:#27AE60;font-weight:600">Clear</a></div>`;
+  return list.map(b=>`
+      <div onclick="mfgSelectBom('${b.id}')" style="padding:12px 14px;border:1px solid ${mfgSelectedBomId===b.id?'#27AE60':'var(--border)'};background:${mfgSelectedBomId===b.id?'#27AE6011':'transparent'};border-radius:8px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:600">${mfgHighlight(b.name,q)}</div>
+          <div style="font-size:12px;color:var(--g3)">Produces: ${mfgHighlight(invItemName(b.productItemId),q)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
+          ${mfgIconBtn('copy','Duplicate BOM',`event.stopPropagation();openMfgBomDuplicateModal('${b.id}')`)}
+          ${mfgIconBtn('edit','Edit BOM',`event.stopPropagation();openMfgBomEditModal('${b.id}')`)}
+          ${mfgIconBtn('delete','Delete BOM',`event.stopPropagation();deleteMfgBom('${b.id}')`,'color:var(--red)')}
+        </div>
+      </div>`).join('');
+}
+function mfgUpdateBomSearchCount(){
+  const el=document.getElementById('mfg-bom-search-count'); if(!el) return;
+  const q=mfgBomQuery();
+  el.style.display=q?'':'none';
+  el.textContent=q?`${mfgBomFiltered().length} of ${mfgBoms.length} BOM${mfgBoms.length===1?'':'s'}`:'';
+  const x=document.getElementById('mfg-bom-search-clear'); if(x) x.style.display=mfgBomSearch?'flex':'none';
+}
+function setMfgBomSearch(v){
+  mfgBomSearch=v;
+  const listEl=document.getElementById('mfg-bom-list');
+  if(listEl){ listEl.innerHTML=mfgBomListHtml(); listEl.scrollTop=0; }
+  mfgUpdateBomSearchCount();
+}
+function clearMfgBomSearch(){
+  const inp=document.getElementById('mfg-bom-search');
+  if(inp){ inp.value=''; inp.focus(); }
+  setMfgBomSearch('');
+}
+// A just-created / duplicated BOM must be visible: clear the search if it would hide it.
+function mfgRevealBom(id){
+  const b=mfgBomRecord(id);
+  if(b&&!mfgBomMatches(b,mfgBomQuery())) mfgBomSearch='';
 }
 function mfgSelectBom(id){
   mfgSelectedBomId = mfgSelectedBomId===id ? null : id;
@@ -16761,7 +16824,7 @@ async function saveMfgBomDuplicate(){
     showToast('BOM duplicated ✓','success');
     const newId=d.id||d.bom?.id;
     await loadMfgData();
-    if(newId) mfgSelectedBomId=newId;
+    if(newId){ mfgSelectedBomId=newId; mfgRevealBom(newId); }
     renderView();
   }catch(e){
     if(mfgDupSourceId===id) mfgShowFormError('mfg-dup-error',e.message);
@@ -16863,6 +16926,7 @@ async function saveMfgBomNew(){
     showToast('BOM created ✓','success');
     mfgSelectedBomId=saved.id;
     await loadMfgData();
+    mfgRevealBom(saved.id);
     renderView();
   }catch(e){ showToast(e.message,'error'); }
 }
