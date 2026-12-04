@@ -673,6 +673,11 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .mfg-pick-note{padding:8px 12px;font-size:12px;color:var(--g3);background:var(--g5);}
 [data-theme="dark"] .mfg-pick-opt.active{background:#3A3A3A;}
 [data-theme="dark"] .mfg-pick-label{color:#F0F0F0;}
+.mfg-pick-stock{margin-left:6px;color:var(--g3);font-weight:600;}
+.mfg-pick-stock.zero{color:#C0392B;}
+[data-theme="dark"] .mfg-pick-stock.zero{color:#FF7B6B;}
+.mfg-form-error{margin-top:10px;padding:10px 12px;border:1px solid #C0392B55;background:#C0392B14;color:#C0392B;border-radius:8px;font-size:13px;}
+[data-theme="dark"] .mfg-form-error{color:#FF7B6B;border-color:#FF7B6B55;background:#FF7B6B14;}
 /* Inward / Outward edit mode */
 .inv-io-note{background:var(--g5);color:var(--g2,var(--g3));border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;}
 .inv-io-hint{font-size:12px;color:var(--g3);margin-top:4px;}
@@ -4096,10 +4101,34 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div id="mfg-b-product-options" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
         <div style="font-size:12px;color:var(--g3);margin-top:4px">The item this BOM's recipe produces — a Component or Product (not a Part).</div>
       </div></div>
+      <div id="mfg-bom-error" class="mfg-form-error" style="display:none"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('mfg-bom-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveMfgBomNew()">Create BOM</button>
+      <button class="btn btn-primary" id="mfg-bom-save-btn" onclick="saveMfgBomNew()">Create BOM</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manufacturing: Duplicate BOM Modal -->
+<div class="modal-overlay" id="mfg-bom-dup-modal">
+  <div class="modal">
+    <div class="modal-header"><h2>Duplicate BOM</h2><button class="modal-close" onclick="closeModal('mfg-bom-dup-modal')">×</button></div>
+    <div class="modal-body">
+      <div class="form-row full"><div class="form-group"><label>Name *</label><input type="text" id="mfg-dup-name"></div></div>
+      <div class="form-row full"><div class="form-group"><label>Finished Good *</label>
+        <input type="hidden" id="mfg-dup-product">
+        <input type="text" id="mfg-dup-product-search" placeholder="Search components..." autocomplete="off"
+          oninput="mfgRenderDupFinishedGoodOptions(this.value)" onfocus="mfgRenderDupFinishedGoodOptions(this.value)" onkeydown="mfgPickListKey(event,'mfg-dup-product-options')"
+          style="width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px">
+        <div id="mfg-dup-product-options" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
+        <div style="font-size:12px;color:var(--g3);margin-top:4px">The copy gets all of this BOM's components.</div>
+      </div></div>
+      <div id="mfg-dup-error" class="mfg-form-error" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('mfg-bom-dup-modal')">Cancel</button>
+      <button class="btn btn-primary" id="mfg-dup-save-btn" onclick="saveMfgBomDuplicate()">Duplicate</button>
     </div>
   </div>
 </div>
@@ -16527,7 +16556,11 @@ function renderMfgBom(){
           <div style="font-weight:600">${esc(b.name)}</div>
           <div style="font-size:12px;color:var(--g3)">Produces: ${esc(invItemName(b.productItemId))}</div>
         </div>
-        ${mfgIconBtn('delete','Delete BOM',`event.stopPropagation();deleteMfgBom('${b.id}')`,'color:var(--red)')}
+        <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
+          ${mfgIconBtn('copy','Duplicate BOM',`event.stopPropagation();openMfgBomDuplicateModal('${b.id}')`)}
+          ${mfgIconBtn('edit','Edit BOM',`event.stopPropagation();openMfgBomEditModal('${b.id}')`)}
+          ${mfgIconBtn('delete','Delete BOM',`event.stopPropagation();deleteMfgBom('${b.id}')`,'color:var(--red)')}
+        </div>
       </div>`).join('');
 
   const componentsHtml = !selected
@@ -16630,13 +16663,111 @@ function mfgRenderItemPickerResults(containerEl, items, onPick){
         <div style="font-size:11px;color:var(--g3);margin-top:2px;font-weight:600">${esc(i.itemGroup||'—')}</div>
       </div>`).join('');
 }
+let mfgBomEditId=null; // BOM being edited in the BOM modal; null = "New BOM"
+function mfgShowFormError(id,msg){
+  const el=document.getElementById(id); if(!el) return;
+  el.textContent=msg||''; el.style.display=msg?'':'none';
+  if(msg) el.scrollIntoView({block:'nearest'});
+}
 function openMfgBomModal(){
+  mfgBomEditId=null;
   document.getElementById('mfg-bom-modal-title').textContent='New BOM';
+  const btn=document.getElementById('mfg-bom-save-btn'); btn.textContent='Create BOM'; btn.disabled=false;
+  mfgShowFormError('mfg-bom-error','');
   document.getElementById('mfg-b-name').value='';
   document.getElementById('mfg-b-product').value='';
   document.getElementById('mfg-b-product-search').value='';
   mfgRenderFinishedGoodOptions('');
   document.getElementById('mfg-bom-modal').classList.add('open');
+}
+function openMfgBomEditModal(id){
+  const bom=mfgBomRecord(id); if(!bom) return;
+  openMfgBomModal();
+  mfgBomEditId=id;
+  document.getElementById('mfg-bom-modal-title').textContent='Edit BOM';
+  document.getElementById('mfg-bom-save-btn').textContent='Save Changes';
+  document.getElementById('mfg-b-name').value=bom.name||'';
+  const item=invItemRecord(bom.productItemId);
+  document.getElementById('mfg-b-product').value=bom.productItemId||'';
+  document.getElementById('mfg-b-product-search').value=item?mfgItemOptionLabel(item):'';
+  document.getElementById('mfg-b-product-options').innerHTML='';
+}
+async function saveMfgBomEdit(){
+  const id=mfgBomEditId;
+  mfgShowFormError('mfg-bom-error','');
+  const name=document.getElementById('mfg-b-name').value.trim();
+  const productItemId=document.getElementById('mfg-b-product').value;
+  if(!name){ mfgShowFormError('mfg-bom-error','BOM name is required.'); return; }
+  if(!productItemId){ mfgShowFormError('mfg-bom-error','Select a Finished Good.'); return; }
+  const btn=document.getElementById('mfg-bom-save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  try{
+    // name + finished good only — no "lines", so the components stay as they are.
+    const r=await fetch(`/api/manufacturing/boms/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,productItemId})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not save the BOM (HTTP ${r.status})`);
+    if(mfgBomEditId!==id) return;
+    mfgBomEditId=null;
+    closeModal('mfg-bom-modal');
+    showToast('BOM updated ✓','success');
+    mfgSelectedBomId=id;
+    await loadMfgData();
+    renderView();
+  }catch(e){
+    if(mfgBomEditId===id) mfgShowFormError('mfg-bom-error',e.message);
+  }finally{
+    if(mfgBomEditId===id){ btn.disabled=false; btn.textContent='Save Changes'; }
+  }
+}
+// ── Duplicate BOM ──
+let mfgDupSourceId=null;
+function openMfgBomDuplicateModal(id){
+  const bom=mfgBomRecord(id); if(!bom) return;
+  mfgDupSourceId=id;
+  mfgShowFormError('mfg-dup-error','');
+  const btn=document.getElementById('mfg-dup-save-btn'); btn.disabled=false; btn.textContent='Duplicate';
+  document.getElementById('mfg-dup-name').value=`${bom.name||''} (Copy)`;
+  const item=invItemRecord(bom.productItemId);
+  document.getElementById('mfg-dup-product').value=bom.productItemId||'';
+  document.getElementById('mfg-dup-product-search').value=item?mfgItemOptionLabel(item):'';
+  document.getElementById('mfg-dup-product-options').innerHTML='';
+  document.getElementById('mfg-bom-dup-modal').classList.add('open');
+}
+function mfgRenderDupFinishedGoodOptions(search){
+  mfgRenderPickList('mfg-dup-product-options',{search, allowed:['component','product'], onPick:'mfgPickDupFinishedGood'});
+}
+function mfgPickDupFinishedGood(itemId){
+  const item=invItemRecord(itemId);
+  document.getElementById('mfg-dup-product').value=itemId;
+  document.getElementById('mfg-dup-product-search').value=item?mfgItemOptionLabel(item):'';
+  document.getElementById('mfg-dup-product-options').innerHTML='';
+}
+async function saveMfgBomDuplicate(){
+  const id=mfgDupSourceId; if(!id) return;
+  mfgShowFormError('mfg-dup-error','');
+  const name=document.getElementById('mfg-dup-name').value.trim();
+  const productItemId=document.getElementById('mfg-dup-product').value;
+  if(!name){ mfgShowFormError('mfg-dup-error','Name is required.'); return; }
+  if(!productItemId){ mfgShowFormError('mfg-dup-error','Select a Finished Good.'); return; }
+  const btn=document.getElementById('mfg-dup-save-btn');
+  btn.disabled=true; btn.textContent='Duplicating…';
+  try{
+    const r=await fetch(`/api/manufacturing/boms/${id}/duplicate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,productItemId})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not duplicate the BOM (HTTP ${r.status})`);
+    if(mfgDupSourceId!==id) return;
+    mfgDupSourceId=null;
+    closeModal('mfg-bom-dup-modal');
+    showToast('BOM duplicated ✓','success');
+    const newId=d.id||d.bom?.id;
+    await loadMfgData();
+    if(newId) mfgSelectedBomId=newId;
+    renderView();
+  }catch(e){
+    if(mfgDupSourceId===id) mfgShowFormError('mfg-dup-error',e.message);
+  }finally{
+    if(mfgDupSourceId===id){ btn.disabled=false; btn.textContent='Duplicate'; }
+  }
 }
 function mfgRenderFinishedGoodOptions(search){
   // A BOM's Finished Good must be a Component or a Product — never a Part.
@@ -16684,7 +16815,7 @@ function mfgRenderPickList(containerId,opts){
     return `<div class="mfg-pick-opt og-dd-opt${why?' disabled':''}" role="option" id="${containerId}-opt-${n}" data-n="${n}" data-id="${esc(i.id)}" aria-disabled="${!!why}"
       onmousedown="event.preventDefault()" onclick="mfgPickListChoose('${containerId}',${n})" onmousemove="mfgPickListSetActive('${containerId}',${n},true)">
       <div class="mfg-pick-label">${esc(label)}</div>
-      <div class="mfg-pick-sub">${esc(sub)}${why?` · <strong>${esc(why)}</strong>`:''}</div>
+      <div class="mfg-pick-sub">${esc(sub)}${why?` · <strong>${esc(why)}</strong>`:''}${opts.showStock?(()=>{ const s=Number(i.stock||0); return `<span class="mfg-pick-stock${s<=0?' zero':''}">Stock: ${esc(String(s))}</span>`; })():''}</div>
     </div>`;
   }).join('')+hiddenNote;
   el.scrollTop=0;
@@ -16719,6 +16850,7 @@ function mfgPickFinishedGood(itemId){
   document.getElementById('mfg-b-product-options').innerHTML='';
 }
 async function saveMfgBomNew(){
+  if(mfgBomEditId) return saveMfgBomEdit();
   const name=document.getElementById('mfg-b-name').value.trim();
   const productItemId=document.getElementById('mfg-b-product').value;
   if(!name){ showToast('BOM name is required','error'); return; }
@@ -16775,7 +16907,8 @@ function mfgRenderComponentOptions(search){
   const exclude=new Set(bom&&bom.productItemId?[String(bom.productItemId)]:[]);
   const disabled=new Map();
   if(mfgComponentsBomId===mfgSelectedBomId) (mfgComponentsCache||[]).forEach(l=>disabled.set(String(l.componentItemId),'Already in BOM'));
-  mfgRenderPickList('mfg-comp-part-options',{search, allowed:mfgAllowedComponentGroups(), exclude, disabled, onPick:'mfgPickComponent'});
+  // Every item is listed whatever its stock (0 or negative included); stock is shown for information only.
+  mfgRenderPickList('mfg-comp-part-options',{search, allowed:mfgAllowedComponentGroups(), exclude, disabled, onPick:'mfgPickComponent', showStock:true});
 }
 function mfgPickComponent(itemId){
   const item=invItemRecord(itemId);
