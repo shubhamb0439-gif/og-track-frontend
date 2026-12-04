@@ -3800,9 +3800,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <!-- CRM: Customer Purchase Order Modal (BOM-based) -->
 <div class="modal-overlay" id="crm-po-modal">
   <div class="modal">
-    <div class="modal-header"><h2>Create Purchase Order</h2><button class="modal-close" onclick="closeModal('crm-po-modal')">×</button></div>
+    <div class="modal-header"><h2 id="crm-po-modal-title">Create Purchase Order</h2><button class="modal-close" onclick="closeModal('crm-po-modal')">×</button></div>
     <div class="modal-body" style="max-height:75vh;overflow-y:auto">
       <input type="hidden" id="crm-po-customer-id">
+      <div class="form-row full crm-po-edit-only" style="display:none"><div class="form-group"><label>Customer *</label><select id="crm-po-customer-select" onchange="crmPoSetCustomer(this.value)"></select></div></div>
       <div style="border:1px solid #27AE6055;background:#27AE6011;border-radius:8px;padding:12px;margin-bottom:14px">
         <div style="font-weight:600;margin-bottom:6px">Customer Details</div>
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px">
@@ -3828,14 +3829,17 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <div class="form-row">
+        <div class="form-group crm-po-edit-only" style="display:none"><label>Order Date</label><input type="date" id="crm-po-order-date"></div>
         <div class="form-group"><label>Delivery Date</label><input type="date" id="crm-po-delivery-date"></div>
       </div>
+      <div class="form-row full crm-po-edit-only" style="display:none"><div class="form-group"><label>Status</label><select id="crm-po-status"></select></div></div>
       <div class="form-row full"><div class="form-group"><label>Payment Terms</label><textarea id="crm-po-payment-terms" placeholder="Enter payment terms" rows="2"></textarea></div></div>
       <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="crm-po-notes" placeholder="Additional notes"></textarea></div></div>
+      <div id="crm-po-error" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid #C0392B55;background:#C0392B14;color:#C0392B;border-radius:8px;font-size:13px"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('crm-po-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveCrmPo()">Create PO</button>
+      <button class="btn btn-primary" id="crm-po-save-btn" onclick="saveCrmPo()">Create PO</button>
     </div>
   </div>
 </div>
@@ -13243,14 +13247,38 @@ function openSaleModalForCustomer(customerId){
 
 // ── Purchase Orders (BOM-based) ──────────────────────────────────────────────
 let crmPoLineIdx=0;
-function openCrmPoModal(customerId){
+let crmPoEditId=null;   // id of the PO being edited; null = create mode
+const CRM_PO_STATUSES=['open','late','fulfilled','closed','cancelled'];
+function crmPoSetCustomer(customerId){
   const c=crmCustomerRecord(customerId);
-  document.getElementById('crm-po-customer-id').value=customerId;
+  document.getElementById('crm-po-customer-id').value=customerId||'';
   document.getElementById('crm-po-customer-name').textContent=c?.name||'—';
   document.getElementById('crm-po-customer-email').textContent=c?.email||'—';
   document.getElementById('crm-po-customer-phone').textContent=c?.phone||'N/A';
   document.getElementById('crm-po-customer-address').textContent=c?.billingAddress||'N/A';
+}
+function crmPoSetMode(editing){
+  document.getElementById('crm-po-modal-title').textContent=editing?'Edit Purchase Order':'Create Purchase Order';
+  const btn=document.getElementById('crm-po-save-btn');
+  btn.textContent=editing?'Save Changes':'Create PO';
+  btn.disabled=false;
+  document.querySelectorAll('#crm-po-modal .crm-po-edit-only').forEach(el=>el.style.display=editing?'':'none');
+  crmPoShowError('');
+}
+function crmPoShowError(msg){
+  const el=document.getElementById('crm-po-error');
+  if(!el) return;
+  el.textContent=msg||'';
+  el.style.display=msg?'':'none';
+  if(msg) el.scrollIntoView({block:'nearest'});
+}
+function openCrmPoModal(customerId){
+  crmPoEditId=null;
+  crmPoSetMode(false);
+  crmPoSetCustomer(customerId);
   document.getElementById('crm-po-number').value='';
+  document.getElementById('crm-po-order-date').value='';
+  document.getElementById('crm-po-status').innerHTML='';
   document.getElementById('crm-po-delivery-date').value='';
   document.getElementById('crm-po-payment-terms').value='';
   document.getElementById('crm-po-notes').value='';
@@ -13260,31 +13288,46 @@ function openCrmPoModal(customerId){
   document.getElementById('crm-po-modal').classList.add('open');
 }
 function crmPoBomOptions(selectedBomId){
-  return (typeof mfgBoms!=='undefined'?mfgBoms:[]).map(b=>
+  const boms=(typeof mfgBoms!=='undefined'?mfgBoms:[]);
+  // A line whose BOM is no longer in the list still shows (and keeps) its BOM.
+  const missing=selectedBomId&&!boms.some(b=>b.id===selectedBomId)?`<option value="${esc(selectedBomId)}" selected>${esc(selectedBomId)}</option>`:'';
+  return missing+boms.map(b=>
     `<option value="${b.id}" ${selectedBomId===b.id?'selected':''}>${esc(b.name)} — ${esc(invItemName(b.productItemId))}</option>`
   ).join('') || '<option value="">— No BOMs yet. Create one in Manufacturing. —</option>';
 }
-function addCrmPoLine(){
+// line (optional, edit mode): {id, bomId, assemblyQuantity, unitPrice, quantityFulfilled}
+function addCrmPoLine(line){
   const idx=crmPoLineIdx++;
+  const fulfilled=Number(line?.quantityFulfilled||0);
   const row=document.createElement('div');
   row.id=`crm-po-line-${idx}`;
+  if(line?.id) row.dataset.lineId=line.id;
+  row.dataset.fulfilled=String(fulfilled);
   row.style.cssText='padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px';
+  const qty=line?(line.assemblyQuantity??line.quantity??1):1;
+  const price=line?(line.unitPrice??0):0;
+  const removeBtn=fulfilled>0
+    ? `<button type="button" class="btn-sm btn-ghost" disabled title="Already fulfilled — can't be removed" style="color:var(--red);opacity:.4;cursor:not-allowed">✕</button>`
+    : `<button type="button" class="btn-sm btn-ghost" onclick="document.getElementById('crm-po-line-${idx}').remove();crmUpdatePoTotal();" style="color:var(--red)">✕</button>`;
   row.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <label style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase">BOM</label>
-      <button type="button" class="btn-sm btn-ghost" onclick="document.getElementById('crm-po-line-${idx}').remove();crmUpdatePoTotal();" style="color:var(--red)">✕</button>
+      ${removeBtn}
     </div>
-    <select id="crm-po-line-bom-${idx}" onchange="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;margin-bottom:8px">${crmPoBomOptions()}</select>
+    <select id="crm-po-line-bom-${idx}" onchange="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;margin-bottom:8px">${crmPoBomOptions(line?.bomId)}</select>
     <div style="display:flex;gap:8px">
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Quantity</label>
-        <input type="number" id="crm-po-line-qty-${idx}" value="1" min="1" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="number" id="crm-po-line-qty-${idx}" value="${esc(String(qty))}" min="${fulfilled>0?fulfilled:1}" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px">
+        ${fulfilled>0?`<div style="font-size:11px;color:var(--g3);margin-top:3px">Fulfilled: ${fulfilled}</div>`:''}</div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Unit Price</label>
-        <input type="number" id="crm-po-line-price-${idx}" value="0" min="0" step="0.01" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="number" id="crm-po-line-price-${idx}" value="${esc(String(price))}" min="0" step="0.01" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Subtotal</label>
         <div id="crm-po-line-subtotal-${idx}" style="padding:6px;background:var(--g5);border-radius:6px;font-weight:600">₹0.00</div></div>
     </div>`;
   document.getElementById('crm-po-lines').appendChild(row);
   crmUpdatePoTotal();
+  // Edit mode, "+ Add Item": the new row goes below the last one — bring it into view.
+  if(crmPoEditId&&!line) row.scrollIntoView({block:'nearest'});
 }
 function crmUpdatePoTotal(){
   let total=0;
@@ -13301,6 +13344,7 @@ function crmUpdatePoTotal(){
   if(totalEl) totalEl.textContent='₹'+total.toLocaleString('en-IN',{minimumFractionDigits:2});
 }
 async function saveCrmPo(){
+  if(crmPoEditId) return saveCrmPoEdit();
   const customerId=document.getElementById('crm-po-customer-id').value;
   const poNumber=document.getElementById('crm-po-number').value.trim();
   if(!poNumber){ showToast('PO number is required','error'); return; }
@@ -13455,16 +13499,89 @@ async function loadCrmOrderHistory(poId){
     if(el&&po) el.innerHTML=crmOrderDetailHtml(po);
   }catch(e){}
 }
-function openCrmPoEditModal(id){
-  const po=crmPOs.find(p=>p.id===id);
-  if(!po) return;
-  showToast('Editing purchase order line items isn\'t supported yet — you can update the PO number, delivery date, payment terms, and notes from here.','info');
-  const newPoNumber=prompt('PO Number', po.poNumber);
-  if(newPoNumber===null) return;
-  fetch(`/api/crm/customer-purchase-orders/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({poNumber:newPoNumber})})
-    .then(async r=>{ if(!r.ok){ const d=await r.json(); throw new Error(d.error); } })
-    .then(async ()=>{ showToast('Order updated ✓','success'); await loadCrmData(); renderView(); })
-    .catch(e=>showToast(e.message,'error'));
+async function openCrmPoEditModal(id){
+  let po;
+  try{
+    const r=await fetch(`/api/crm/customer-purchase-orders/${id}`);
+    po=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(po.error||`Could not load the order (HTTP ${r.status})`);
+  }catch(e){ showToast(e.message,'error'); return; }
+  crmPoEditId=id;
+  crmPoSetMode(true);
+  // Customer picker (keeps the PO's customer even if it's not in the list).
+  const sel=document.getElementById('crm-po-customer-select');
+  const custs=crmCustomers.slice();
+  if(po.customerId&&!custs.some(c=>c.id===po.customerId)) custs.unshift({id:po.customerId,name:po.customerName||po.customerId});
+  sel.innerHTML=custs.map(c=>`<option value="${esc(c.id)}">${esc(c.name||c.id)}</option>`).join('');
+  sel.value=po.customerId||'';
+  crmPoSetCustomer(po.customerId);
+  const stSel=document.getElementById('crm-po-status');
+  const statuses=CRM_PO_STATUSES.slice();
+  if(po.status&&!statuses.includes(po.status)) statuses.unshift(po.status);
+  stSel.innerHTML=statuses.map(s=>`<option value="${esc(s)}">${esc(s.charAt(0).toUpperCase()+s.slice(1))}</option>`).join('');
+  stSel.value=po.status||'open';
+  document.getElementById('crm-po-number').value=po.poNumber||'';
+  document.getElementById('crm-po-order-date').value=invYmd(po.orderDate);
+  document.getElementById('crm-po-delivery-date').value=invYmd(po.deliveryDate);
+  document.getElementById('crm-po-payment-terms').value=po.paymentTerms||'';
+  document.getElementById('crm-po-notes').value=po.notes||'';
+  document.getElementById('crm-po-lines').innerHTML='';
+  crmPoLineIdx=0;
+  const lines=po.items||[];
+  if(lines.length) lines.forEach(l=>addCrmPoLine(l)); else addCrmPoLine();
+  document.getElementById('crm-po-modal').classList.add('open');
+}
+async function saveCrmPoEdit(){
+  crmPoShowError('');
+  const id=crmPoEditId;
+  const customerId=document.getElementById('crm-po-customer-id').value;
+  const poNumber=document.getElementById('crm-po-number').value.trim();
+  if(!customerId){ crmPoShowError('Please choose a customer.'); return; }
+  if(!poNumber){ crmPoShowError('PO number is required.'); return; }
+  const items=[];
+  const rows=[...document.querySelectorAll('#crm-po-lines > div')];
+  for(let n=0;n<rows.length;n++){
+    const row=rows[n], idx=row.id.split('-').pop();
+    const bomId=document.getElementById(`crm-po-line-bom-${idx}`)?.value;
+    const qtyRaw=document.getElementById(`crm-po-line-qty-${idx}`)?.value;
+    const assemblyQuantity=Number(qtyRaw||0);
+    const unitPrice=Number(document.getElementById(`crm-po-line-price-${idx}`)?.value||0);
+    const fulfilled=Number(row.dataset.fulfilled||0);
+    if(!bomId){ crmPoShowError(`Line ${n+1}: choose a BOM.`); return; }
+    if(!(assemblyQuantity>0)){ crmPoShowError(`Line ${n+1}: quantity must be greater than 0.`); return; }
+    if(assemblyQuantity<fulfilled){ crmPoShowError(`Line ${n+1}: quantity can't be less than the ${fulfilled} already fulfilled.`); return; }
+    if(unitPrice<0){ crmPoShowError(`Line ${n+1}: unit price can't be negative.`); return; }
+    const item={bomId,assemblyQuantity,unitPrice};
+    if(row.dataset.lineId) item.id=row.dataset.lineId;
+    items.push(item);
+  }
+  if(!items.length){ crmPoShowError('Add at least one BOM line.'); return; }
+  const payload={
+    poNumber, customerId,
+    orderDate: document.getElementById('crm-po-order-date').value||null,
+    deliveryDate: document.getElementById('crm-po-delivery-date').value||null,
+    paymentTerms: document.getElementById('crm-po-payment-terms').value.trim()||null,
+    notes: document.getElementById('crm-po-notes').value.trim()||null,
+    status: document.getElementById('crm-po-status').value||'open',
+    items,
+  };
+  const btn=document.getElementById('crm-po-save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  try{
+    const r=await fetch(`/api/crm/customer-purchase-orders/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not save the order (HTTP ${r.status})`);
+    if(crmPoEditId!==id) return;
+    crmPoEditId=null;
+    closeModal('crm-po-modal');
+    showToast('Order updated ✓','success');
+    await loadCrmData();
+    renderView();
+  }catch(e){
+    if(crmPoEditId===id) crmPoShowError(e.message);
+  }finally{
+    if(crmPoEditId===id){ btn.disabled=false; btn.textContent='Save Changes'; }
+  }
 }
 async function deleteCrmPo(id){
   if(!confirm('Delete this purchase order?')) return;
