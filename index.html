@@ -695,6 +695,27 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 .mfg-asm-order-all{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #C0392B;background:transparent;color:#C0392B;cursor:pointer;font-family:inherit;}
 .mfg-asm-order-all:hover{background:rgba(192,57,43,.08);}
 .toast a.mfg-back-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
+/* Assembly ↔ Purchase links */
+.mfg-asm-badge.done{background:rgba(41,128,185,.12);color:#1F6391;border:1px solid rgba(41,128,185,.35);}
+.mfg-asm-badge.reversed{background:rgba(127,127,127,.14);color:#666;border:1px solid rgba(127,127,127,.35);}
+.inv-po-asm-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;background:rgba(142,68,173,.12);color:#7D3C98;border:1px solid rgba(142,68,173,.35);cursor:pointer;white-space:nowrap;vertical-align:middle;font-family:inherit;}
+.inv-po-asm-badge:hover{background:rgba(142,68,173,.2);}
+.inv-po-mfg-toggle{flex:0 0 auto;border:1px solid var(--border);background:transparent;color:var(--dark);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit;}
+.inv-po-mfg-toggle.active{border-color:#8E44AD;background:rgba(142,68,173,.12);color:#7D3C98;font-weight:600;}
+.mfg-link-section{margin-top:16px;}
+.mfg-link-section table td,.mfg-link-section table th{padding:6px 8px;}
+.mfg-lp-row{padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center;}
+.mfg-lp-row:last-child{border-bottom:none;}
+.mfg-lp-row:hover{background:var(--g5);}
+.mfg-lp-row.selected{background:rgba(142,68,173,.12);box-shadow:inset 3px 0 0 #8E44AD;}
+.inv-po-asm-link-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;}
+.inv-po-asm-link-row select,.inv-po-asm-link-row input{width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;}
+.inv-po-asm-link-row label{font-size:11px;color:var(--g3);}
+[data-theme="dark"] .mfg-asm-badge.done{background:rgba(93,173,226,.16);color:#7FC4F0;border-color:rgba(93,173,226,.45);}
+[data-theme="dark"] .mfg-asm-badge.reversed{color:#BBB;}
+[data-theme="dark"] .inv-po-asm-badge{background:rgba(187,143,206,.16);color:#D2B4DE;border-color:rgba(187,143,206,.45);}
+[data-theme="dark"] .inv-po-mfg-toggle{color:#F0F0F0;}
+[data-theme="dark"] .inv-po-mfg-toggle.active{color:#D2B4DE;border-color:#BB8FCE;background:rgba(187,143,206,.14);}
 [data-theme="dark"] tr.mfg-asm-onhold > td{background:rgba(255,107,91,.10);}
 [data-theme="dark"] tr.mfg-asm-onhold > td:first-child{box-shadow:inset 3px 0 0 #FF6B5B;}
 [data-theme="dark"] tr.mfg-asm-ready > td{background:rgba(61,214,140,.09);}
@@ -3985,6 +4006,17 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <button type="button" class="btn-sm btn-primary" onclick="addInvPoLineAndFocus()">+ Add Item</button>
       </div>
 
+      <!-- Optional: link this PO to on-hold assemblies (pure bookkeeping —
+           never changes whether an assembly is ready to build). -->
+      <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+          <label style="font-size:12px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px">Link to On-Hold Assembly <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+          <button type="button" class="btn-sm btn-ghost" onclick="addInvPoAsmLink()">+ Link Assembly</button>
+        </div>
+        <div id="inv-po-asm-links"></div>
+        <div id="inv-po-asm-hint" style="font-size:12px;color:var(--g3)">Raising this PO to cover a shortage? Link it to the on-hold assembly so it shows up there.</div>
+      </div>
+
       <div style="display:flex;justify-content:space-between;align-items:center;background:var(--g5);border-radius:8px;padding:10px 14px;margin-top:10px">
         <span>Total Purchase Cost:</span>
         <strong id="inv-po-total-preview" style="font-size:16px">₹0.00</strong>
@@ -3993,6 +4025,31 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('inv-po-modal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveInvPurchase()">Create Purchase</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manufacturing: Link an existing purchase to an on-hold assembly -->
+<div class="modal-overlay" id="mfg-asm-link-po-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header"><h2>Link a Purchase</h2><button class="modal-close" onclick="closeModal('mfg-asm-link-po-modal')">×</button></div>
+    <div class="modal-body" style="max-height:75vh;overflow-y:auto">
+      <div id="mfg-lp-asm-label" style="font-size:13px;color:var(--g3);margin-bottom:10px"></div>
+      <div class="form-group"><label>Purchase *</label>
+        <input type="text" id="mfg-lp-search" placeholder="Search by PO # or vendor…" autocomplete="off" oninput="mfgLinkPoRenderList()" style="width:100%;margin-bottom:6px">
+        <div id="mfg-lp-list" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Component <span style="font-weight:400">(optional)</span></label>
+          <select id="mfg-lp-component" onchange="mfgLinkPoComponentChanged()"><option value="">— Not specific —</option></select></div>
+        <div class="form-group"><label>Quantity <span style="font-weight:400">(optional)</span></label>
+          <input type="number" id="mfg-lp-qty" min="0" step="any" placeholder="Optional"></div>
+      </div>
+      <div style="font-size:12px;color:var(--g3)">Linking is for tracking only — the assembly becomes ready to build when the stock actually arrives.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('mfg-asm-link-po-modal')">Cancel</button>
+      <button class="btn btn-primary" id="mfg-lp-save" onclick="saveMfgAssemblyPurchaseLink()">Link Purchase</button>
     </div>
   </div>
 </div>
@@ -4203,7 +4260,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div></div>
       <div class="form-row full"><div class="form-group"><label>Assembly Name *</label><input type="text" id="mfg-a-name" placeholder="e.g., Batch #001"></div></div>
       <div class="form-row full"><div class="form-group"><label>Quantity *</label><input type="number" id="mfg-a-qty" value="1" min="1" oninput="onMfgAssemblyBomOrQtyChange()"></div></div>
-      <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto"> This assembly is for a Purchase Order</label></div></div>
+      <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto" onchange="mfgAsmRenderPoPicker(true)"> This assembly is for a Purchase Order</label>
+        <div id="mfg-a-po-picker" style="display:none;margin-top:6px"></div></div></div>
       <div id="mfg-a-serial-inputs"></div>
       <div id="mfg-a-vendor-check"></div>
       <div id="mfg-a-onhold-note" class="mfg-asm-onhold-note" style="display:none">Not enough stock. This assembly will be saved On Hold and can be built once stock arrives.</div>
@@ -5648,6 +5706,10 @@ function connectSocket(){
   ['inv:stock_changed','stock:changed','mfg:stock_changed','inv:item_updated','inv:purchase_updated',
    'mfg:assembly_created','mfg:assembly_updated','mfg:assembly_reversed','mfg:assembly_built','mfg:assembly_deleted']
     .forEach(ev=>socket.on(ev,()=>{ try{ mfgScheduleAssemblyStatusRefresh(); }catch(e){} }));
+  // Purchases page: purchase ↔ assembly links (and the linked assemblies'
+  // status / readyToBuild) change on these — refetch the purchases list.
+  ['inv:purchase_updated','inv:stock_changed','mfg:assembly_updated','mfg:assembly_built','mfg:assembly_reversed','mfg:assembly_deleted']
+    .forEach(ev=>socket.on(ev,()=>{ try{ invSchedulePurchasesRefresh(); }catch(e){} }));
   socket.on('inv:serial_unit_updated',u=>{
     const group=invSerialUnitGroups.find(g=>(g.units||[]).some(x=>x.id===u.id));
     if(group){
@@ -13759,7 +13821,7 @@ let invPoLineIdx=0;
 // Per-page filter state
 let invVendorFilters={search:'',group:''};
 let invItemFilters={search:'',group:'',cls:''};
-let invPurchaseFilters={search:'',status:'',vendorId:''};
+let invPurchaseFilters={search:'',status:'',vendorId:'',forAssemblies:false};
 
 // Expanded-row tracking for the purchase-history / item-history dropdowns
 let invExpandedVendors=new Set();
@@ -14276,6 +14338,9 @@ function invPurchasesFiltered(){
   return invPurchases.filter(p=>{
     if(invPurchaseFilters.status && p.status!==invPurchaseFilters.status) return false;
     if(invPurchaseFilters.vendorId && p.vendorId!==invPurchaseFilters.vendorId) return false;
+    // "For Manufacturing" — same result as GET /purchases?forAssemblies=true,
+    // filtered client-side since every purchase already carries linkedAssemblies.
+    if(invPurchaseFilters.forAssemblies && !(p.linkedAssemblies||[]).length) return false;
     if(q){
       const hay=[p.poNumber,invVendorName(p.vendorId)].filter(Boolean).join(' ').toLowerCase();
       if(!hay.includes(q)) return false;
@@ -14285,7 +14350,7 @@ function invPurchasesFiltered(){
 }
 function invPurchasesCount(){
   return {shown:invPurchasesFiltered().length, total:invPurchases.length, one:'purchase order', many:'purchase orders',
-    filtered:!!((invPurchaseFilters.search||'').trim()||invPurchaseFilters.status||invPurchaseFilters.vendorId)};
+    filtered:!!((invPurchaseFilters.search||'').trim()||invPurchaseFilters.status||invPurchaseFilters.vendorId||invPurchaseFilters.forAssemblies)};
 }
 function invPurchasesTableHtml(){
   const list=invPurchasesFiltered();
@@ -14305,7 +14370,7 @@ function invPurchasesTableHtml(){
               <span>${p.orderDate?new Date(p.orderDate).toLocaleDateString('en-GB'):'—'}</span>
             </div>
           </td>
-          <td>${esc(p.poNumber||'—')}</td>
+          <td>${esc(p.poNumber||'—')}${invPoLinkedAssembliesBadgeHtml(p)}</td>
           <td>${esc(invVendorName(p.vendorId))}</td>
           <td style="text-align:center">${totalQty??'…'}</td>
           <td>${totalCost!=null?(p.currency?p.currency+' ':'₹')+totalCost.toLocaleString('en-IN',{maximumFractionDigits:2}):'…'}</td>
@@ -14353,6 +14418,7 @@ function renderInvPurchases(){
         <option value="">All Vendors</option>
         ${invVendors.map(v=>`<option value="${v.id}" ${invPurchaseFilters.vendorId===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}
       </select>
+      <button type="button" class="inv-po-mfg-toggle ${invPurchaseFilters.forAssemblies?'active':''}" onclick="invSetPurchaseFilter_forAssemblies(!invPurchaseFilters.forAssemblies)" title="Only purchases linked to an assembly">For Manufacturing</button>
     </div>
     ${listCountLineHtml('inv-purchases',pc)}
     <div class="table-wrap"><table>
@@ -14368,6 +14434,7 @@ function invPurchasesRerenderTableOnly(){
 function invSetPurchaseFilter_search(v){ invPurchaseFilters.search=v; invPurchasesRerenderTableOnly(); }
 function invSetPurchaseFilter_status(v){ invPurchaseFilters.status=v; renderInvPurchases(); }
 function invSetPurchaseFilter_vendor(v){ invPurchaseFilters.vendorId=v; renderInvPurchases(); }
+function invSetPurchaseFilter_forAssemblies(v){ invPurchaseFilters.forAssemblies=!!v; renderInvPurchases(); }
 function toggleInvPurchaseExpand(id){
   if(invExpandedPurchases.has(id)) invExpandedPurchases.delete(id);
   else invExpandedPurchases.add(id);
@@ -14377,10 +14444,11 @@ function invPurchaseDetailHtml(purchase){
   const lines=invPurchaseLinesCache[purchase.id];
   if(!lines) return '<div style="font-size:13px;color:var(--g3)">Loading…</div>';
   const prefix=purchase.currency?purchase.currency+' ':'₹';
+  const anyLineLinks=lines.some(l=>(l.assemblyLinks||[]).length);
   return `
     <div style="font-weight:600;margin-bottom:8px">Purchase Items <span style="font-weight:500;color:var(--g3)">(${lines.length} item${lines.length!==1?'s':''})</span></div>
     <table style="width:100%;font-size:13px">
-      <thead><tr><th style="text-align:left">Item</th><th>Vendor Item Code</th><th>Ordered</th><th>Received</th><th>Remaining</th><th>Unit Cost</th><th>Total Cost</th><th>Lead Time</th><th>Status</th></tr></thead>
+      <thead><tr><th style="text-align:left">Item</th><th>Vendor Item Code</th><th>Ordered</th><th>Received</th><th>Remaining</th><th>Unit Cost</th><th>Total Cost</th><th>Lead Time</th><th>Status</th>${anyLineLinks?'<th style="text-align:left">For Assembly</th>':''}</tr></thead>
       <tbody>${lines.map(l=>`<tr>
         <td>${esc(invItemName(l.itemId))}</td>
         <td style="text-align:center">${esc(l.vendorItemCode||'—')}</td>
@@ -14391,8 +14459,66 @@ function invPurchaseDetailHtml(purchase){
         <td>${prefix}${(Number(l.unitCost)*Number(l.quantityOrdered)+Number(l.freightCost||0)).toLocaleString('en-IN')}</td>
         <td>${l.leadTimeDays!=null?l.leadTimeDays+'d':'—'}</td>
         <td>${l.quantityReceived>=l.quantityOrdered?'<span style="color:#27AE60">Complete</span>':l.quantityReceived>0?'<span style="color:#2980B9">Partial</span>':'<span style="color:#F39C12">Pending</span>'}</td>
+        ${anyLineLinks?`<td>${(l.assemblyLinks||[]).length?(l.assemblyLinks||[]).map(la=>
+          `<a href="#" onclick="event.preventDefault();mfgGoToAssembly('${la.assemblyId}')">${esc(la.assemblyNumber||la.name||'Assembly')}</a>${la.quantity!=null?` <span style="color:var(--g3)">×${mfgFmtQty(la.quantity)}</span>`:''}`).join('<br>'):'—'}</td>`:''}
+      </tr>`).join('')}</tbody>
+    </table>
+    ${invPoLinkedAssembliesSectionHtml(purchase)}`;
+}
+// ── Assembly links on the Purchases page ──
+function invPoLinkedAssembliesBadgeHtml(p){
+  const n=(p.linkedAssemblies||[]).length;
+  if(!n) return '';
+  const names=(p.linkedAssemblies||[]).map(a=>a.assemblyNumber||a.name).filter(Boolean).join(', ');
+  return `<button type="button" class="inv-po-asm-badge" title="Linked to: ${esc(names)}" onclick="invExpandedPurchases.add('${p.id}');renderInvPurchases()">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+    ${n} assembl${n===1?'y':'ies'}</button>`;
+}
+// Assembly status as seen from a purchase: {status, readyToBuild}.
+function mfgAsmLinkStatusBadgeHtml(status,readyToBuild){
+  if(status==='on_hold') return readyToBuild===true
+    ? '<span class="mfg-asm-badge ready">Ready to build</span>'
+    : '<span class="mfg-asm-badge hold">On Hold</span>';
+  if(status==='reversed') return '<span class="mfg-asm-badge reversed">Reversed</span>';
+  return '<span class="mfg-asm-badge done">Completed</span>';
+}
+function invPoLinkedAssembliesSectionHtml(purchase){
+  const list=purchase.linkedAssemblies||[];
+  if(!list.length) return '';
+  return `
+    <div style="font-weight:600;margin:14px 0 8px">Linked Assemblies <span style="font-weight:500;color:var(--g3)">(${list.length})</span></div>
+    <table style="width:100%;font-size:13px">
+      <thead><tr><th style="text-align:left">Assembly #</th><th style="text-align:left">Name</th><th style="text-align:left">Status</th></tr></thead>
+      <tbody>${list.map(a=>`<tr>
+        <td><a href="#" onclick="event.preventDefault();mfgGoToAssembly('${a.assemblyId}')">${esc(a.assemblyNumber||'—')}</a></td>
+        <td>${esc(a.name||'—')}</td>
+        <td>${mfgAsmLinkStatusBadgeHtml(a.status,a.readyToBuild)}</td>
       </tr>`).join('')}</tbody>
     </table>`;
+}
+// Jump to the Assembly page with that assembly expanded.
+function mfgGoToAssembly(id){
+  mfgExpandedAssemblies.add(id);
+  mfgAssemblyStatusFilter='all';
+  showView('mfg_assembly');
+}
+// Purchases list + lines refetched in place (socket events, link changes).
+let invPurchasesRefreshTimer=null;
+function invSchedulePurchasesRefresh(){
+  if(!invLoaded) return;
+  clearTimeout(invPurchasesRefreshTimer);
+  invPurchasesRefreshTimer=setTimeout(async()=>{
+    try{
+      const r=await fetch('/api/inventory/purchases');
+      if(!r.ok) return;
+      const list=await r.json();
+      if(!Array.isArray(list)) return;
+      invPurchases=list;
+      invPurchaseLinesCache={}; invPurchaseLinesCacheGen++;
+      invPurchaseLinesBulkLoaded=false;
+      if(currentView==='inv_purchases') invPurchasesRerenderTableOnly();
+    }catch(e){}
+  },600);
 }
 
 // ── Make Purchase modal ───────────────────────────────────────────────────────
@@ -14408,7 +14534,94 @@ function openInvPoModal(prefillItemId){
   invPoLineIdx=0;
   addInvPoLine(prefillItemId);
   updateInvPoTotal();
+  document.getElementById('inv-po-asm-links').innerHTML='';
+  invPoAsmLinkIdx=0;
+  invPoAsmUpdateHint();
   document.getElementById('inv-po-modal').classList.add('open');
+}
+// ── "Link to On-Hold Assembly" rows in the Make Purchase modal ──
+// Each row → one assemblyLinks entry {assemblyId, componentItemId?, quantity?}.
+// componentItemId must be one of this PO's own line items (backend rule).
+let invPoAsmLinkIdx=0;
+let invPoOnHoldAssemblies=null; // on-hold assemblies, when Manufacturing isn't loaded yet
+function invPoOnHoldAssemblyList(){
+  const src=(typeof mfgLoaded!=='undefined'&&mfgLoaded)?mfgAssemblies:(invPoOnHoldAssemblies||[]);
+  return src.filter(a=>a&&a.status==='on_hold');
+}
+async function invPoEnsureOnHoldAssemblies(){
+  if((typeof mfgLoaded!=='undefined'&&mfgLoaded)||invPoOnHoldAssemblies) return;
+  try{
+    const r=await fetch('/api/manufacturing/assemblies');
+    const list=r.ok?await r.json():[];
+    invPoOnHoldAssemblies=Array.isArray(list)?list:[];
+  }catch(e){ invPoOnHoldAssemblies=[]; }
+}
+function invPoAsmUpdateHint(){
+  const hint=document.getElementById('inv-po-asm-hint');
+  if(hint) hint.style.display=document.querySelector('#inv-po-asm-links > div')?'none':'';
+}
+// Item IDs currently on this PO's lines, in order, de-duplicated.
+function invPoCurrentLineItemIds(){
+  const ids=[];
+  document.querySelectorAll('#inv-po-lines > div').forEach(row=>{
+    const idx=row.id.split('-').pop();
+    const v=document.getElementById(`inv-po-line-item-${idx}`)?.value;
+    if(v&&!ids.includes(v)) ids.push(v);
+  });
+  return ids;
+}
+function invPoAsmComponentOptionsHtml(selected){
+  const ids=invPoCurrentLineItemIds();
+  if(selected&&!ids.includes(selected)) ids.push(selected); // keep a pre-filled choice visible
+  return '<option value="">— Not specific —</option>'+ids.map(id=>`<option value="${id}" ${id===selected?'selected':''}>${esc(invItemName(id))}</option>`).join('');
+}
+// Re-list the component choices (PO lines may have changed since the row was added).
+function invPoAsmRefreshComponentOpts(idx){
+  const sel=document.getElementById(`inv-po-asm-comp-${idx}`);
+  if(sel) sel.innerHTML=invPoAsmComponentOptionsHtml(sel.value);
+}
+async function addInvPoAsmLink(prefill){
+  prefill=prefill||{};
+  await invPoEnsureOnHoldAssemblies();
+  const list=invPoOnHoldAssemblyList();
+  if(!list.length&&!prefill.assemblyId){ showToast('There are no on-hold assemblies to link','info'); return; }
+  const idx=invPoAsmLinkIdx++;
+  const row=document.createElement('div');
+  row.id=`inv-po-asm-link-${idx}`;
+  row.className='inv-po-asm-link-row';
+  row.innerHTML=`
+    <div style="flex:2 1 200px"><label>Assembly *</label>
+      <select id="inv-po-asm-asm-${idx}"><option value="">Select on-hold assembly</option>${list.map(a=>
+        `<option value="${a.id}" ${a.id===prefill.assemblyId?'selected':''}>${esc(a.assemblyNumber||'')}${a.name&&a.name!==a.assemblyNumber?' — '+esc(a.name):''}</option>`).join('')}</select></div>
+    <div style="flex:2 1 160px"><label>Component</label>
+      <select id="inv-po-asm-comp-${idx}" onfocus="invPoAsmRefreshComponentOpts(${idx})" onmousedown="invPoAsmRefreshComponentOpts(${idx})">${invPoAsmComponentOptionsHtml(prefill.componentItemId||'')}</select></div>
+    <div style="flex:1 1 80px"><label>Qty</label>
+      <input type="number" id="inv-po-asm-qty-${idx}" min="0" step="any" placeholder="Optional" value="${prefill.quantity!=null?esc(mfgFmtQty(prefill.quantity)):''}"></div>
+    <button type="button" class="btn-sm btn-ghost" style="color:var(--red);flex:0 0 auto" title="Remove link" onclick="document.getElementById('inv-po-asm-link-${idx}').remove();invPoAsmUpdateHint()">×</button>`;
+  document.getElementById('inv-po-asm-links').appendChild(row);
+  invPoAsmUpdateHint();
+}
+// Collects assemblyLinks for the POST; returns null (after a toast) if invalid.
+function invPoCollectAsmLinks(lineItemIds){
+  const links=[];
+  for(const row of document.querySelectorAll('#inv-po-asm-links > div')){
+    const idx=row.id.split('-').pop();
+    const assemblyId=document.getElementById(`inv-po-asm-asm-${idx}`)?.value;
+    const componentItemId=document.getElementById(`inv-po-asm-comp-${idx}`)?.value||undefined;
+    const qtyRaw=document.getElementById(`inv-po-asm-qty-${idx}`)?.value;
+    if(!assemblyId){
+      if(componentItemId||qtyRaw){ showToast('Pick an assembly for each link, or remove the empty link','error'); return null; }
+      continue;
+    }
+    if(componentItemId&&!lineItemIds.includes(componentItemId)){
+      showToast(`${invItemName(componentItemId)} is linked to an assembly but isn't one of this purchase's items`,'error'); return null;
+    }
+    const link={assemblyId};
+    if(componentItemId) link.componentItemId=componentItemId;
+    if(qtyRaw!==''&&qtyRaw!=null&&isFinite(Number(qtyRaw))) link.quantity=Number(qtyRaw);
+    links.push(link);
+  }
+  return links;
 }
 // "+ Add Item" button (below the list): append a line, scroll it into view,
 // and focus its item search field.
@@ -14526,11 +14739,19 @@ async function saveInvPurchase(){
   if(!lines.length){ showToast('Add at least one item with a quantity','error'); return; }
   const invoiceNumber=document.getElementById('inv-po-invoice').value.trim()||undefined;
   const currency=document.getElementById('inv-po-currency').value||undefined;
+  const assemblyLinks=invPoCollectAsmLinks(lines.map(l=>l.itemId));
+  if(!assemblyLinks) return;
   const payload={ poNumber, vendorId, orderDate:document.getElementById('inv-po-orderdate').value||undefined, invoiceNumber, currency, lines };
+  if(assemblyLinks.length) payload.assemblyLinks=assemblyLinks;
   try{
     const r=await fetch('/api/inventory/purchases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok){ const d=await r.json(); throw new Error(d.error); }
     closeModal('inv-po-modal');
+    if(assemblyLinks.length){
+      // Assembly page shows the new links under Linked Purchases.
+      mfgAssemblyDetailCache={};
+      try{ mfgScheduleAssemblyStatusRefresh(); }catch(e){}
+    }
     if(invPoFromAssembly){ invPoFromAssembly=false; mfgShowBackToAssemblyToast('Purchase created ✓'); }
     else showToast('Purchase created ✓','success');
     await loadInvData();
@@ -17085,7 +17306,14 @@ function mfgAssemblyStatusCellHtml(a){
   if(!mfgAsmIsOnHold(a)) return '';
   if(mfgAsmIsReady(a)) return `<div style="margin-top:4px"><span class="mfg-asm-badge ready">Ready to build</span><button type="button" class="mfg-asm-build-btn" id="mfg-asm-build-${a.id}" onclick="buildMfgAssembly('${a.id}')">Build Assembly</button></div>`;
   const missing=mfgShortagesText(a.shortages);
-  return `<div style="margin-top:4px"><span class="mfg-asm-badge hold">On Hold – Awaiting Stock</span></div>${missing?`<div class="mfg-asm-missing">Missing: ${esc(missing)}</div>`:''}`;
+  return `<div style="margin-top:4px"><span class="mfg-asm-badge hold">On Hold – Awaiting Stock</span></div>${missing?`<div class="mfg-asm-missing">Missing: ${esc(missing)}</div>`:''}${mfgAsmLinkedPosLineHtml(a)}`;
+}
+// "On order: PO-12 (pending), PO-15 (partial)" under an on-hold row.
+function mfgAsmLinkedPosLineHtml(a){
+  const seen=new Set(), pos=[];
+  (a.linkedPurchases||[]).forEach(l=>{ if(!seen.has(l.purchaseId)){ seen.add(l.purchaseId); pos.push(l); } });
+  if(!pos.length) return '';
+  return `<div style="font-size:12px;color:var(--g3);margin-top:3px">On order: ${pos.map(l=>`${esc(l.poNumber||'PO')} <span style="text-transform:capitalize">(${esc(l.status||'')})</span>`).join(', ')}</div>`;
 }
 function mfgAssemblyTableHtml(){
   const list=mfgAssemblyFilteredList();
@@ -17214,7 +17442,9 @@ async function buildMfgAssembly(id){
 // {inputs} = the Create Assembly modal's inputs, or {} = just the Assembly page.
 let mfgAsmReturnState=null;
 let invPoFromAssembly=false;
-function mfgOpenPurchaseForShortages(lines,returnState){
+// linkAssemblyId: an existing on-hold assembly — each line is pre-linked to it
+// (assemblyLinks on the create request) so the PO shows up on that assembly.
+function mfgOpenPurchaseForShortages(lines,returnState,linkAssemblyId){
   lines=(lines||[]).filter(l=>l.itemId&&Number(l.qty)>0);
   if(!lines.length){ showToast('Nothing is missing','info'); return; }
   mfgAsmReturnState=returnState||{};
@@ -17227,10 +17457,11 @@ function mfgOpenPurchaseForShortages(lines,returnState){
     if(qtyEl) qtyEl.value=mfgFmtQty(Math.ceil(Number(l.qty)*1000)/1000);
   });
   updateInvPoTotal();
+  if(linkAssemblyId) lines.forEach(l=>addInvPoAsmLink({assemblyId:linkAssemblyId,componentItemId:l.itemId,quantity:Number(l.qty)}));
 }
 function mfgOrderMissingForAssembly(id){
   const a=mfgAssemblies.find(x=>x.id===id); if(!a) return;
-  mfgOpenPurchaseForShortages((a.shortages||[]).map(s=>({itemId:s.componentItemId,qty:s.missing})),{});
+  mfgOpenPurchaseForShortages((a.shortages||[]).filter(s=>Number(s.missing)>0).map(s=>({itemId:s.componentItemId,qty:s.missing})),{},a.id);
 }
 function mfgAsmCaptureInputs(){
   return {
@@ -17238,6 +17469,7 @@ function mfgAsmCaptureInputs(){
     name:document.getElementById('mfg-a-name').value,
     qty:document.getElementById('mfg-a-qty').value,
     forPo:document.getElementById('mfg-a-for-po').checked,
+    poNumber:mfgAsmSelectedPoNumber(),
     serials:[...document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input')].map(i=>({c:i.dataset.componentId,v:i.value})),
   };
 }
@@ -17257,6 +17489,7 @@ async function mfgBackToAssembly(){
   document.getElementById('mfg-a-name').value=inp.name||'';
   document.getElementById('mfg-a-qty').value=inp.qty||1;
   document.getElementById('mfg-a-for-po').checked=!!inp.forPo;
+  if(inp.forPo) mfgAsmRenderPoPicker(true,inp.poNumber||'');
   if(sel.value){
     await onMfgAssemblyBomOrQtyChange();
     // Serial inputs come back in the same order — refill them per component.
@@ -17294,7 +17527,147 @@ function mfgAssemblyDetailHtml(assembly){
           <td style="text-align:center">${c.totalUsed}</td>
           <td>${esc(c.source||'Not tracked')}</td>
         </tr>`).join('')}</tbody>
-      </table>`}`;
+      </table>`}
+    ${mfgAsmLinkedPurchasesHtml(assembly,cached)}`;
+}
+// ── Linked Purchases (assembly ↔ purchase links) ──
+// Pure bookkeeping: "Ready to build" still comes only from real stock.
+function mfgAsmLinkedPurchasesHtml(assembly,detail){
+  const onHold=(detail.status||assembly.status)==='on_hold';
+  const links=Array.isArray(detail.linkedPurchases)?detail.linkedPurchases:(assembly.linkedPurchases||[]);
+  // Built / reversed assemblies keep their links for history; hide the
+  // section entirely when there's nothing to show and nothing to do.
+  if(!onHold&&!links.length) return '';
+  const statusColor={pending:'#F39C12',partial:'#2980B9',received:'#27AE60',cancelled:'#7F7F7F'};
+  return `
+    <div class="mfg-link-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="font-weight:600;display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> Linked Purchases <span style="font-weight:500;color:var(--g3)">(${links.length})</span></div>
+        ${onHold?`<button type="button" class="btn-sm btn-primary" onclick="openMfgAssemblyLinkPoModal('${assembly.id}')">+ Link a Purchase</button>`:''}
+      </div>
+      ${!links.length?'<div style="font-size:13px;color:var(--g3)">No purchases linked yet. Link the PO that covers the missing stock to keep track of it here.</div>':`
+      <table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">PO #</th><th style="text-align:left">Vendor</th><th style="text-align:left">PO Status</th><th style="text-align:left">Component</th><th>Qty Linked</th><th>Qty Received</th><th></th></tr></thead>
+        <tbody>${links.map(l=>{
+          const c=statusColor[l.status]||'#7F7F7F';
+          return `<tr>
+          <td><a href="#" onclick="event.preventDefault();invGoToPurchase('${l.purchaseId}')">${esc(l.poNumber||'—')}</a></td>
+          <td>${esc(l.vendorName||'—')}</td>
+          <td><span style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:${c}22;color:${c};text-transform:capitalize">${esc(l.status||'—')}</span></td>
+          <td>${l.componentItemId?esc(l.componentName||invItemName(l.componentItemId)):'<span style="color:var(--g3)">Not specific</span>'}</td>
+          <td style="text-align:center">${l.quantityLinked!=null?mfgFmtQty(l.quantityLinked):'—'}</td>
+          <td style="text-align:center">${l.quantityReceived!=null?mfgFmtQty(l.quantityReceived):'—'}</td>
+          <td style="text-align:right">${mfgIconBtn('delete','Unlink',`unlinkMfgAssemblyPurchase('${assembly.id}','${l.linkId}')`,'color:var(--red)')}</td>
+        </tr>`;}).join('')}</tbody>
+      </table>`}
+    </div>`;
+}
+// Jump to the Purchases page with that purchase expanded.
+function invGoToPurchase(id){
+  invExpandedPurchases.add(id);
+  invPurchaseFilters={search:'',status:'',vendorId:'',forAssemblies:false};
+  showView('inv_purchases');
+}
+// Applies a link/unlink response ({...assembly, linkedPurchases}) to local state.
+function mfgApplyAssemblyLinkResponse(id,d){
+  mfgAssemblyDetailCache[id]={...(mfgAssemblyDetailCache[id]||{}),...d};
+  const a=mfgAssemblies.find(x=>x.id===id);
+  if(a&&a.status==='on_hold') a.linkedPurchases=d.linkedPurchases||[];
+  if(currentView==='mfg_assembly'){
+    const tbody=document.getElementById('mfg-assembly-tbody');
+    if(tbody) tbody.innerHTML=mfgAssemblyTableHtml();
+  }
+  try{ invSchedulePurchasesRefresh(); }catch(e){}
+}
+let mfgLinkPoState=null; // {assemblyId, purchaseId}
+async function openMfgAssemblyLinkPoModal(assemblyId){
+  const a=mfgAssemblies.find(x=>x.id===assemblyId);
+  if(!a) return;
+  if(!invLoaded) await loadInvData();
+  mfgLinkPoState={assemblyId,purchaseId:null};
+  document.getElementById('mfg-lp-asm-label').innerHTML=`Assembly: <strong>${esc(a.assemblyNumber||'')}</strong>${a.name&&a.name!==a.assemblyNumber?' — '+esc(a.name):''}`;
+  document.getElementById('mfg-lp-search').value='';
+  document.getElementById('mfg-lp-component').innerHTML='<option value="">— Not specific —</option>';
+  document.getElementById('mfg-lp-qty').value='';
+  mfgLinkPoRenderList();
+  document.getElementById('mfg-asm-link-po-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('mfg-lp-search')?.focus(),50);
+}
+function mfgLinkPoRenderList(){
+  const el=document.getElementById('mfg-lp-list');
+  if(!el||!mfgLinkPoState) return;
+  const q=(document.getElementById('mfg-lp-search').value||'').trim().toLowerCase();
+  const statusColor={pending:'#F39C12',partial:'#2980B9',received:'#27AE60',cancelled:'#7F7F7F'};
+  const list=invPurchases
+    .filter(p=>p.status!=='cancelled')
+    .filter(p=>!q||[p.poNumber,invVendorName(p.vendorId)].filter(Boolean).join(' ').toLowerCase().includes(q))
+    .slice(0,200);
+  el.innerHTML=!list.length
+    ? '<div style="padding:12px;font-size:13px;color:var(--g3)">No purchases found.</div>'
+    : list.map(p=>{
+        const c=statusColor[p.status]||'#7F7F7F';
+        return `<div class="mfg-lp-row ${p.id===mfgLinkPoState.purchaseId?'selected':''}" onclick="mfgLinkPoSelect('${p.id}')">
+          <span><strong>${esc(p.poNumber||'—')}</strong> · ${esc(invVendorName(p.vendorId))}${p.orderDate?` <span style="color:var(--g3)">· ${new Date(p.orderDate).toLocaleDateString('en-GB')}</span>`:''}</span>
+          <span style="font-size:11px;font-weight:600;color:${c};text-transform:capitalize">${esc(p.status)}</span>
+        </div>`;}).join('');
+}
+async function mfgLinkPoSelect(purchaseId){
+  if(!mfgLinkPoState) return;
+  mfgLinkPoState.purchaseId=purchaseId;
+  mfgLinkPoRenderList();
+  const sel=document.getElementById('mfg-lp-component');
+  sel.innerHTML='<option value="">Loading items…</option>';
+  const lines=invPurchaseLinesCache[purchaseId]||await loadInvPurchaseLines(purchaseId);
+  if(!mfgLinkPoState||mfgLinkPoState.purchaseId!==purchaseId) return;
+  const ids=[...new Set((lines||[]).map(l=>l.itemId).filter(Boolean))];
+  // Pre-pick the first PO line that covers one of this assembly's shortages.
+  const a=mfgAssemblies.find(x=>x.id===mfgLinkPoState.assemblyId);
+  const short=(a?.shortages||[]).filter(s=>Number(s.missing)>0);
+  const match=ids.find(id=>short.some(s=>s.componentItemId===id))||'';
+  sel.innerHTML='<option value="">— Not specific —</option>'+ids.map(id=>{
+    const isShort=short.some(s=>s.componentItemId===id);
+    return `<option value="${id}" ${id===match?'selected':''}>${esc(invItemName(id))}${isShort?' (short)':''}</option>`;
+  }).join('');
+  mfgLinkPoComponentChanged();
+}
+function mfgLinkPoComponentChanged(){
+  if(!mfgLinkPoState) return;
+  const id=document.getElementById('mfg-lp-component').value;
+  const a=mfgAssemblies.find(x=>x.id===mfgLinkPoState.assemblyId);
+  const s=id&&(a?.shortages||[]).find(x=>x.componentItemId===id&&Number(x.missing)>0);
+  document.getElementById('mfg-lp-qty').value=s?mfgFmtQty(s.missing):'';
+}
+async function saveMfgAssemblyPurchaseLink(){
+  const st=mfgLinkPoState;
+  if(!st) return;
+  if(!st.purchaseId){ showToast('Select a purchase to link','error'); return; }
+  const body={purchaseId:st.purchaseId};
+  const comp=document.getElementById('mfg-lp-component').value;
+  if(comp) body.componentItemId=comp;
+  const qtyRaw=document.getElementById('mfg-lp-qty').value;
+  if(qtyRaw!==''&&isFinite(Number(qtyRaw))) body.quantity=Number(qtyRaw);
+  const btn=document.getElementById('mfg-lp-save');
+  btn.disabled=true;
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${st.assemblyId}/purchase-links`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not link the purchase (HTTP ${r.status})`);
+    closeModal('mfg-asm-link-po-modal');
+    mfgLinkPoState=null;
+    mfgApplyAssemblyLinkResponse(st.assemblyId,d);
+    showToast('Purchase linked ✓','success');
+  }catch(e){ showToast(e.message,'error'); }
+  finally{ btn.disabled=false; }
+}
+async function unlinkMfgAssemblyPurchase(assemblyId,linkId){
+  if(!confirm('Unlink this purchase from the assembly? The purchase itself is not changed.')) return;
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${assemblyId}/purchase-links/${linkId}`,{method:'DELETE'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not unlink (HTTP ${r.status})`);
+    mfgApplyAssemblyLinkResponse(assemblyId,d);
+    showToast('Purchase unlinked','success');
+  }catch(e){ showToast(e.message,'error'); }
 }
 async function loadMfgAssemblyDetail(id){
   try{
@@ -17315,7 +17688,80 @@ async function loadMfgAssemblyDetail(id){
 // with no extra fetch needed for that.
 let mfgAssemblySerialLines=[]; // [{componentItemId, componentItemName, quantityPerUnit}] — serial_tracked lines only
 let mfgAssemblySerialLinesBomId=null;
+// ── "This assembly is for a Purchase Order" → pick an open customer PO ──
+// Open customer POs come from CRM (GET /crm/customer-purchase-orders?status=open),
+// filtered to those with a line for the selected BOM. The chosen poNumber is
+// sent as customerPoNumber. CRM is a separate module: if the call fails
+// (403 = CRM not enabled), fall back to a free-text PO reference.
+let mfgAsmCpoState={list:null,failed:false,loading:null,renderedFor:null,bomId:null};
+function mfgAsmResetPoPicker(){
+  mfgAsmCpoState={list:null,failed:false,loading:null,renderedFor:null,bomId:null};
+  const el=document.getElementById('mfg-a-po-picker');
+  if(el){ el.innerHTML=''; el.style.display='none'; }
+}
+function mfgAsmLoadOpenCpos(){
+  if(mfgAsmCpoState.list||mfgAsmCpoState.failed) return Promise.resolve();
+  if(mfgAsmCpoState.loading) return mfgAsmCpoState.loading;
+  const st=mfgAsmCpoState;
+  st.loading=(async()=>{
+    try{
+      const r=await fetch('/api/crm/customer-purchase-orders?status=open');
+      const d=r.ok?await r.json():null;
+      if(!Array.isArray(d)) throw new Error('unavailable');
+      st.list=d.filter(po=>!po.status||po.status==='open');
+    }catch(e){ st.failed=true; }
+    finally{ st.loading=null; }
+  })();
+  return st.loading;
+}
+// Current PO reference in the picker (select or free-text), '' if none.
+function mfgAsmSelectedPoNumber(){
+  const el=document.getElementById('mfg-a-po-value');
+  return el?String(el.value||'').trim():'';
+}
+// force: re-render even if the BOM hasn't changed (checkbox toggled).
+async function mfgAsmRenderPoPicker(force,keepValue){
+  const el=document.getElementById('mfg-a-po-picker');
+  if(!el) return;
+  const checked=document.getElementById('mfg-a-for-po').checked;
+  if(!checked){ el.innerHTML=''; el.style.display='none'; mfgAsmCpoState.renderedFor=null; return; }
+  const bomId=document.getElementById('mfg-a-bom-select').value;
+  if(!force&&mfgAsmCpoState.renderedFor===bomId) return;
+  const prev=keepValue!=null?keepValue:mfgAsmSelectedPoNumber();
+  mfgAsmCpoState.renderedFor=bomId;
+  el.style.display='';
+  const inputStyle='width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px';
+  if(!bomId){ el.innerHTML='<div style="font-size:12.5px;color:var(--g3)">Select a BOM to see its open customer POs.</div>'; return; }
+  if(!mfgAsmCpoState.list&&!mfgAsmCpoState.failed){
+    el.innerHTML='<div style="font-size:12.5px;color:var(--g3)">Loading open customer POs…</div>';
+    await mfgAsmLoadOpenCpos();
+    // Box unticked / BOM changed while loading — a newer render takes over.
+    if(!document.getElementById('mfg-a-for-po').checked||document.getElementById('mfg-a-bom-select').value!==bomId) return;
+  }
+  if(mfgAsmCpoState.failed){
+    el.innerHTML=`<input type="text" id="mfg-a-po-value" placeholder="Customer PO number / reference" value="${esc(prev)}" style="${inputStyle}">
+      <div style="font-size:12px;color:var(--g3);margin-top:4px">Customer POs couldn't be loaded (the CRM module may not be enabled) — type the PO reference instead.</div>`;
+    return;
+  }
+  const matches=[];
+  mfgAsmCpoState.list.forEach(po=>{
+    const lines=(po.items||[]).filter(it=>it.bomId===bomId);
+    if(!lines.length) return;
+    const needs=lines.reduce((n,it)=>n+Number(it.assemblyQuantity||0),0);
+    const done=lines.reduce((n,it)=>n+Number(it.quantityFulfilled||0),0);
+    matches.push({poNumber:po.poNumber||'',customerName:po.customerName||'',needs,done});
+  });
+  if(!matches.length){
+    el.innerHTML='<div style="font-size:12.5px;color:var(--g3);padding:8px 10px;border:1px dashed var(--border);border-radius:8px">No open customer POs reference this BOM yet.</div>';
+    return;
+  }
+  el.innerHTML=`<select id="mfg-a-po-value" style="${inputStyle}">
+    <option value="">— Select customer PO —</option>
+    ${matches.map(m=>`<option value="${esc(m.poNumber)}" ${m.poNumber===prev?'selected':''}>${esc(m.poNumber)}${m.customerName?' — '+esc(m.customerName):''} (needs ${mfgFmtQty(m.needs)}, ${mfgFmtQty(m.done)} fulfilled so far)</option>`).join('')}
+  </select>`;
+}
 function openMfgAssemblyModal(){
+  mfgAsmResetPoPicker();
   document.getElementById('mfg-a-bomid').value='';
   const sel=document.getElementById('mfg-a-bom-select');
   sel.innerHTML='<option value="">— Select BOM —</option>'+mfgBoms.map(b=>`<option value="${b.id}">${esc(mfgBomName(b.id))} → ${esc(invItemName(b.productItemId))}</option>`).join('');
@@ -17356,6 +17802,7 @@ function mfgAssemblySerialInputsHtml(qty){
 async function onMfgAssemblyBomOrQtyChange(){
   const bomId=document.getElementById('mfg-a-bom-select').value;
   document.getElementById('mfg-a-bomid').value=bomId;
+  mfgAsmRenderPoPicker(false); // no-op unless the BOM changed and the PO box is ticked
   const qty=Number(document.getElementById('mfg-a-qty').value||1);
   const resultEl=document.getElementById('mfg-a-vendor-check');
   const serialEl=document.getElementById('mfg-a-serial-inputs');
@@ -17433,7 +17880,11 @@ async function saveMfgAssembly(){
   if(!quantityBuilt||quantityBuilt<=0){ showToast('Enter a valid quantity to assemble','error'); return; }
   const name=document.getElementById('mfg-a-name').value.trim();
   const forPo=document.getElementById('mfg-a-for-po').checked;
-  const customerPoNumber = forPo ? (prompt('Customer PO Number for this build:')||null) : null;
+  // Unticked → null (no PO). Ticked → the picked / typed PO reference.
+  const customerPoNumber = forPo ? (mfgAsmSelectedPoNumber()||null) : null;
+  if(forPo&&!customerPoNumber&&document.getElementById('mfg-a-po-value')){
+    showToast('Select the customer PO, or untick "This assembly is for a Purchase Order"','error'); return;
+  }
   // Flat array per component, in DOM order — the inputs were generated
   // sequentially piece 1..N, which is already "first quantityPerUnit go to
   // unit 1, next quantityPerUnit to unit 2, ..." — exactly what the backend
