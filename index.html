@@ -695,6 +695,16 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 .mfg-asm-order-all{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #C0392B;background:transparent;color:#C0392B;cursor:pointer;font-family:inherit;}
 .mfg-asm-order-all:hover{background:rgba(192,57,43,.08);}
 .toast a.mfg-back-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
+/* Create Assembly: per-build component list */
+.mfg-ac-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;}
+.mfg-ac-row .nm{flex:1 1 auto;min-width:0;font-size:13px;}
+.mfg-ac-row .nm small{display:block;color:var(--g3);font-size:11px;}
+.mfg-ac-row input{width:80px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;}
+.mfg-ac-row input.bad{border-color:#C0392B;}
+.mfg-ac-row.added{border-color:rgba(142,68,173,.45);}
+.mfg-ac-x{background:none;border:none;color:var(--red);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;}
+.mfg-ac-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;background:rgba(142,68,173,.12);color:#7D3C98;border:1px solid rgba(142,68,173,.35);}
+[data-theme="dark"] .mfg-ac-tag{background:rgba(187,143,206,.16);color:#D2B4DE;border-color:rgba(187,143,206,.45);}
 /* Assembly ↔ Purchase links */
 .mfg-asm-badge.done{background:rgba(41,128,185,.12);color:#1F6391;border:1px solid rgba(41,128,185,.35);}
 .mfg-asm-badge.reversed{background:rgba(127,127,127,.14);color:#666;border:1px solid rgba(127,127,127,.35);}
@@ -4263,6 +4273,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto" onchange="mfgAsmRenderPoPicker(true)"> This assembly is for a Purchase Order</label>
         <div id="mfg-a-po-picker" style="display:none;margin-top:6px"></div></div></div>
       <div id="mfg-a-serial-inputs"></div>
+      <div id="mfg-a-comp-editor"></div>
       <div id="mfg-a-vendor-check"></div>
       <div id="mfg-a-onhold-note" class="mfg-asm-onhold-note" style="display:none">Not enough stock. This assembly will be saved On Hold and can be built once stock arrives.</div>
     </div>
@@ -17470,6 +17481,7 @@ function mfgAsmCaptureInputs(){
     qty:document.getElementById('mfg-a-qty').value,
     forPo:document.getElementById('mfg-a-for-po').checked,
     poNumber:mfgAsmSelectedPoNumber(),
+    compLines:mfgAsmComp.bomId&&mfgAsmCompEdited()?mfgAsmComp.lines.map(l=>({...l})):null,
     serials:[...document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input')].map(i=>({c:i.dataset.componentId,v:i.value})),
   };
 }
@@ -17492,6 +17504,12 @@ async function mfgBackToAssembly(){
   if(inp.forPo) mfgAsmRenderPoPicker(true,inp.poNumber||'');
   if(sel.value){
     await onMfgAssemblyBomOrQtyChange();
+    if(inp.compLines&&mfgAsmComp.bomId===inp.bomId){
+      mfgAsmComp.lines=inp.compLines;
+      mfgAsmCompRender();
+      mfgAsmRefreshSerialInputs(Number(inp.qty||1));
+      await mfgAsmRunStockCheck();
+    }
     // Serial inputs come back in the same order — refill them per component.
     const byC={}; (inp.serials||[]).forEach(s=>{ (byC[s.c]=byC[s.c]||[]).push(s.v); });
     document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input').forEach(i=>{
@@ -17772,6 +17790,8 @@ function openMfgAssemblyModal(){
   document.getElementById('mfg-a-serial-inputs').innerHTML='';
   mfgAssemblySerialLines=[];
   mfgAssemblySerialLinesBomId=null;
+  mfgAsmComp={bomId:null,original:[],lines:[],loading:null,msg:''};
+  document.getElementById('mfg-a-comp-editor').innerHTML='';
   mfgAsmSetShortages([]);
   document.getElementById('mfg-assembly-modal').classList.add('open');
 }
@@ -17799,6 +17819,145 @@ function mfgAssemblySerialInputsHtml(qty){
       return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${pieces}</div>`;
     }).join('');
 }
+// ── Per-build component list (Create Assembly) ──
+// Seeded from the selected BOM's lines and editable for THIS build only (add /
+// remove / change quantityPerUnit) — the BOM itself is never changed. If the
+// list differs from the BOM it's sent as componentOverrides (the full list),
+// and the stock preview uses POST /components/vendor-check instead of the
+// BOM-based check.
+let mfgAsmComp={bomId:null,original:[],lines:[],loading:null,msg:''};
+// lines: [{componentItemId, quantityPerUnit, name, serialTracked, added}]
+let mfgAsmCompQtyTimer=null;
+function mfgAsmCompSeed(bomId,bomLines){
+  const lines=(bomLines||[]).map(l=>({
+    componentItemId:l.componentItemId,
+    quantityPerUnit:Number(l.quantityPerUnit),
+    name:l.componentItemName||invItemName(l.componentItemId),
+    serialTracked:!!l.componentSerialTracked,
+    added:false,
+  }));
+  mfgAsmComp={bomId,original:lines.map(l=>({componentItemId:l.componentItemId,quantityPerUnit:l.quantityPerUnit})),
+    seedLines:lines.map(l=>({...l})),lines,loading:null,msg:''};
+}
+function mfgAsmCompEdited(){
+  const o=mfgAsmComp.original, c=mfgAsmComp.lines;
+  if(o.length!==c.length) return true;
+  const byId={}; o.forEach(l=>{ byId[l.componentItemId]=Number(l.quantityPerUnit); });
+  return c.some(l=>!(l.componentItemId in byId)||Number(l.quantityPerUnit)!==byId[l.componentItemId]);
+}
+function mfgAsmCompInvalid(){ return mfgAsmComp.lines.some(l=>!(Number(l.quantityPerUnit)>0)); }
+function mfgAsmCompPayload(){ return mfgAsmComp.lines.map(l=>({componentItemId:l.componentItemId,quantityPerUnit:Number(l.quantityPerUnit)})); }
+function mfgAsmCompHeaderHtml(){
+  const edited=mfgAsmCompEdited();
+  return `<span>Components for this build</span>${edited?'<span class="mfg-ac-tag">Edited — this build only</span>':''}
+    ${edited?`<button type="button" class="btn-sm btn-ghost" style="margin-left:auto" onclick="mfgAsmCompReset()" title="Go back to the BOM's own components">Reset to BOM</button>`:''}`;
+}
+function mfgAsmCompRender(){
+  const el=document.getElementById('mfg-a-comp-editor');
+  if(!el) return;
+  if(!mfgAsmComp.bomId){ el.innerHTML=''; return; }
+  if(mfgAsmComp.loading){ el.innerHTML='<div style="font-size:12px;color:var(--g3);margin-top:10px">Loading BOM components…</div>'; return; }
+  el.innerHTML=`
+    <div id="mfg-ac-header" style="font-weight:600;margin:10px 0 6px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">${mfgAsmCompHeaderHtml()}</div>
+    <div style="position:relative;margin-bottom:8px">
+      <input type="text" id="mfg-ac-search" placeholder="Search items to add by name or code…" autocomplete="off"
+        oninput="mfgAsmCompSearch(this.value)" onfocus="mfgAsmCompSearch(this.value)" onblur="setTimeout(()=>{const o=document.getElementById('mfg-ac-options');if(o)o.style.display='none';},200)"
+        style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:8px">
+      <div id="mfg-ac-options" style="display:none;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:4px"></div>
+    </div>
+    <div id="mfg-ac-rows">${mfgAsmComp.lines.map(l=>`
+      <div class="mfg-ac-row ${l.added?'added':''}">
+        <div class="nm"><strong>${esc(l.name)}</strong>${(()=>{const it=invItemRecord(l.componentItemId);return it&&it.itemCode?`<small>[${esc(it.itemCode)}]${l.added?' · added for this build':''}</small>`:(l.added?'<small>added for this build</small>':'');})()}</div>
+        <label style="font-size:11px;color:var(--g3);white-space:nowrap">Qty / unit</label>
+        <input type="number" id="mfg-ac-qty-${esc(l.componentItemId)}" min="0" step="any" value="${esc(mfgFmtQty(l.quantityPerUnit))}"
+          class="${Number(l.quantityPerUnit)>0?'':'bad'}"
+          oninput="mfgAsmCompQtyInput('${esc(l.componentItemId)}',this)" onchange="mfgAsmCompQtyCommit('${esc(l.componentItemId)}',this)">
+        <button type="button" class="mfg-ac-x" title="Remove from this build" onclick="mfgAsmCompRemove('${esc(l.componentItemId)}')">×</button>
+      </div>`).join('')}</div>
+    <div id="mfg-ac-msg" style="font-size:12px;color:#C0392B;${mfgAsmComp.msg?'':'display:none'}">${esc(mfgAsmComp.msg||'')}</div>`;
+}
+function mfgAsmCompSetMsg(msg){
+  mfgAsmComp.msg=msg||'';
+  const el=document.getElementById('mfg-ac-msg');
+  if(el){ el.textContent=mfgAsmComp.msg; el.style.display=mfgAsmComp.msg?'':'none'; }
+}
+function mfgAsmCompSearch(v){
+  const q=(v||'').trim().toLowerCase();
+  const items=invItems.filter(i=>!q||(i.name||'').toLowerCase().includes(q)||(i.itemCode||'').toLowerCase().includes(q)||(i.displayName||'').toLowerCase().includes(q)).slice(0,50);
+  const el=document.getElementById('mfg-ac-options');
+  if(!el) return;
+  el.style.display='';
+  mfgRenderItemPickerResults(el,items,'mfgAsmCompPick');
+}
+function mfgAsmCompPick(itemId){
+  const existing=mfgAsmComp.lines.find(l=>l.componentItemId===itemId);
+  const search=document.getElementById('mfg-ac-search');
+  if(search) search.value='';
+  const opts=document.getElementById('mfg-ac-options'); if(opts) opts.style.display='none';
+  if(existing){
+    // Already in the list — no duplicate; point at its quantity instead.
+    const q=document.getElementById(`mfg-ac-qty-${itemId}`);
+    if(q){ q.focus(); q.select(); }
+    showToast(`${existing.name} is already in the list — change its quantity instead`,'info');
+    return;
+  }
+  const it=invItemRecord(itemId);
+  mfgAsmComp.lines.push({componentItemId:itemId,quantityPerUnit:1,name:it?(it.displayName||it.name):invItemName(itemId),serialTracked:!!(it&&it.serialTracked),added:true});
+  mfgAsmComp.msg='';
+  mfgAsmCompRender();
+  mfgAsmCompChanged();
+  const q=document.getElementById(`mfg-ac-qty-${itemId}`);
+  if(q){ q.focus(); q.select(); }
+}
+function mfgAsmCompRemove(itemId){
+  if(mfgAsmComp.lines.length<=1){
+    mfgAsmCompSetMsg('An assembly needs at least one component — add another one before removing this.');
+    return;
+  }
+  mfgAsmComp.lines=mfgAsmComp.lines.filter(l=>l.componentItemId!==itemId);
+  mfgAsmComp.msg='';
+  mfgAsmCompRender();
+  mfgAsmCompChanged();
+}
+// Typing: update the value, re-check stock after a short pause.
+function mfgAsmCompQtyInput(itemId,inp){
+  const line=mfgAsmComp.lines.find(l=>l.componentItemId===itemId); if(!line) return;
+  line.quantityPerUnit=inp.value===''?0:Number(inp.value);
+  inp.classList.toggle('bad',!(line.quantityPerUnit>0));
+  const hdr=document.getElementById('mfg-ac-header'); if(hdr) hdr.innerHTML=mfgAsmCompHeaderHtml();
+  clearTimeout(mfgAsmCompQtyTimer);
+  mfgAsmCompQtyTimer=setTimeout(()=>mfgAsmCompChanged(),700);
+}
+// Blur / Enter: re-check right away.
+function mfgAsmCompQtyCommit(itemId,inp){
+  mfgAsmCompQtyInput(itemId,inp);
+  clearTimeout(mfgAsmCompQtyTimer);
+  mfgAsmCompChanged();
+}
+function mfgAsmCompReset(){
+  mfgAsmComp.lines=(mfgAsmComp.seedLines||[]).map(l=>({...l}));
+  mfgAsmComp.msg='';
+  mfgAsmCompRender();
+  mfgAsmCompChanged();
+}
+// Serial inputs follow the per-build list; typed serials are kept per component.
+function mfgAsmRefreshSerialInputs(qty){
+  mfgAssemblySerialLines=mfgAsmComp.lines.filter(l=>l.serialTracked&&Number(l.quantityPerUnit)>0).map(l=>({
+    componentItemId:l.componentItemId, componentItemName:l.name, quantityPerUnit:Number(l.quantityPerUnit),
+  }));
+  const serialEl=document.getElementById('mfg-a-serial-inputs');
+  if(!serialEl) return;
+  const byC={};
+  serialEl.querySelectorAll('.mfg-a-serial-input').forEach(i=>{ (byC[i.dataset.componentId]=byC[i.dataset.componentId]||[]).push(i.value); });
+  serialEl.innerHTML=mfgAssemblySerialInputsHtml(qty);
+  serialEl.querySelectorAll('.mfg-a-serial-input').forEach(i=>{ const arr=byC[i.dataset.componentId]; if(arr&&arr.length) i.value=arr.shift(); });
+}
+function mfgAsmCompChanged(){
+  const qty=Number(document.getElementById('mfg-a-qty').value||1);
+  const hdr=document.getElementById('mfg-ac-header'); if(hdr) hdr.innerHTML=mfgAsmCompHeaderHtml();
+  mfgAsmRefreshSerialInputs(qty);
+  mfgAsmRunStockCheck();
+}
 async function onMfgAssemblyBomOrQtyChange(){
   const bomId=document.getElementById('mfg-a-bom-select').value;
   document.getElementById('mfg-a-bomid').value=bomId;
@@ -17807,71 +17966,115 @@ async function onMfgAssemblyBomOrQtyChange(){
   const resultEl=document.getElementById('mfg-a-vendor-check');
   const serialEl=document.getElementById('mfg-a-serial-inputs');
   const seq=++mfgAsmCheckSeq; // ignore stock-check answers that arrive after a newer change
-  if(!bomId){ resultEl.innerHTML=''; serialEl.innerHTML=''; mfgAssemblySerialLines=[]; mfgAssemblySerialLinesBomId=null; mfgAsmSetShortages([]); return; }
-  if(bomId!==mfgAssemblySerialLinesBomId){
+  if(!bomId){
+    resultEl.innerHTML=''; serialEl.innerHTML=''; mfgAssemblySerialLines=[]; mfgAssemblySerialLinesBomId=null;
+    mfgAsmComp={bomId:null,original:[],lines:[],loading:null,msg:''}; mfgAsmCompRender();
+    mfgAsmSetShortages([]); return;
+  }
+  if(bomId!==mfgAsmComp.bomId){
+    // New BOM → seed the per-build list from its lines (discarding earlier edits).
     mfgAssemblySerialLinesBomId=bomId;
-    try{
-      const full=await fetch(`/api/manufacturing/boms/${bomId}`).then(r=>r.json());
-      mfgAssemblySerialLines=(full.lines||[]).filter(l=>l.componentSerialTracked).map(l=>({
-        componentItemId:l.componentItemId,
-        componentItemName:l.componentItemName||invItemName(l.componentItemId),
-        quantityPerUnit:l.quantityPerUnit,
-      }));
-    }catch(e){ mfgAssemblySerialLines=[]; }
+    const loading=(async()=>{
+      try{
+        const full=await fetch(`/api/manufacturing/boms/${bomId}`).then(r=>r.json());
+        return full.lines||[];
+      }catch(e){ return []; }
+    })();
+    mfgAsmComp={bomId,original:[],lines:[],loading,msg:''};
+    mfgAsmCompRender();
+    const bomLines=await loading;
+    if(mfgAsmComp.bomId===bomId&&mfgAsmComp.loading===loading) mfgAsmCompSeed(bomId,bomLines);
+    if(seq!==mfgAsmCheckSeq) return;
+    mfgAsmCompRender();
+  }else if(mfgAsmComp.loading){
+    await mfgAsmComp.loading.catch(()=>{});
+    if(seq!==mfgAsmCheckSeq) return;
   }
   if(seq!==mfgAsmCheckSeq) return;
-  serialEl.innerHTML=mfgAssemblySerialInputsHtml(qty);
+  mfgAsmRefreshSerialInputs(qty);
+  await mfgAsmRunStockCheck(seq);
+}
+// Stock preview for the current per-build list: BOM-based check while the list
+// still matches the BOM, the ad-hoc POST /components/vendor-check once edited.
+async function mfgAsmRunStockCheck(seq){
+  if(seq==null) seq=++mfgAsmCheckSeq;
+  const resultEl=document.getElementById('mfg-a-vendor-check');
+  const bomId=mfgAsmComp.bomId;
+  if(!resultEl||!bomId) return;
+  const qty=Number(document.getElementById('mfg-a-qty').value||1);
+  if(!mfgAsmComp.lines.length){ resultEl.innerHTML=''; mfgAsmSetShortages([]); return; }
+  if(mfgAsmCompInvalid()){
+    resultEl.innerHTML='<div style="font-size:12px;color:#C0392B;margin-top:8px">Every component needs a quantity greater than 0 to check stock.</div>';
+    return;
+  }
   resultEl.innerHTML='<div style="font-size:12px;color:var(--g3)">Checking component stock…</div>';
   try{
-    const data = await fetch(`/api/manufacturing/boms/${bomId}/vendor-check?quantity=${qty}`).then(r=>r.json());
+    let data;
+    if(mfgAsmCompEdited()){
+      const r=await fetch('/api/manufacturing/components/vendor-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:mfgAsmCompPayload(),quantity:qty})});
+      data=await r.json().catch(()=>({}));
+      if(!r.ok){
+        if(seq!==mfgAsmCheckSeq) return;
+        resultEl.innerHTML=`<div style="color:var(--red);font-size:13px;margin-top:8px">${esc(data.error||`Could not check component stock (HTTP ${r.status})`)}</div>`;
+        mfgAsmSetShortages([]);
+        return;
+      }
+    }else{
+      data=await fetch(`/api/manufacturing/boms/${bomId}/vendor-check?quantity=${qty}`).then(r=>r.json());
+    }
     if(seq!==mfgAsmCheckSeq) return;
-    // Availability is the pooled total across every vendor/lot for this
-    // component — no single vendor needs to cover the requirement alone.
-    // Prefer the server's own line.sufficient, but fall back to computing it
-    // from totalAvailable/required directly if that field is ever missing or
-    // not a real boolean — those two numbers are unambiguous and always
-    // present, so this can never falsely flag a line insufficient just
-    // because a field came back undefined.
-    const _mfgLineInsufficient=line=>{
-      const sufficient = typeof line.sufficient==='boolean' ? line.sufficient : (Number(line.totalAvailable)>=Number(line.required));
-      return !sufficient;
-    };
-    // Insufficient components first — the ones that actually block the build
-    // shouldn't require scrolling past everything else to find. Array.sort
-    // is stable, so within each group (insufficient / sufficient) the
-    // original BOM order is preserved.
-    const sortedLines=(data.lines||[]).slice().sort((a,b)=>_mfgLineInsufficient(b)-_mfgLineInsufficient(a));
-    const shortages=sortedLines.filter(_mfgLineInsufficient).map(line=>({
-      itemId:line.componentItemId, name:line.componentName,
-      required:Number(line.required), available:Number(line.totalAvailable),
-      missing:Math.max(0,Number(line.required)-Math.max(0,Number(line.totalAvailable)||0)),
-    }));
-    mfgAsmSetShortages(shortages);
-    const cartBtn=itemId=>`<button type="button" title="Order missing stock" onclick="mfgAsmOrderMissing('${esc(itemId)}')" style="background:none;border:1px solid currentColor;border-radius:6px;cursor:pointer;padding:3px 6px;color:inherit;display:inline-flex;align-items:center;flex-shrink:0">${MFG_ICONS.cart}</button>`;
-    resultEl.innerHTML=`
-      <div style="font-weight:600;margin:10px 0 6px">Required Components & Stock Sources</div>
-      ${shortages.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <span style="font-size:12px;color:var(--g3)">${shortages.length} component${shortages.length===1?' is':'s are'} short</span>
-        <button type="button" class="mfg-asm-order-all" onclick="mfgAsmOrderMissing()">${MFG_ICONS.cart} Order all missing</button>
-      </div>`:''}
-      ${sortedLines.map(line=>{
-        const insufficient = _mfgLineInsufficient(line);
-        const sortedVendors = (line.vendors||[]).slice().sort((a,b)=>b.available-a.available);
-        return `<div style="padding:10px;border:1px solid ${insufficient?'#C0392B':'var(--border)'};background:${insufficient?'#C0392B15':'transparent'};border-radius:8px;margin-bottom:8px">
-          <div style="display:flex;justify-content:space-between">
-            <strong>${esc(line.componentName)}</strong>
-            <span style="font-size:12px;color:${insufficient?'#C0392B':'var(--g3)'}">Need: ${line.required} / Total: ${line.totalAvailable}</span>
-          </div>
-          <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;margin-top:6px">Will draw from</div>
-          ${sortedVendors.length
-            ? `<div style="font-size:12px;color:var(--g3);margin-top:4px">${sortedVendors.map(v=>`${esc(v.vendorName)} (${v.available})`).join(', ')}</div>`
-            : `<div style="padding:8px;border:1px solid #C0392B;background:#C0392B15;border-radius:6px;margin-top:4px;color:#C0392B;font-size:13px">No stock available for this component</div>`}
-          ${insufficient
-            ? `<div class="mfg-asm-short-msg" style="padding:8px;border:1px solid #C0392B;background:#C0392B15;border-radius:6px;margin-top:6px;color:#C0392B;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Insufficient stock — need ${line.required}, only ${line.totalAvailable} available across all sources</span>${cartBtn(line.componentItemId)}</div>`
-            : ''}
-        </div>`;
-      }).join('')}`;
+    mfgAsmRenderVendorCheck(data);
   }catch(e){ if(seq!==mfgAsmCheckSeq) return; resultEl.innerHTML='<div style="color:var(--red);font-size:13px">Could not check component stock.</div>'; mfgAsmSetShortages([]); }
+}
+function mfgAsmRenderVendorCheck(data){
+  const resultEl=document.getElementById('mfg-a-vendor-check');
+  if(!resultEl) return;
+  // Availability is the pooled total across every vendor/lot for this
+  // component — no single vendor needs to cover the requirement alone.
+  // Prefer the server's own line.sufficient, but fall back to computing it
+  // from totalAvailable/required directly if that field is ever missing or
+  // not a real boolean — those two numbers are unambiguous and always
+  // present, so this can never falsely flag a line insufficient just
+  // because a field came back undefined.
+  const _mfgLineInsufficient=line=>{
+    const sufficient = typeof line.sufficient==='boolean' ? line.sufficient : (Number(line.totalAvailable)>=Number(line.required));
+    return !sufficient;
+  };
+  // Insufficient components first — the ones that actually block the build
+  // shouldn't require scrolling past everything else to find. Array.sort
+  // is stable, so within each group (insufficient / sufficient) the
+  // original BOM order is preserved.
+  const sortedLines=(data.lines||[]).slice().sort((a,b)=>_mfgLineInsufficient(b)-_mfgLineInsufficient(a));
+  const shortages=sortedLines.filter(_mfgLineInsufficient).map(line=>({
+    itemId:line.componentItemId, name:line.componentName,
+    required:Number(line.required), available:Number(line.totalAvailable),
+    missing:Math.max(0,Number(line.required)-Math.max(0,Number(line.totalAvailable)||0)),
+  }));
+  mfgAsmSetShortages(shortages);
+  const cartBtn=itemId=>`<button type="button" title="Order missing stock" onclick="mfgAsmOrderMissing('${esc(itemId)}')" style="background:none;border:1px solid currentColor;border-radius:6px;cursor:pointer;padding:3px 6px;color:inherit;display:inline-flex;align-items:center;flex-shrink:0">${MFG_ICONS.cart}</button>`;
+  resultEl.innerHTML=`
+    <div style="font-weight:600;margin:10px 0 6px">Required Components & Stock Sources</div>
+    ${shortages.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--g3)">${shortages.length} component${shortages.length===1?' is':'s are'} short</span>
+      <button type="button" class="mfg-asm-order-all" onclick="mfgAsmOrderMissing()">${MFG_ICONS.cart} Order all missing</button>
+    </div>`:''}
+    ${sortedLines.map(line=>{
+      const insufficient = _mfgLineInsufficient(line);
+      const sortedVendors = (line.vendors||[]).slice().sort((a,b)=>b.available-a.available);
+      return `<div style="padding:10px;border:1px solid ${insufficient?'#C0392B':'var(--border)'};background:${insufficient?'#C0392B15':'transparent'};border-radius:8px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between">
+          <strong>${esc(line.componentName)}</strong>
+          <span style="font-size:12px;color:${insufficient?'#C0392B':'var(--g3)'}">Need: ${line.required} / Total: ${line.totalAvailable}</span>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;margin-top:6px">Will draw from</div>
+        ${sortedVendors.length
+          ? `<div style="font-size:12px;color:var(--g3);margin-top:4px">${sortedVendors.map(v=>`${esc(v.vendorName)} (${v.available})`).join(', ')}</div>`
+          : `<div style="padding:8px;border:1px solid #C0392B;background:#C0392B15;border-radius:6px;margin-top:4px;color:#C0392B;font-size:13px">No stock available for this component</div>`}
+        ${insufficient
+          ? `<div class="mfg-asm-short-msg" style="padding:8px;border:1px solid #C0392B;background:#C0392B15;border-radius:6px;margin-top:6px;color:#C0392B;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Insufficient stock — need ${line.required}, only ${line.totalAvailable} available across all sources</span>${cartBtn(line.componentItemId)}</div>`
+          : ''}
+      </div>`;
+    }).join('')}`;
 }
 async function saveMfgAssembly(){
   const bomId=document.getElementById('mfg-a-bomid').value;
@@ -17879,6 +18082,11 @@ async function saveMfgAssembly(){
   if(!bomId){ showToast('Select a BOM','error'); return; }
   if(!quantityBuilt||quantityBuilt<=0){ showToast('Enter a valid quantity to assemble','error'); return; }
   const name=document.getElementById('mfg-a-name').value.trim();
+  if(mfgAsmComp.loading){ showToast('Still loading the BOM components — try again in a moment','error'); return; }
+  if(!mfgAsmComp.lines.length){ showToast('An assembly needs at least one component','error'); return; }
+  if(mfgAsmCompInvalid()){ showToast('Every component needs a quantity greater than 0','error'); return; }
+  // Unchanged from the BOM → omit (exactly today's request). Edited → full list.
+  const componentOverrides=mfgAsmCompEdited()?mfgAsmCompPayload():undefined;
   const forPo=document.getElementById('mfg-a-for-po').checked;
   // Unticked → null (no PO). Ticked → the picked / typed PO reference.
   const customerPoNumber = forPo ? (mfgAsmSelectedPoNumber()||null) : null;
@@ -17900,7 +18108,7 @@ async function saveMfgAssembly(){
   if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
   try{
     // allowOnHold: short components no longer block creation — the assembly is saved On Hold.
-    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,customerPoNumber,componentSerials,allowOnHold:true})});
+    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,customerPoNumber,componentSerials,allowOnHold:true,componentOverrides})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||`Could not create the assembly (HTTP ${r.status})`);
     closeModal('mfg-assembly-modal');
