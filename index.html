@@ -17859,14 +17859,29 @@ function mfgAsmCompRender(){
   if(mfgAsmComp.loading){ el.innerHTML='<div style="font-size:12px;color:var(--g3);margin-top:10px">Loading BOM components…</div>'; return; }
   el.innerHTML=`
     <div id="mfg-ac-header" style="font-weight:600;margin:10px 0 6px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">${mfgAsmCompHeaderHtml()}</div>
-    <div style="position:relative;margin-bottom:8px">
-      <input type="text" id="mfg-ac-search" placeholder="Search items to add by name or code…" autocomplete="off"
-        oninput="mfgAsmCompSearch(this.value)" onfocus="mfgAsmCompSearch(this.value)" onblur="setTimeout(()=>{const o=document.getElementById('mfg-ac-options');if(o)o.style.display='none';},200)"
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <div style="position:relative;flex:1 1 auto">
+        <input type="text" id="mfg-ac-filter" placeholder="Search components in this assembly…" autocomplete="off"
+          value="${esc(mfgAsmComp.filter||'')}" oninput="mfgAsmCompFilter(this.value)"
+          style="width:100%;padding:7px 10px 7px 32px;border:1px solid var(--border);border-radius:8px">
+        <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--g3);display:flex">
+          <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="8" cy="8" r="5.5"/><line x1="12.5" y1="12.5" x2="16" y2="16"/></svg>
+        </span>
+      </div>
+      <button type="button" class="btn-sm btn-primary" style="flex:0 0 auto;white-space:nowrap" title="Add any item to this assembly only — the BOM is not changed" onclick="mfgAsmCompToggleAdd()">+ Add Component</button>
+    </div>
+    <div id="mfg-ac-add" style="display:${mfgAsmComp.addOpen?'':'none'};padding:10px;border:1px solid rgba(142,68,173,.45);border-radius:8px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:12px;font-weight:600">Add component to this assembly only</span>
+        <button type="button" class="mfg-ac-x" style="color:var(--g3)" title="Close" onclick="mfgAsmCompToggleAdd(false)">×</button>
+      </div>
+      <input type="text" id="mfg-ac-search" placeholder="Search all items by name or code…" autocomplete="off"
+        oninput="mfgAsmCompSearch(this.value)"
         style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:8px">
-      <div id="mfg-ac-options" style="display:none;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:4px"></div>
+      <div id="mfg-ac-options" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
     </div>
     <div id="mfg-ac-rows">${mfgAsmComp.lines.map(l=>`
-      <div class="mfg-ac-row ${l.added?'added':''}">
+      <div class="mfg-ac-row ${l.added?'added':''}" data-search="${esc([l.name,invItemRecord(l.componentItemId)?.itemCode,invItemRecord(l.componentItemId)?.displayName].filter(Boolean).join(' ').toLowerCase())}">
         <div class="nm"><strong>${esc(l.name)}</strong>${(()=>{const it=invItemRecord(l.componentItemId);return it&&it.itemCode?`<small>[${esc(it.itemCode)}]${l.added?' · added for this build':''}</small>`:(l.added?'<small>added for this build</small>':'');})()}</div>
         <label style="font-size:11px;color:var(--g3);white-space:nowrap">Qty / unit</label>
         <input type="number" id="mfg-ac-qty-${esc(l.componentItemId)}" min="0" step="any" value="${esc(mfgFmtQty(l.quantityPerUnit))}"
@@ -17874,7 +17889,37 @@ function mfgAsmCompRender(){
           oninput="mfgAsmCompQtyInput('${esc(l.componentItemId)}',this)" onchange="mfgAsmCompQtyCommit('${esc(l.componentItemId)}',this)">
         <button type="button" class="mfg-ac-x" title="Remove from this build" onclick="mfgAsmCompRemove('${esc(l.componentItemId)}')">×</button>
       </div>`).join('')}</div>
+    <div id="mfg-ac-nomatch" style="display:none;font-size:12px;color:var(--g3);padding:6px 2px">No components in this assembly match your search.</div>
     <div id="mfg-ac-msg" style="font-size:12px;color:#C0392B;${mfgAsmComp.msg?'':'display:none'}">${esc(mfgAsmComp.msg||'')}</div>`;
+  mfgAsmCompApplyFilter();
+  if(mfgAsmComp.addOpen) mfgAsmCompSearch(document.getElementById('mfg-ac-search').value);
+}
+// Search bar: filters the rows already in this assembly (hides, no re-render,
+// so a quantity being typed keeps its focus).
+function mfgAsmCompFilter(v){ mfgAsmComp.filter=v||''; mfgAsmCompApplyFilter(); }
+function mfgAsmCompApplyFilter(){
+  const q=(mfgAsmComp.filter||'').trim().toLowerCase();
+  let shown=0;
+  document.querySelectorAll('#mfg-ac-rows .mfg-ac-row').forEach(r=>{
+    const hit=!q||(r.dataset.search||'').includes(q);
+    r.style.display=hit?'':'none';
+    if(hit) shown++;
+  });
+  const nm=document.getElementById('mfg-ac-nomatch');
+  if(nm) nm.style.display=q&&!shown?'':'none';
+}
+// "+ Add Component": picker over ALL inventory items, adds to this build only.
+function mfgAsmCompToggleAdd(open){
+  mfgAsmComp.addOpen=open==null?!mfgAsmComp.addOpen:!!open;
+  const panel=document.getElementById('mfg-ac-add');
+  if(!panel) return;
+  panel.style.display=mfgAsmComp.addOpen?'':'none';
+  if(mfgAsmComp.addOpen){
+    const s=document.getElementById('mfg-ac-search');
+    s.value='';
+    mfgAsmCompSearch('');
+    s.focus();
+  }
 }
 function mfgAsmCompSetMsg(msg){
   mfgAsmComp.msg=msg||'';
@@ -17883,17 +17928,19 @@ function mfgAsmCompSetMsg(msg){
 }
 function mfgAsmCompSearch(v){
   const q=(v||'').trim().toLowerCase();
-  const items=invItems.filter(i=>!q||(i.name||'').toLowerCase().includes(q)||(i.itemCode||'').toLowerCase().includes(q)||(i.displayName||'').toLowerCase().includes(q)).slice(0,50);
+  const items=invItems.filter(i=>!q||(i.name||'').toLowerCase().includes(q)||(i.itemCode||'').toLowerCase().includes(q)||(i.displayName||'').toLowerCase().includes(q));
   const el=document.getElementById('mfg-ac-options');
   if(!el) return;
-  el.style.display='';
   mfgRenderItemPickerResults(el,items,'mfgAsmCompPick');
 }
 function mfgAsmCompPick(itemId){
   const existing=mfgAsmComp.lines.find(l=>l.componentItemId===itemId);
-  const search=document.getElementById('mfg-ac-search');
-  if(search) search.value='';
-  const opts=document.getElementById('mfg-ac-options'); if(opts) opts.style.display='none';
+  // Close the picker and clear the row filter so the picked row is visible.
+  mfgAsmComp.addOpen=false;
+  mfgAsmComp.filter='';
+  const panel=document.getElementById('mfg-ac-add'); if(panel) panel.style.display='none';
+  const f=document.getElementById('mfg-ac-filter'); if(f) f.value='';
+  mfgAsmCompApplyFilter();
   if(existing){
     // Already in the list — no duplicate; point at its quantity instead.
     const q=document.getElementById(`mfg-ac-qty-${itemId}`);
