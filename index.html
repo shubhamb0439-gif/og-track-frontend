@@ -578,6 +578,13 @@ body{font-family:var(--font);background:var(--g5);color:var(--dark);font-size:14
 .table-toolbar{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);gap:8px;}
 .table-toolbar h3{font-size:14px;font-weight:600;white-space:nowrap;}
 table{width:100%;border-collapse:collapse;min-width:700px;}
+/* New Sale → picked units: fits the modal width, no horizontal scroll */
+table.sale-units-table{min-width:0;width:100%;table-layout:fixed;font-size:13px;}
+.sale-units-table th,.sale-units-table td{padding:8px;white-space:normal;overflow-wrap:anywhere;}
+.sale-price-input{width:100%;max-width:130px;box-sizing:border-box;padding:4px;border:1px solid var(--border);border-radius:6px;}
+.sale-price-note{display:block;font-size:11px;color:var(--g3);margin-top:3px;line-height:1.3;}
+.sale-price-note.warn{color:#B9770E;}
+[data-theme="dark"] .sale-price-note.warn{color:#F5B041;}
 th{background:var(--g1);color:#fff;padding:9px 12px;text-align:left;font-size:11px;font-weight:500;white-space:nowrap;}
 td{padding:9px 12px;border-bottom:1px solid var(--g5);font-size:13px;vertical-align:middle;}
 tr:last-child td{border-bottom:none;}
@@ -18701,7 +18708,10 @@ async function addInvTraceableItemSerialUnit(itemId){
 let salesLoaded=false;
 let salesList=[];
 let salesUnsoldUnits=[]; // flattened list of unsold mfg_assembly_units across all assemblies, with product/serial info
-let salesLineItems=[];   // items picked for the current New Sale form: [{assemblyUnitId, serialNumber, productItemId, unitPrice}]
+let salesLineItems=[];   // items picked for the current New Sale form: [{assemblyUnitId, serialNumber, productItemId, bomId, unitPrice, priceSource, priceEdited, poNumber, priceHint}]
+let salesPoDetailCache={}; // customer PO id -> GET /api/crm/customer-purchase-orders/:id response (loaded once per PO)
+let salesSelectedPo=null;  // details of the PO currently picked in the New Sale form, or null
+let salesPoLoadSeq=0;      // guards against an older PO fetch finishing after a newer selection
 
 async function loadSalesData(){
   try{
@@ -19079,11 +19089,13 @@ function buildSalesUnsoldUnitsList(){
 
 async function openSaleModal(){
   salesLineItems=[];
+  salesSelectedPo=null; salesPoLoadSeq++; salesPoDetailCache={};
+  document.getElementById('sale-po').onchange=salesOnPoChange;
   const custSel=document.getElementById('sale-customer');
   custSel.innerHTML =
     (typeof crmCustomers!=='undefined'?crmCustomers:[]).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')
     || '<option value="">— No customers yet. Add one in Sales & CRM. —</option>';
-  custSel.onchange=populateSalePoDropdown;
+  custSel.onchange=()=>{ populateSalePoDropdown(); salesOnPoChange(); };
   document.getElementById('sale-date').value=new Date().toISOString().slice(0,10);
   document.getElementById('sale-tax').value='';
   document.getElementById('sale-notes').value='';
@@ -19101,6 +19113,60 @@ async function populateSalePoDropdown(){
     const pos=(typeof crmPOs!=='undefined'?crmPOs:[]).filter(po=>po.customerId===customerId);
     poSel.innerHTML='<option value="">— None —</option>'+pos.map(po=>`<option value="${po.id}">${esc(po.poNumber)}</option>`).join('');
   }catch(e){ poSel.innerHTML='<option value="">— None —</option>'; }
+}
+
+// ── Unit Price from the linked customer PO ──
+async function salesLoadPoDetail(poId){
+  if(!salesPoDetailCache[poId]){
+    salesPoDetailCache[poId]=fetch(`/api/crm/customer-purchase-orders/${poId}`)
+      .then(r=>{ if(!r.ok) throw new Error('PO load failed'); return r.json(); })
+      .catch(e=>{ delete salesPoDetailCache[poId]; throw e; });
+  }
+  return salesPoDetailCache[poId];
+}
+async function salesOnPoChange(){
+  const poId=document.getElementById('sale-po').value;
+  const seq=++salesPoLoadSeq;
+  if(!poId){ salesSelectedPo=null; salesApplyPoPrices(); return; }
+  let po=null;
+  try{ po=await salesLoadPoDetail(poId); }
+  catch(e){ po=null; if(seq===salesPoLoadSeq) showToast('Could not load PO prices — enter them manually','error'); }
+  if(seq!==salesPoLoadSeq) return; // a newer PO was picked meanwhile
+  salesSelectedPo=po;
+  salesApplyPoPrices();
+}
+// Price for a BOM from the selected PO: {price, poNumber, others[]} or null.
+// With several lines for the same BOM, the first one with unfulfilled quantity wins.
+function salesPoPriceFor(bomId){
+  const po=salesSelectedPo;
+  if(!po||!bomId) return null;
+  const hasPrice=l=>l.unitPrice!=null&&l.unitPrice!==''&&Number(l.unitPrice)>0;
+  const lines=(po.items||[]).filter(l=>l.bomId===bomId&&hasPrice(l));
+  if(!lines.length) return null;
+  const open=lines.find(l=>Number(l.assemblyQuantity||0)-Number(l.quantityFulfilled||0)>0);
+  const pick=open||lines[0];
+  const price=Number(pick.unitPrice);
+  const others=[...new Set(lines.filter(l=>l!==pick).map(l=>Number(l.unitPrice)).filter(p=>p!==price))];
+  return {price, poNumber:po.poNumber||'PO', others};
+}
+function salesApplyPoPriceToLine(li){
+  if(li.priceEdited) return;
+  const m=salesPoPriceFor(li.bomId);
+  if(m){ li.unitPrice=m.price; li.priceSource='po'; li.poNumber=m.poNumber; li.priceHint=m.others; }
+  else { li.priceSource='none'; li.poNumber=null; li.priceHint=[]; }
+}
+function salesApplyPoPrices(){
+  salesLineItems.forEach(salesApplyPoPriceToLine);
+  renderSaleLineItems();
+}
+function salesFmtInr(v){ return '₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+function salesPriceNoteHtml(li){
+  if(li.priceEdited) return '<span class="sale-price-note">Edited</span>';
+  if(li.priceSource==='po'){
+    const other=(li.priceHint||[]).length?`<span class="sale-price-note">Other price on PO: ${li.priceHint.map(salesFmtInr).join(', ')}</span>`:'';
+    return `<span class="sale-price-note">From ${esc(li.poNumber)}</span>${other}`;
+  }
+  return '<span class="sale-price-note warn">No price on PO — enter manually</span>';
 }
 
 async function populateSaleAssemblyPicker(){
@@ -19123,6 +19189,7 @@ async function loadUnitsForSalePicker(){
       : '<option value="">— No unsold units available in this assembly —</option>';
     unitSel.dataset.assemblyId=assemblyId;
     unitSel.dataset.productItemId=full.productItemId;
+    unitSel.dataset.bomId=full.bomId||(mfgAssemblies.find(a=>a.id===assemblyId)||{}).bomId||'';
   }catch(e){ unitSel.innerHTML='<option value="">Could not load units.</option>'; }
 }
 
@@ -19136,8 +19203,11 @@ function addSaleLineItem(){
     assemblyUnitId:unitId,
     serialNumber: serialMatch ? serialMatch[1] : null,
     productItemId: unitSel.dataset.productItemId,
+    bomId: unitSel.dataset.bomId||null,
     unitPrice: 0,
+    priceSource:'none', priceEdited:false, poNumber:null, priceHint:[],
   });
+  salesApplyPoPriceToLine(salesLineItems[salesLineItems.length-1]);
   renderSaleLineItems();
   loadUnitsForSalePicker(); // refresh so the just-added unit disappears from the list
 }
@@ -19146,7 +19216,12 @@ function removeSaleLineItem(idx){
   renderSaleLineItems();
 }
 function updateSaleLinePrice(idx,val){
-  salesLineItems[idx].unitPrice = Number(val)||0;
+  const li=salesLineItems[idx];
+  const v=Number(val)||0;
+  if(v!==Number(li.unitPrice||0)) li.priceEdited=true;
+  li.unitPrice = v;
+  const note=document.getElementById(`sale-price-note-${idx}`);
+  if(note) note.innerHTML=salesPriceNoteHtml(li);
   renderSaleLineItems(true); // keep focus-friendly: don't fully re-render inputs mid-typing
 }
 function renderSaleLineItems(skipRebuildInputs){
@@ -19154,12 +19229,13 @@ function renderSaleLineItems(skipRebuildInputs){
   if(!skipRebuildInputs){
     wrap.innerHTML = !salesLineItems.length
       ? '<div class="empty-state" style="padding:10px 0">No units picked yet.</div>'
-      : `<table style="width:100%;font-size:13px">
-          <thead><tr><th style="text-align:left">Product</th><th style="text-align:left">Serial</th><th>Unit Price</th><th></th></tr></thead>
+      : `<table class="sale-units-table">
+          <colgroup><col><col><col style="width:150px"><col style="width:48px"></colgroup>
+          <thead><tr><th>Product</th><th>Serial</th><th>Unit Price</th><th></th></tr></thead>
           <tbody>${salesLineItems.map((li,idx)=>`<tr>
             <td>${esc(invItemName(li.productItemId))}</td>
             <td>${esc(li.serialNumber||'—')}</td>
-            <td><input type="number" min="0" step="0.01" value="${li.unitPrice}" style="width:100px;padding:4px;border:1px solid var(--border);border-radius:6px" onchange="updateSaleLinePrice(${idx},this.value)"></td>
+            <td><input type="number" min="0" step="0.01" value="${li.unitPrice}" class="sale-price-input" oninput="updateSaleLinePrice(${idx},this.value)"><div id="sale-price-note-${idx}">${salesPriceNoteHtml(li)}</div></td>
             <td><button class="btn-sm btn-ghost" onclick="removeSaleLineItem(${idx})">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`;
