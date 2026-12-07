@@ -694,6 +694,9 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 .mfg-asm-onhold-note{margin-top:10px;padding:10px 12px;border:1px solid rgba(243,156,18,.5);background:rgba(243,156,18,.12);color:#9A6206;border-radius:8px;font-size:13px;}
 .mfg-asm-order-all{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #C0392B;background:transparent;color:#C0392B;cursor:pointer;font-family:inherit;}
 .mfg-asm-order-all:hover{background:rgba(192,57,43,.08);}
+.toast a.crm-toast-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
+.crm-legacy-note{font-size:12px;margin-top:4px;padding:6px 8px;border-radius:6px;color:#9A6206;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.45);}
+[data-theme="dark"] .crm-legacy-note{color:#F5B041;background:rgba(245,176,65,.10);border-color:rgba(245,176,65,.45);}
 .toast a.mfg-back-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
 /* Create Assembly: per-build component list */
 .mfg-ac-card{padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;}
@@ -3839,7 +3842,9 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div>
       <div class="form-row">
         <div class="form-group"><label>Position</label><input type="text" id="crm-f-position" placeholder="Procurement Manager"></div>
-        <div class="form-group"><label>Status</label><select id="crm-f-status"></select></div>
+        <div class="form-group"><label>Status</label><select id="crm-f-status"></select>
+          <div id="crm-f-status-hint" style="display:none;font-size:12px;color:var(--g3);margin-top:4px">Set to Qualified to move this lead to Prospects.</div>
+          <div id="crm-f-status-legacy" class="crm-legacy-note" style="display:none">This status belongs to Prospects. Choose Qualified to move it there.</div></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>Email</label><input type="email" id="crm-f-email" placeholder="jane@acme.com"></div>
@@ -12763,7 +12768,10 @@ let crmCustomerFilters={search:'',status:'',source:''};
 let crmOrderFilters={search:'',customerId:''};
 
 // Status vocabularies — each stage has its own list per the CRM spec.
-const CRM_LEAD_STATUSES=['New','Contacted','Qualified','Negotiation','Proposal','Won'];
+const CRM_LEAD_STATUSES=['New','Contacted','Qualified','Lost'];
+// Older leads may still carry these prospect stages — shown as-is (grey), not offered for new edits.
+const CRM_LEAD_LEGACY_STATUSES=['Negotiation','Proposal','Won'];
+function crmIsLegacyLeadStatus(s){ return CRM_LEAD_LEGACY_STATUSES.some(x=>x.toLowerCase()===String(s||'').toLowerCase()); }
 const CRM_SOURCES=['Website','LinkedIn','Referral','Email','Cold Call','Trade Show','Advertisement','Other'];
 const CRM_PROSPECT_STATUSES=['Demo Scheduled','Demo Completed','Qualified','Contacted','Won','Lost'];
 const CRM_CUSTOMER_STATUSES=['Active','At Risk','Churned','Inactive'];
@@ -12856,7 +12864,9 @@ function crmApplyFilters(list,filters){
   });
 }
 
-function crmStatusBadge(status){
+function crmStatusBadge(status,forLead){
+  // Leads: prospect-stage statuses left over on old leads show in grey.
+  if(forLead&&crmIsLegacyLeadStatus(status)) return `<span title="Prospect stage — choose Qualified to move this lead to Prospects" style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:#7F7F7F22;color:#7F7F7F;text-transform:capitalize">${esc(status)}</span>`;
   const colorMap={
     new:'#2980B9', contacted:'#8E44AD', qualified:'#16A085', negotiation:'#F39C12', proposal:'#D35400', won:'#27AE60',
     'demo scheduled':'#2980B9', 'demo completed':'#8E44AD', lost:'#7F7F7F',
@@ -12877,7 +12887,7 @@ function crmLeadsTableHtml(){
         <td><strong>${esc(l.name)}</strong>${l.position?`<div style="font-size:12px;color:var(--g3)">${esc(l.position)}</div>`:''}</td>
         <td>${esc(l.company||'—')}</td>
         <td>${crmContactCell(l.email,l.phone)}</td>
-        <td>${crmStatusBadge(l.status)}</td>
+        <td>${crmStatusBadge(l.status,true)}</td>
         <td>${esc(l.source||'—')}</td>
         <td>${l.estimatedValue!=null?`₹${Number(l.estimatedValue).toLocaleString('en-IN')}`:'—'}</td>
         <td>
@@ -13094,7 +13104,18 @@ function crmCustomerHistoryHtml(customer){
 
 // ── Lead / Prospect / Customer shared edit modal ─────────────────────────────
 function crmPopulateStatusOptions(selectEl,options,current){
-  selectEl.innerHTML=options.map(s=>`<option value="${esc(s)}" ${current&&current.toLowerCase()===s.toLowerCase()?'selected':''}>${esc(s)}</option>`).join('');
+  // Lead form: an old lead still on a prospect stage keeps that value (listed
+  // separately) so saving doesn't silently change it.
+  const isLead=options===CRM_LEAD_STATUSES;
+  const legacy=isLead&&current&&crmIsLegacyLeadStatus(current)?current:null;
+  selectEl.innerHTML=options.map(s=>`<option value="${esc(s)}" ${current&&current.toLowerCase()===s.toLowerCase()?'selected':''}>${esc(s)}</option>`).join('')
+    +(legacy?`<option value="${esc(legacy)}" selected>${esc(legacy)} (Prospect stage)</option>`:'');
+  // Hint / legacy note only apply to the lead form (this modal is shared).
+  const hint=document.getElementById('crm-f-status-hint'), note=document.getElementById('crm-f-status-legacy');
+  const sync=()=>{ if(note) note.style.display=isLead&&crmIsLegacyLeadStatus(selectEl.value)?'':'none'; };
+  if(hint) hint.style.display=isLead?'':'none';
+  selectEl.onchange=isLead?sync:null;
+  sync();
 }
 
 function openCrmLeadModal(id){
@@ -13182,13 +13203,26 @@ async function saveCrmLead(){
     closeModal('crm-lead-modal');
     await loadCrmData();
     if(saved.autoConvertedToProspect){
-      showToast(`"${saved.autoConvertedToProspect.name}" marked Qualified — moved to Prospects ✓`,'success');
-      showView('crm_prospects');
+      crmShowMovedToProspectsToast(saved.autoConvertedToProspect);
+      renderView();
     }else{
       showToast(editId?'Lead updated ✓':'Lead added ✓','success');
       renderView();
     }
   }catch(e){ showToast(e.message,'error'); }
+}
+
+// "Moved to Prospects ✓" toast with a link that opens the new prospect.
+function crmShowMovedToProspectsToast(prospect){
+  const t=document.createElement('div'); t.className='toast success';
+  t.innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> <span>Moved to Prospects ✓ <a href="#" class="crm-toast-link">Open prospect</a></span>`;
+  t.querySelector('a').addEventListener('click',ev=>{
+    ev.preventDefault(); t.remove();
+    showView('crm_prospects');
+    if(prospect&&prospect.id&&crmProspects.some(p=>p.id===prospect.id)) openCrmProspectModal(prospect.id);
+  });
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>t.remove(),10000);
 }
 
 // ── Prospect modal (edit, or direct-add per new spec) ────────────────────────
