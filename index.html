@@ -12773,7 +12773,9 @@ const CRM_LEAD_STATUSES=['New','Contacted','Qualified','Lost'];
 const CRM_LEAD_LEGACY_STATUSES=['Negotiation','Proposal','Won'];
 function crmIsLegacyLeadStatus(s){ return CRM_LEAD_LEGACY_STATUSES.some(x=>x.toLowerCase()===String(s||'').toLowerCase()); }
 const CRM_SOURCES=['Website','LinkedIn','Referral','Email','Cold Call','Trade Show','Advertisement','Other'];
-const CRM_PROSPECT_STATUSES=['Demo Scheduled','Demo Completed','Qualified','Contacted','Won','Lost'];
+const CRM_PROSPECT_STATUSES=['Contacted','Demo Scheduled','Demo Completed','Proposal','Negotiation','Won','Lost'];
+// Older prospects may carry a status no longer in the list (e.g. "Qualified") — shown as-is, grey.
+function crmIsOldProspectStatus(s){ return !!s&&!CRM_PROSPECT_STATUSES.some(x=>x.toLowerCase()===String(s).toLowerCase()); }
 const CRM_CUSTOMER_STATUSES=['Active','At Risk','Churned','Inactive'];
 
 // Expanded-row tracking (which customer/order rows currently show their
@@ -12864,9 +12866,11 @@ function crmApplyFilters(list,filters){
   });
 }
 
-function crmStatusBadge(status,forLead){
+function crmStatusBadge(status,stage){
   // Leads: prospect-stage statuses left over on old leads show in grey.
-  if(forLead&&crmIsLegacyLeadStatus(status)) return `<span title="Prospect stage — choose Qualified to move this lead to Prospects" style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:#7F7F7F22;color:#7F7F7F;text-transform:capitalize">${esc(status)}</span>`;
+  if(stage==='lead'&&crmIsLegacyLeadStatus(status)) return `<span title="Prospect stage — choose Qualified to move this lead to Prospects" style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:#7F7F7F22;color:#7F7F7F;text-transform:capitalize">${esc(status)}</span>`;
+  // Prospects: an old status no longer in the list (e.g. "Qualified") shows in grey.
+  if(stage==='prospect'&&crmIsOldProspectStatus(status)) return `<span title="Old status — choose a current status" style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:#7F7F7F22;color:#7F7F7F;text-transform:capitalize">${esc(status)}</span>`;
   const colorMap={
     new:'#2980B9', contacted:'#8E44AD', qualified:'#16A085', negotiation:'#F39C12', proposal:'#D35400', won:'#27AE60',
     'demo scheduled':'#2980B9', 'demo completed':'#8E44AD', lost:'#7F7F7F',
@@ -12887,7 +12891,7 @@ function crmLeadsTableHtml(){
         <td><strong>${esc(l.name)}</strong>${l.position?`<div style="font-size:12px;color:var(--g3)">${esc(l.position)}</div>`:''}</td>
         <td>${esc(l.company||'—')}</td>
         <td>${crmContactCell(l.email,l.phone)}</td>
-        <td>${crmStatusBadge(l.status,true)}</td>
+        <td>${crmStatusBadge(l.status,'lead')}</td>
         <td>${esc(l.source||'—')}</td>
         <td>${l.estimatedValue!=null?`₹${Number(l.estimatedValue).toLocaleString('en-IN')}`:'—'}</td>
         <td>
@@ -12947,7 +12951,7 @@ function crmProspectsTableHtml(){
         <td><strong>${esc(p.name)}</strong>${p.position?`<div style="font-size:12px;color:var(--g3)">${esc(p.position)}</div>`:''}</td>
         <td>${esc(p.company||'—')}</td>
         <td>${crmContactCell(p.email,p.phone)}</td>
-        <td>${crmStatusBadge(p.status)}</td>
+        <td>${crmStatusBadge(p.status,'prospect')}</td>
         <td>${esc(p.source||'—')}</td>
         <td>${p.estimatedValue!=null?`₹${Number(p.estimatedValue).toLocaleString('en-IN')}`:'—'}</td>
         <td>
@@ -13106,15 +13110,19 @@ function crmCustomerHistoryHtml(customer){
 function crmPopulateStatusOptions(selectEl,options,current){
   // Lead form: an old lead still on a prospect stage keeps that value (listed
   // separately) so saving doesn't silently change it.
-  const isLead=options===CRM_LEAD_STATUSES;
-  const legacy=isLead&&current&&crmIsLegacyLeadStatus(current)?current:null;
+  const isLead=options===CRM_LEAD_STATUSES, isProspect=options===CRM_PROSPECT_STATUSES;
+  const isOld=s=>isLead?crmIsLegacyLeadStatus(s):isProspect?crmIsOldProspectStatus(s):false;
+  // Prospect form: an old status (e.g. "Qualified") is likewise kept, listed separately.
+  const legacy=(isLead||isProspect)&&current&&isOld(current)?current:null;
   selectEl.innerHTML=options.map(s=>`<option value="${esc(s)}" ${current&&current.toLowerCase()===s.toLowerCase()?'selected':''}>${esc(s)}</option>`).join('')
-    +(legacy?`<option value="${esc(legacy)}" selected>${esc(legacy)} (Prospect stage)</option>`:'');
-  // Hint / legacy note only apply to the lead form (this modal is shared).
+    +(legacy?`<option value="${esc(legacy)}" selected>${esc(legacy)} (${isLead?'Prospect stage':'old status'})</option>`:'');
+  // Hint / old-status note only apply to the lead and prospect forms (this modal is shared).
   const hint=document.getElementById('crm-f-status-hint'), note=document.getElementById('crm-f-status-legacy');
-  const sync=()=>{ if(note) note.style.display=isLead&&crmIsLegacyLeadStatus(selectEl.value)?'':'none'; };
-  if(hint) hint.style.display=isLead?'':'none';
-  selectEl.onchange=isLead?sync:null;
+  if(hint) hint.textContent=isProspect?'Set to Won to move this prospect to Customers.':'Set to Qualified to move this lead to Prospects.';
+  if(note) note.textContent=isProspect?'Choose a current status.':'This status belongs to Prospects. Choose Qualified to move it there.';
+  const sync=()=>{ if(note) note.style.display=isOld(selectEl.value)?'':'none'; };
+  if(hint) hint.style.display=(isLead||isProspect)?'':'none';
+  selectEl.onchange=(isLead||isProspect)?sync:null;
   sync();
 }
 
@@ -13220,6 +13228,19 @@ function crmShowMovedToProspectsToast(prospect){
     ev.preventDefault(); t.remove();
     showView('crm_prospects');
     if(prospect&&prospect.id&&crmProspects.some(p=>p.id===prospect.id)) openCrmProspectModal(prospect.id);
+  });
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>t.remove(),10000);
+}
+
+// '"<name>" marked Won — moved to Customers ✓' toast with a link that opens the new customer.
+function crmShowMovedToCustomersToast(customer){
+  const t=document.createElement('div'); t.className='toast success';
+  t.innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> <span>"${esc(customer&&customer.name||'')}" marked Won — moved to Customers ✓ <a href="#" class="crm-toast-link">Open customer</a></span>`;
+  t.querySelector('a').addEventListener('click',ev=>{
+    ev.preventDefault(); t.remove();
+    showView('crm_customers');
+    if(customer&&customer.id&&crmCustomers.some(c=>c.id===customer.id)) openCrmCustomerModal(customer.id);
   });
   document.getElementById('toasts').appendChild(t);
   setTimeout(()=>t.remove(),10000);
@@ -13355,9 +13376,12 @@ async function saveCrmContact(){
     try{
       const r=await fetch('/api/crm/prospects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       if(!r.ok){ const d=await r.json(); throw new Error(d.error); }
+      const saved=await r.json().catch(()=>({}));
       closeModal('crm-lead-modal'); modal.dataset.createAs='';
-      showToast('Prospect added ✓','success');
-      await loadCrmData(); renderView();
+      await loadCrmData(); // refreshes Prospects and Customers
+      if(saved&&saved.autoConvertedToCustomer) crmShowMovedToCustomersToast(saved.autoConvertedToCustomer);
+      else showToast('Prospect added ✓','success');
+      renderView();
     }catch(e){ showToast(e.message,'error'); }
     return;
   }
