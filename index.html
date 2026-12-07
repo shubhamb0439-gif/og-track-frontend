@@ -739,6 +739,9 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 [data-theme="dark"] .mfg-asm-filters button.active{color:#3DD68C;border-color:#3DD68C;background:rgba(61,214,140,.14);}
 [data-theme="dark"] .mfg-asm-onhold-note{color:#F5B041;border-color:rgba(245,176,65,.45);background:rgba(245,176,65,.10);}
 [data-theme="dark"] .mfg-asm-order-all{color:#FF8A7A;border-color:#FF8A7A;}
+.mfg-a-qty-hint{font-size:12px;color:var(--g3);margin-top:4px;}
+.mfg-a-qty-hint .warn{display:block;color:#B9770E;font-weight:600;margin-top:2px;}
+[data-theme="dark"] .mfg-a-qty-hint .warn{color:#F5B041;}
 [data-theme="dark"] .mfg-asm-short-msg{color:#FF8A7A !important;border-color:#FF6B5B !important;background:rgba(255,107,91,.10) !important;}
 .mfg-bom-list{max-height:max(240px,calc(100vh - 300px));overflow-y:auto;}
 .mfg-bom-search-x{position:absolute;right:6px;top:6px;width:22px;height:22px;align-items:center;justify-content:center;border:none;border-radius:50%;background:transparent;color:var(--g3);font-size:17px;line-height:1;cursor:pointer;padding:0;}
@@ -4271,7 +4274,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <select id="mfg-a-bom-select" onchange="onMfgAssemblyBomOrQtyChange()"></select>
       </div></div>
       <div class="form-row full"><div class="form-group"><label>Assembly Name *</label><input type="text" id="mfg-a-name" placeholder="e.g., Batch #001"></div></div>
-      <div class="form-row full"><div class="form-group"><label>Quantity *</label><input type="number" id="mfg-a-qty" value="1" min="1" oninput="onMfgAssemblyBomOrQtyChange()"></div></div>
+      <div class="form-row full"><div class="form-group"><label>Quantity *</label><input type="number" id="mfg-a-qty" value="1" min="1" oninput="onMfgAssemblyBomOrQtyChange();mfgAsmUpdatePoQtyHint()">
+        <div id="mfg-a-qty-hint" class="mfg-a-qty-hint" style="display:none"></div></div></div>
       <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto" onchange="mfgAsmRenderPoPicker(true)"> This assembly is for a Purchase Order</label>
         <div id="mfg-a-po-picker" style="display:none;margin-top:6px"></div></div></div>
       <div id="mfg-a-serial-inputs"></div>
@@ -17502,7 +17506,7 @@ async function mfgBackToAssembly(){
   document.getElementById('mfg-a-name').value=inp.name||'';
   document.getElementById('mfg-a-qty').value=inp.qty||1;
   document.getElementById('mfg-a-for-po').checked=!!inp.forPo;
-  if(inp.forPo) mfgAsmRenderPoPicker(true,inp.poNumber||'');
+  if(inp.forPo) mfgAsmRenderPoPicker(true,inp.poNumber||'',true); // keep the saved Quantity
   if(sel.value){
     await onMfgAssemblyBomOrQtyChange();
     if(inp.compLines&&mfgAsmComp.bomId===inp.bomId){
@@ -17717,6 +17721,40 @@ function mfgAsmResetPoPicker(){
   mfgAsmCpoState={list:null,failed:false,loading:null,renderedFor:null,bomId:null};
   const el=document.getElementById('mfg-a-po-picker');
   if(el){ el.innerHTML=''; el.style.display='none'; }
+  mfgAsmPoMatches={};
+  mfgAsmUpdatePoQtyHint();
+}
+// ── PO → Quantity: remaining = needs − fulfilled for the selected PO + BOM ──
+// (same numbers as the dropdown label). Filled automatically on PO pick /
+// BOM change; the user can still edit it.
+let mfgAsmPoMatches={}; // poNumber -> {needs, done} for the BOM the picker was rendered for
+function mfgAsmSelectedPoMatch(){
+  if(!document.getElementById('mfg-a-for-po')?.checked) return null;
+  const el=document.getElementById('mfg-a-po-value');
+  if(!el||el.tagName!=='SELECT'||!el.value) return null;
+  const m=mfgAsmPoMatches[el.value]; if(!m) return null;
+  return {poNumber:el.value,remaining:Math.max(0,Number(m.needs||0)-Number(m.done||0))};
+}
+function mfgAsmUpdatePoQtyHint(){
+  const hint=document.getElementById('mfg-a-qty-hint'); if(!hint) return;
+  const m=mfgAsmSelectedPoMatch();
+  if(!m){ hint.innerHTML=''; hint.style.display='none'; return; }
+  hint.style.display='';
+  if(m.remaining<=0){ hint.innerHTML='<span class="warn">This PO is already fully fulfilled for this BOM.</span>'; return; }
+  const qty=Number(document.getElementById('mfg-a-qty').value||0);
+  hint.innerHTML=`Filled from ${esc(m.poNumber)}: ${esc(mfgFmtQty(m.remaining))} remaining. You can change it.`
+    +(qty>m.remaining?`<span class="warn">${esc(m.poNumber)} only needs ${esc(mfgFmtQty(m.remaining))} more.</span>`:'');
+}
+// Sets Quantity to the selected PO's remaining amount and refreshes everything
+// that depends on it (serial inputs, stock check), as if the user had typed it.
+function mfgAsmApplyPoQuantity(){
+  const m=mfgAsmSelectedPoMatch();
+  if(m&&m.remaining>0){
+    const qtyEl=document.getElementById('mfg-a-qty');
+    const v=mfgFmtQty(m.remaining);
+    if(qtyEl.value!==v){ qtyEl.value=v; onMfgAssemblyBomOrQtyChange(); }
+  }
+  mfgAsmUpdatePoQtyHint();
 }
 function mfgAsmLoadOpenCpos(){
   if(mfgAsmCpoState.list||mfgAsmCpoState.failed) return Promise.resolve();
@@ -17739,17 +17777,20 @@ function mfgAsmSelectedPoNumber(){
   return el?String(el.value||'').trim():'';
 }
 // force: re-render even if the BOM hasn't changed (checkbox toggled).
-async function mfgAsmRenderPoPicker(force,keepValue){
+// noFill: keep the current Quantity (e.g. restoring saved inputs).
+async function mfgAsmRenderPoPicker(force,keepValue,noFill){
   const el=document.getElementById('mfg-a-po-picker');
   if(!el) return;
   const checked=document.getElementById('mfg-a-for-po').checked;
-  if(!checked){ el.innerHTML=''; el.style.display='none'; mfgAsmCpoState.renderedFor=null; return; }
+  // Unticked: hide the picker but keep whatever Quantity the user has.
+  if(!checked){ el.innerHTML=''; el.style.display='none'; mfgAsmCpoState.renderedFor=null; mfgAsmUpdatePoQtyHint(); return; }
   const bomId=document.getElementById('mfg-a-bom-select').value;
   if(!force&&mfgAsmCpoState.renderedFor===bomId) return;
   const prev=keepValue!=null?keepValue:mfgAsmSelectedPoNumber();
   mfgAsmCpoState.renderedFor=bomId;
   el.style.display='';
   const inputStyle='width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px';
+  mfgAsmPoMatches={}; mfgAsmUpdatePoQtyHint();
   if(!bomId){ el.innerHTML='<div style="font-size:12.5px;color:var(--g3)">Select a BOM to see its open customer POs.</div>'; return; }
   if(!mfgAsmCpoState.list&&!mfgAsmCpoState.failed){
     el.innerHTML='<div style="font-size:12.5px;color:var(--g3)">Loading open customer POs…</div>';
@@ -17774,10 +17815,14 @@ async function mfgAsmRenderPoPicker(force,keepValue){
     el.innerHTML='<div style="font-size:12.5px;color:var(--g3);padding:8px 10px;border:1px dashed var(--border);border-radius:8px">No open customer POs reference this BOM yet.</div>';
     return;
   }
-  el.innerHTML=`<select id="mfg-a-po-value" style="${inputStyle}">
+  el.innerHTML=`<select id="mfg-a-po-value" onchange="mfgAsmApplyPoQuantity()" style="${inputStyle}">
     <option value="">— Select customer PO —</option>
     ${matches.map(m=>`<option value="${esc(m.poNumber)}" ${m.poNumber===prev?'selected':''}>${esc(m.poNumber)}${m.customerName?' — '+esc(m.customerName):''} (needs ${mfgFmtQty(m.needs)}, ${mfgFmtQty(m.done)} fulfilled so far)</option>`).join('')}
   </select>`;
+  matches.forEach(m=>{ if(m.poNumber) mfgAsmPoMatches[m.poNumber]={needs:m.needs,done:m.done}; });
+  // A PO already selected (box re-ticked, or BOM changed and the PO still has
+  // a line for it) → recalculate Quantity for this PO + BOM.
+  if(noFill) mfgAsmUpdatePoQtyHint(); else mfgAsmApplyPoQuantity();
 }
 function openMfgAssemblyModal(){
   mfgAsmResetPoPicker();
