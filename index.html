@@ -749,6 +749,7 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 [data-theme="dark"] .mfg-asm-filters button.active{color:#3DD68C;border-color:#3DD68C;background:rgba(61,214,140,.14);}
 [data-theme="dark"] .mfg-asm-onhold-note{color:#F5B041;border-color:rgba(245,176,65,.45);background:rgba(245,176,65,.10);}
 [data-theme="dark"] .mfg-asm-order-all{color:#FF8A7A;border-color:#FF8A7A;}
+.mfg-asm-locked{opacity:.55;pointer-events:none;}
 .mfg-a-qty-hint{font-size:12px;color:var(--g3);margin-top:4px;}
 .mfg-a-qty-hint .warn{display:block;color:#B9770E;font-weight:600;margin-top:2px;}
 [data-theme="dark"] .mfg-a-qty-hint .warn{color:#F5B041;}
@@ -4290,9 +4291,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <!-- Manufacturing: Create Assembly Modal -->
 <div class="modal-overlay" id="mfg-assembly-modal">
   <div class="modal" style="max-width:520px">
-    <div class="modal-header"><h2>Create Assembly</h2><button class="modal-close" onclick="closeModal('mfg-assembly-modal')">×</button></div>
+    <div class="modal-header"><h2 id="mfg-a-title">Create Assembly</h2><button class="modal-close" onclick="closeModal('mfg-assembly-modal')">×</button></div>
     <div class="modal-body" style="max-height:75vh;overflow-y:auto">
       <input type="hidden" id="mfg-a-bomid">
+      <div id="mfg-a-locked-note" class="mfg-asm-onhold-note" style="display:none;margin:0 0 10px">Units from this assembly have been sold, so only name, date and notes can be edited.</div>
       <div class="form-row full"><div class="form-group"><label>Select BOM *</label>
         <select id="mfg-a-bom-select" onchange="onMfgAssemblyBomOrQtyChange()"></select>
       </div></div>
@@ -4300,37 +4302,21 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div class="form-row full"><div class="form-group"><label>Assembly Date</label><input type="date" id="mfg-a-date" title="Leave empty to use today's date">
         <div class="mfg-a-qty-hint">Leave empty to use today's date</div></div></div>
       <div class="form-row full"><div class="form-group"><label>Quantity *</label><input type="number" id="mfg-a-qty" value="1" min="1" oninput="onMfgAssemblyBomOrQtyChange();mfgAsmUpdatePoQtyHint()">
-        <div id="mfg-a-qty-hint" class="mfg-a-qty-hint" style="display:none"></div></div></div>
+        <div id="mfg-a-qty-hint" class="mfg-a-qty-hint" style="display:none"></div>
+        <div id="mfg-a-qty-lock-hint" class="mfg-a-qty-hint" style="display:none"></div></div></div>
       <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto" onchange="mfgAsmRenderPoPicker(true)"> This assembly is for a Purchase Order</label>
         <div id="mfg-a-po-picker" style="display:none;margin-top:6px"></div></div></div>
       <div id="mfg-a-serial-inputs"></div>
+      <div id="mfg-a-unit-serials"></div>
       <div id="mfg-a-vendor-check"></div>
       <div id="mfg-a-onhold-note" class="mfg-asm-onhold-note" style="display:none">Not enough stock. This assembly will be saved On Hold and can be built once stock arrives.</div>
+      <div class="form-row full" style="margin-top:10px"><div class="form-group"><label>Notes</label><textarea id="mfg-a-notes" placeholder="Optional"></textarea></div></div>
+      <div id="mfg-a-return-note" class="mfg-asm-onhold-note" style="display:none">Saving will return the old components to stock and use the new ones.</div>
+      <div id="mfg-a-error" class="mfg-form-error" style="display:none"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('mfg-assembly-modal')">Cancel</button>
       <button class="btn btn-primary" id="mfg-a-create-btn" onclick="saveMfgAssembly()">Create</button>
-    </div>
-  </div>
-</div>
-
-<!-- Manufacturing: Edit Assembly Modal -->
-<div class="modal-overlay" id="mfg-assembly-edit-modal">
-  <div class="modal">
-    <div class="modal-header"><h2>Edit Assembly</h2><button class="modal-close" onclick="closeModal('mfg-assembly-edit-modal')">×</button></div>
-    <div class="modal-body">
-      <div class="form-row full"><div class="form-group"><label>Assembly Name</label><input type="text" id="mfg-ae-name"></div></div>
-      <div class="form-row full"><div class="form-group"><label>Assembly Date</label><input type="date" id="mfg-ae-date"></div></div>
-      <div class="form-row full"><div class="form-group"><label>Quantity</label><input type="number" id="mfg-ae-qty" min="1">
-        <div style="font-size:12px;color:var(--g3);margin-top:4px">Increasing consumes more component stock; decreasing returns it (only unsold units can be removed).</div>
-      </div></div>
-      <div class="form-row full"><div class="form-group"><label>Customer PO Number</label><input type="text" id="mfg-ae-po" placeholder="Optional"></div></div>
-      <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="mfg-ae-notes"></textarea></div></div>
-      <div id="mfg-ae-error" class="mfg-form-error" style="display:none"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('mfg-assembly-edit-modal')">Cancel</button>
-      <button class="btn btn-primary" id="mfg-ae-save-btn" onclick="saveMfgAssemblyEdit()">Save Changes</button>
     </div>
   </div>
 </div>
@@ -17686,10 +17672,18 @@ function mfgAsmCaptureInputs(){
     poNumber:mfgAsmSelectedPoNumber(),
     compLines:mfgAsmComp.bomId&&mfgAsmCompEdited()?mfgAsmComp.lines.map(l=>({...l})):null,
     serials:[...document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input')].map(i=>({c:i.dataset.componentId,v:i.value})),
+    notes:document.getElementById('mfg-a-notes').value,
+    unitSerials:[...document.querySelectorAll('#mfg-a-unit-serials .mfg-a-unit-serial')].map(i=>i.value),
   };
 }
 function mfgAsmOrderMissing(itemId){
   const short=mfgAsmCurrentShortages.filter(s=>!itemId||s.itemId===itemId);
+  if(mfgAsmEdit){
+    const ed=mfgAsmEdit;
+    closeModal('mfg-assembly-modal');
+    mfgOpenPurchaseForShortages(short.map(s=>({itemId:s.itemId,qty:s.missing})),{},ed.onHold?ed.id:undefined);
+    return;
+  }
   const inputs=mfgAsmCaptureInputs();
   closeModal('mfg-assembly-modal');
   mfgOpenPurchaseForShortages(short.map(s=>({itemId:s.itemId,qty:s.missing})),{inputs});
@@ -17719,7 +17713,9 @@ async function mfgBackToAssembly(){
     document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input').forEach(i=>{
       const arr=byC[i.dataset.componentId]; if(arr&&arr.length) i.value=arr.shift();
     });
+    document.querySelectorAll('#mfg-a-unit-serials .mfg-a-unit-serial').forEach((i,n)=>{ if(inp.unitSerials&&inp.unitSerials[n]!=null) i.value=inp.unitSerials[n]; });
   }
+  document.getElementById('mfg-a-notes').value=inp.notes||'';
 }
 function mfgShowBackToAssemblyToast(msg){
   const t=document.createElement('div'); t.className='toast success';
@@ -18004,6 +18000,7 @@ async function mfgAsmRenderPoPicker(force,keepValue,noFill){
     return;
   }
   const matches=[];
+  const keepOwnPo=mfgAsmEdit&&prev&&prev===mfgAsmEdit.orig.po;
   mfgAsmCpoState.list.forEach(po=>{
     const lines=(po.items||[]).filter(it=>it.bomId===bomId);
     if(!lines.length) return;
@@ -18011,20 +18008,37 @@ async function mfgAsmRenderPoPicker(force,keepValue,noFill){
     const done=lines.reduce((n,it)=>n+Number(it.quantityFulfilled||0),0);
     matches.push({poNumber:po.poNumber||'',customerName:po.customerName||'',needs,done});
   });
+  // Editing: the assembly's own PO stays selectable even if it's no longer open / has no line for this BOM.
+  if(keepOwnPo&&!matches.some(m=>m.poNumber===prev)) matches.unshift({poNumber:prev,customerName:'',current:true});
   if(!matches.length){
     el.innerHTML='<div style="font-size:12.5px;color:var(--g3);padding:8px 10px;border:1px dashed var(--border);border-radius:8px">No open customer POs reference this BOM yet.</div>';
     return;
   }
   el.innerHTML=`<select id="mfg-a-po-value" onchange="mfgAsmApplyPoQuantity()" style="${inputStyle}">
     <option value="">— Select customer PO —</option>
-    ${matches.map(m=>`<option value="${esc(m.poNumber)}" ${m.poNumber===prev?'selected':''}>${esc(m.poNumber)}${m.customerName?' — '+esc(m.customerName):''} (needs ${mfgFmtQty(m.needs)}, ${mfgFmtQty(m.done)} fulfilled so far)</option>`).join('')}
+    ${matches.map(m=>`<option value="${esc(m.poNumber)}" ${m.poNumber===prev?'selected':''}>${esc(m.poNumber)}${m.current?' (current)':`${m.customerName?' — '+esc(m.customerName):''} (needs ${mfgFmtQty(m.needs)}, ${mfgFmtQty(m.done)} fulfilled so far)`}</option>`).join('')}
   </select>`;
-  matches.forEach(m=>{ if(m.poNumber) mfgAsmPoMatches[m.poNumber]={needs:m.needs,done:m.done}; });
+  matches.forEach(m=>{ if(m.poNumber&&!m.current) mfgAsmPoMatches[m.poNumber]={needs:m.needs,done:m.done}; });
+  mfgAsmApplyLock();
   // A PO already selected (box re-ticked, or BOM changed and the PO still has
   // a line for it) → recalculate Quantity for this PO + BOM.
   if(noFill) mfgAsmUpdatePoQtyHint(); else mfgAsmApplyPoQuantity();
 }
 function openMfgAssemblyModal(){
+  mfgAsmResetForm();
+  document.getElementById('mfg-assembly-modal').classList.add('open');
+}
+// Resets the shared form to Create mode (also the first step of Edit).
+function mfgAsmResetForm(){
+  mfgAsmEdit=null;
+  document.getElementById('mfg-a-title').textContent='Create Assembly';
+  document.getElementById('mfg-a-notes').value='';
+  document.getElementById('mfg-a-unit-serials').innerHTML='';
+  document.getElementById('mfg-a-bom-select').disabled=false;
+  document.getElementById('mfg-a-for-po').disabled=false;
+  const qtyEl=document.getElementById('mfg-a-qty'); qtyEl.min=1; qtyEl.removeAttribute('max');
+  ['mfg-a-locked-note','mfg-a-return-note','mfg-a-qty-lock-hint'].forEach(id=>{ document.getElementById(id).style.display='none'; });
+  mfgShowFormError('mfg-a-error','');
   mfgAsmResetPoPicker();
   document.getElementById('mfg-a-bomid').value='';
   const sel=document.getElementById('mfg-a-bom-select');
@@ -18040,7 +18054,7 @@ function openMfgAssemblyModal(){
   mfgAsmComp={bomId:null,original:[],lines:[],loading:null,msg:''};
   document.getElementById('mfg-a-vendor-check').innerHTML='';
   mfgAsmSetShortages([]);
-  document.getElementById('mfg-assembly-modal').classList.add('open');
+  mfgAsmApplyLock();
 }
 // Shortages from the modal's live stock check: [{itemId, name, required, available, missing}].
 let mfgAsmCurrentShortages=[];
@@ -18049,9 +18063,9 @@ function mfgAsmSetShortages(list){
   mfgAsmCurrentShortages=list||[];
   const short=mfgAsmCurrentShortages.length>0;
   const btn=document.getElementById('mfg-a-create-btn');
-  if(btn){ btn.textContent=short?'Create (On Hold)':'Create'; btn.disabled=false; }
+  if(btn){ btn.textContent=mfgAsmEdit?'Save Changes':(short?'Create (On Hold)':'Create'); btn.disabled=false; }
   const note=document.getElementById('mfg-a-onhold-note');
-  if(note) note.style.display=short?'':'none';
+  if(note) note.style.display=short&&(!mfgAsmEdit||mfgAsmEdit.onHold)&&!(mfgAsmEdit&&mfgAsmEdit.locked)?'':'none';
 }
 function mfgAssemblySerialInputsHtml(qty){
   if(!mfgAssemblySerialLines.length) return '';
@@ -18156,7 +18170,7 @@ function mfgAsmCardHtml(l){
       <input type="number" id="mfg-ac-qty-${id}" min="0" step="any" value="${esc(mfgFmtQty(l.quantityPerUnit))}"
         class="${Number(l.quantityPerUnit)>0?'':'bad'}"
         oninput="mfgAsmCompQtyInput('${id}',this)" onchange="mfgAsmCompQtyCommit('${id}',this)">
-      <button type="button" class="mfg-ac-x" title="Remove from this build (the BOM is not changed)" onclick="mfgAsmCompRemove('${id}')">×</button>
+      ${mfgAsmEdit&&!l.added?'':`<button type="button" class="mfg-ac-x" title="Remove from this build (the BOM is not changed)" onclick="mfgAsmCompRemove('${id}')">×</button>`}
     </div>
     <div id="mfg-ac-stock-${id}">${mfgAsmCardStockHtml(l.componentItemId)}</div>
   </div>`;
@@ -18198,10 +18212,12 @@ function mfgAsmCompRender(){
     <div id="mfg-ac-nomatch" style="display:none;font-size:12px;color:var(--g3);padding:6px 2px">No components in this assembly match your search.</div>`;
   mfgAsmCompApplyFilter();
   if(mfgAsmComp.addOpen) mfgAsmCompSearch(document.getElementById('mfg-ac-search').value);
+  mfgAsmApplyLock();
 }
 // Stock-only refresh of the cards in place — used while a qty field inside the
 // list has focus, so the cursor isn't lost to a full re-render.
 function mfgAsmCompUpdateStockInPlace(){
+  setTimeout(mfgAsmApplyLock,0);
   mfgAsmComp.lines.forEach(l=>{
     const id=l.componentItemId;
     const st=document.getElementById(`mfg-ac-stock-${id}`); if(st) st.innerHTML=mfgAsmCardStockHtml(id);
@@ -18317,6 +18333,34 @@ function mfgAsmRefreshSerialInputs(qty){
   serialEl.querySelectorAll('.mfg-a-serial-input').forEach(i=>{ (byC[i.dataset.componentId]=byC[i.dataset.componentId]||[]).push(i.value); });
   serialEl.innerHTML=mfgAssemblySerialInputsHtml(qty);
   serialEl.querySelectorAll('.mfg-a-serial-input').forEach(i=>{ const arr=byC[i.dataset.componentId]; if(arr&&arr.length) i.value=arr.shift(); });
+  mfgAsmRenderUnitSerials(qty);
+  mfgAsmUpdateEditNotes();
+  mfgAsmApplyLock();
+}
+// "Finished unit serial numbers": one optional field per unit built; typed values kept by position.
+function mfgAsmRenderUnitSerials(qty){
+  const el=document.getElementById('mfg-a-unit-serials'); if(!el) return;
+  const prev=[...el.querySelectorAll('.mfg-a-unit-serial')].map(i=>i.value);
+  const n=Math.max(0,Math.floor(Number(qty)||0));
+  if(!n){ el.innerHTML=''; return; }
+  let html='';
+  for(let i=1;i<=n;i++){
+    html+=`<div style="flex:1 1 140px"><label style="font-size:11px;color:var(--g3)">Unit ${i}</label>
+      <input type="text" class="mfg-a-unit-serial" placeholder="Serial (optional)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;box-sizing:border-box"></div>`;
+  }
+  el.innerHTML=`<div style="font-weight:600;margin:10px 0 6px">Finished unit serial numbers</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${html}</div>`;
+  el.querySelectorAll('.mfg-a-unit-serial').forEach((inp,i)=>{ if(prev[i]!=null) inp.value=prev[i]; });
+}
+function mfgAsmUnitSerialValues(){
+  return [...document.querySelectorAll('#mfg-a-unit-serials .mfg-a-unit-serial')].map(i=>i.value.trim()||null);
+}
+function mfgAsmComponentSerialValues(){
+  const out={};
+  document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input').forEach(inp=>{
+    const cid=inp.dataset.componentId;
+    (out[cid]=out[cid]||[]).push(inp.value.trim()||null);
+  });
+  return out;
 }
 function mfgAsmCompChanged(){
   const qty=Number(document.getElementById('mfg-a-qty').value||1);
@@ -18332,8 +18376,10 @@ async function onMfgAssemblyBomOrQtyChange(){
   const resultEl=document.getElementById('mfg-a-vendor-check');
   const serialEl=document.getElementById('mfg-a-serial-inputs');
   const seq=++mfgAsmCheckSeq; // ignore stock-check answers that arrive after a newer change
+  if(mfgAsmEdit&&mfgAsmEdit.locked){ mfgAsmUpdateLockedQtyHint(); return; } // only Quantity (down to unsold units) can change
   if(!bomId){
     resultEl.innerHTML=''; serialEl.innerHTML=''; mfgAssemblySerialLines=[]; mfgAssemblySerialLinesBomId=null;
+    document.getElementById('mfg-a-unit-serials').innerHTML='';
     mfgAsmComp={bomId:null,original:[],lines:[],loading:null,msg:''}; mfgAsmCompRender();
     mfgAsmSetShortages([]); return;
   }
@@ -18411,6 +18457,7 @@ function mfgAsmRenderVendorCheck(data){
   mfgAsmCompRefreshView();
 }
 async function saveMfgAssembly(){
+  if(mfgAsmEdit) return saveMfgAssemblyEdit();
   const bomId=document.getElementById('mfg-a-bomid').value;
   const quantityBuilt=Number(document.getElementById('mfg-a-qty').value);
   if(!bomId){ showToast('Select a BOM','error'); return; }
@@ -18434,18 +18481,17 @@ async function saveMfgAssembly(){
   // sequentially piece 1..N, which is already "first quantityPerUnit go to
   // unit 1, next quantityPerUnit to unit 2, ..." — exactly what the backend
   // expects, so no reordering needed here.
-  const componentSerials={};
-  document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input').forEach(inp=>{
-    const cid=inp.dataset.componentId;
-    if(!componentSerials[cid]) componentSerials[cid]=[];
-    componentSerials[cid].push(inp.value.trim()||null);
-  });
+  const componentSerials=mfgAsmComponentSerialValues();
+  // Finished unit serials: sent only when at least one is filled in.
+  const unitSerials=mfgAsmUnitSerialValues();
+  const serialNumbers=unitSerials.some(Boolean)?unitSerials:undefined;
+  const notes=document.getElementById('mfg-a-notes').value.trim()||undefined;
   const btn=document.getElementById('mfg-a-create-btn');
   const btnText=btn?btn.textContent:'';
   if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
   try{
     // allowOnHold: short components no longer block creation — the assembly is saved On Hold.
-    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,assemblyDate,customerPoNumber,componentSerials,allowOnHold:true,componentOverrides})});
+    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,assemblyDate,customerPoNumber,notes,componentSerials,serialNumbers,allowOnHold:true,componentOverrides})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||`Could not create the assembly (HTTP ${r.status})`);
     closeModal('mfg-assembly-modal');
@@ -18458,46 +18504,204 @@ async function saveMfgAssembly(){
   finally{ if(btn){ btn.disabled=false; btn.textContent=btnText; } }
 }
 
-// ── Edit Assembly modal (name/notes/PO + quantity, which adjusts stock) ─────
-let mfgEditAssemblyId=null;
-function openMfgAssemblyEditModal(id){
-  const a=mfgAssemblies.find(a=>a.id===id);
-  if(!a) return;
-  mfgEditAssemblyId=id;
-  document.getElementById('mfg-ae-name').value=a.name||'';
-  const dateInp=document.getElementById('mfg-ae-date');
-  dateInp.max=mfgTodayYmd(); dateInp.value=mfgAsmDateYmd(a); dateInp.dataset.original=dateInp.value;
-  mfgShowFormError('mfg-ae-error','');
-  document.getElementById('mfg-ae-qty').value=a.quantityBuilt;
-  document.getElementById('mfg-ae-po').value=a.customerPoNumber||'';
-  document.getElementById('mfg-ae-notes').value=a.notes||'';
-  document.getElementById('mfg-assembly-edit-modal').classList.add('open');
+// ── Edit Assembly: the Create form in edit mode ─────────────────────────────
+// PATCH /assemblies/:id takes name, assemblyDate, notes, customerPoNumber,
+// bomId, quantityBuilt, componentOverrides (only components that differ from
+// the BOM), componentSerials and serialNumbers. Once any unit is sold only
+// name / date / notes can change, and Quantity can only go down to the sold count.
+let mfgAsmEdit=null; // {id, onHold, locked, soldCount, orig:{...}, bomLines}
+function mfgAsmApplyLock(){
+  const locked=!!(mfgAsmEdit&&mfgAsmEdit.locked);
+  ['mfg-a-vendor-check','mfg-a-serial-inputs','mfg-a-unit-serials','mfg-a-po-picker'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.classList.toggle('mfg-asm-locked',locked);
+    if(locked) el.querySelectorAll('input,select,button,textarea').forEach(x=>{ x.disabled=true; });
+  });
+  const bomSel=document.getElementById('mfg-a-bom-select'); if(bomSel) bomSel.disabled=locked;
+  const forPo=document.getElementById('mfg-a-for-po'); if(forPo) forPo.disabled=locked;
+  const lockNote=document.getElementById('mfg-a-locked-note'); if(lockNote) lockNote.style.display=locked?'':'none';
+}
+function mfgAsmUpdateLockedQtyHint(){
+  const el=document.getElementById('mfg-a-qty-lock-hint'); if(!el) return;
+  if(!(mfgAsmEdit&&mfgAsmEdit.locked)){ el.style.display='none'; return; }
+  el.style.display='';
+  el.textContent=`Can only be reduced, down to ${mfgFmtQty(mfgAsmEdit.soldCount)} (units already sold).`;
+}
+function mfgAsmCompKey(lines){
+  return JSON.stringify((lines||[]).map(l=>[l.componentItemId,Number(l.quantityPerUnit)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+}
+// Components that differ from the BOM (changed quantity, or added for this assembly).
+function mfgAsmCompDiffPayload(){
+  const bom={}; (mfgAsmComp.original||[]).forEach(l=>{ bom[l.componentItemId]=Number(l.quantityPerUnit); });
+  return mfgAsmComp.lines.filter(l=>!(l.componentItemId in bom)||Number(l.quantityPerUnit)!==bom[l.componentItemId])
+    .map(l=>({componentItemId:l.componentItemId,quantityPerUnit:Number(l.quantityPerUnit)}));
+}
+function mfgAsmEditStructChanged(){
+  const ed=mfgAsmEdit; if(!ed) return false;
+  const bomId=document.getElementById('mfg-a-bom-select').value;
+  const qty=Number(document.getElementById('mfg-a-qty').value||0);
+  return bomId!==ed.orig.bomId||qty!==ed.orig.qty||mfgAsmCompKey(mfgAsmComp.lines)!==ed.orig.compKey;
+}
+function mfgAsmUpdateEditNotes(){
+  const n=document.getElementById('mfg-a-return-note'); if(!n) return;
+  const ed=mfgAsmEdit;
+  n.style.display=ed&&!ed.onHold&&!ed.locked&&mfgAsmEditStructChanged()?'':'none';
+}
+// The assembly's own per-unit component quantities: componentsUsed (built),
+// else componentOverrides, else null (= the BOM).
+function mfgAsmEditUsedLines(detail){
+  const src=Array.isArray(detail.componentsUsed)&&detail.componentsUsed.length?detail.componentsUsed
+    :Array.isArray(detail.componentOverrides)&&detail.componentOverrides.length?detail.componentOverrides:null;
+  if(!src) return null;
+  const seen={}, out=[];
+  src.forEach(c=>{
+    if(!c||!c.componentItemId||seen[c.componentItemId]) return;
+    seen[c.componentItemId]=true;
+    out.push({componentItemId:c.componentItemId,quantityPerUnit:Number(c.quantityPerUnit),name:c.componentItemName||c.componentName});
+  });
+  return out.length?out:null;
+}
+async function openMfgAssemblyEditModal(id){
+  let detail;
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${id}`);
+    detail=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(detail.error||`Could not load the assembly (HTTP ${r.status})`);
+  }catch(e){ showToast(e.message,'error'); return; }
+  const a={...(mfgAssemblies.find(x=>x.id===id)||{}),...detail};
+  mfgAsmResetForm();
+  const units=(Array.isArray(detail.units)?detail.units:[]).slice().sort((x,y)=>Number(x.unitNumber)-Number(y.unitNumber));
+  const soldCount=units.filter(u=>u.sold).length;
+  mfgAsmEdit={id, onHold:mfgAsmIsOnHold(a), locked:soldCount>0, soldCount, orig:{}};
+  document.getElementById('mfg-a-title').textContent='Edit Assembly';
+  const sel=document.getElementById('mfg-a-bom-select');
+  if(a.bomId&&!mfgBoms.some(b=>b.id===a.bomId)) sel.insertAdjacentHTML('beforeend',`<option value="${esc(a.bomId)}">${esc(mfgBomName(a.bomId))}</option>`);
+  sel.value=a.bomId||'';
+  document.getElementById('mfg-a-bomid').value=sel.value;
+  document.getElementById('mfg-a-name').value=a.name||'';
+  document.getElementById('mfg-a-date').value=mfgAsmDateYmd(a);
+  const qty=Number(a.quantityBuilt)||1;
+  const qtyEl=document.getElementById('mfg-a-qty'); qtyEl.value=qty;
+  if(mfgAsmEdit.locked){ qtyEl.min=Math.max(1,soldCount); qtyEl.max=qty; }
+  document.getElementById('mfg-a-notes').value=a.notes||'';
+  const po=a.customerPoNumber||null;
+  mfgAsmEdit.orig={bomId:sel.value,qty,po,date:document.getElementById('mfg-a-date').value};
+  document.getElementById('mfg-a-for-po').checked=!!po;
+  mfgAsmSetShortages([]);
+  mfgAsmApplyLock(); mfgAsmUpdateLockedQtyHint();
+  document.getElementById('mfg-assembly-modal').classList.add('open');
+  if(po) mfgAsmRenderPoPicker(true,po,true);
+  // Components: BOM lines (for "Reset to BOM") + this assembly's own quantities.
+  const bomId=sel.value;
+  const ed=mfgAsmEdit;
+  if(bomId){
+    const loading=fetch(`/api/manufacturing/boms/${bomId}`).then(r=>r.json()).then(b=>b.lines||[]).catch(()=>[]);
+    mfgAsmComp={bomId,original:[],lines:[],loading,msg:''};
+    mfgAsmCompRender();
+    const bomLines=await loading;
+    if(mfgAsmEdit!==ed) return; // form reopened meanwhile
+    mfgAsmCompSeed(bomId,bomLines);
+    mfgAssemblySerialLinesBomId=bomId;
+    const used=mfgAsmEditUsedLines(detail);
+    if(used){
+      mfgAsmComp.lines=used.map(u=>{
+        const b=mfgAsmComp.seedLines.find(x=>x.componentItemId===u.componentItemId);
+        if(b) return {...b,quantityPerUnit:u.quantityPerUnit};
+        const it=invItemRecord(u.componentItemId);
+        return {componentItemId:u.componentItemId,quantityPerUnit:u.quantityPerUnit,name:u.name||(it?(it.displayName||it.name):invItemName(u.componentItemId)),serialTracked:!!(it&&it.serialTracked),added:true};
+      });
+    }
+    mfgAsmCompRender();
+    mfgAsmRefreshSerialInputs(qty);
+    // Component serials, unit by unit (same order as the inputs: piece 1..N).
+    const byC={};
+    units.forEach(u=>(u.componentsUsed||[]).forEach(c=>{
+      const cid=c.componentItemId||(mfgAsmComp.lines.find(l=>l.name===c.componentItemName)||{}).componentItemId;
+      if(cid) (byC[cid]=byC[cid]||[]).push(c.serialNumber||'');
+    }));
+    document.querySelectorAll('#mfg-a-serial-inputs .mfg-a-serial-input').forEach(i=>{ const arr=byC[i.dataset.componentId]; if(arr&&arr.length) i.value=arr.shift(); });
+  }else{
+    mfgAsmRenderUnitSerials(qty);
+  }
+  document.querySelectorAll('#mfg-a-unit-serials .mfg-a-unit-serial').forEach((i,n)=>{ if(units[n]) i.value=units[n].serialNumber||''; });
+  ed.orig.compKey=mfgAsmCompKey(mfgAsmComp.lines);
+  ed.orig.compLines=mfgAsmComp.lines.map(l=>({...l}));
+  ed.orig.compSerials=JSON.stringify(mfgAsmComponentSerialValues());
+  ed.orig.unitSerials=JSON.stringify(mfgAsmUnitSerialValues());
+  mfgAsmApplyLock();
+  mfgAsmUpdateEditNotes();
+  if(!ed.locked) mfgAsmRunStockCheck();
+}
+// A "sold" error from the backend → lock the form and put the locked fields back.
+function mfgAsmLockAfterSoldError(){
+  const ed=mfgAsmEdit; if(!ed||ed.locked) return;
+  ed.locked=true;
+  if(!ed.soldCount) ed.soldCount=1;
+  const sel=document.getElementById('mfg-a-bom-select'); sel.value=ed.orig.bomId||'';
+  document.getElementById('mfg-a-bomid').value=sel.value;
+  if(ed.orig.compLines){ mfgAsmComp.bomId=ed.orig.bomId; mfgAsmComp.lines=ed.orig.compLines.map(l=>({...l})); }
+  const qtyEl=document.getElementById('mfg-a-qty');
+  qtyEl.max=ed.orig.qty; if(Number(qtyEl.value)>ed.orig.qty) qtyEl.value=ed.orig.qty;
+  mfgAsmCompRender(); mfgAsmApplyLock(); mfgAsmUpdateLockedQtyHint(); mfgAsmUpdateEditNotes();
+  mfgAsmSetShortages([]);
 }
 async function saveMfgAssemblyEdit(){
-  if(!mfgEditAssemblyId) return;
+  const ed=mfgAsmEdit; if(!ed) return;
+  const err=m=>mfgShowFormError('mfg-a-error',m);
+  const qty=Number(document.getElementById('mfg-a-qty').value);
+  if(!(qty>0)||Math.floor(qty)!==qty) return err('Enter a valid quantity');
+  const date=document.getElementById('mfg-a-date').value;
+  const dateErr=mfgCheckDateNotFuture(date); if(dateErr) return err(dateErr);
   const payload={
-    name:document.getElementById('mfg-ae-name').value.trim()||undefined,
-    quantityBuilt:Number(document.getElementById('mfg-ae-qty').value),
-    customerPoNumber:document.getElementById('mfg-ae-po').value.trim()||null,
-    notes:document.getElementById('mfg-ae-notes').value.trim()||null,
+    name:document.getElementById('mfg-a-name').value.trim()||undefined,
+    notes:document.getElementById('mfg-a-notes').value.trim()||null,
   };
-  const dateInp=document.getElementById('mfg-ae-date');
-  const newDate=dateInp.value;
-  const dateErr=mfgCheckDateNotFuture(newDate);
-  if(dateErr){ mfgShowFormError('mfg-ae-error',dateErr); return; }
-  if(newDate&&newDate!==dateInp.dataset.original) payload.assemblyDate=newDate;
-  mfgShowFormError('mfg-ae-error','');
-  const btn=document.getElementById('mfg-ae-save-btn'); if(btn) btn.disabled=true;
+  if(date&&date!==ed.orig.date) payload.assemblyDate=date;
+  if(ed.locked){
+    if(qty>ed.orig.qty) return err('Units from this assembly have been sold, so the quantity can only be reduced.');
+    if(qty<ed.soldCount) return err(`${mfgFmtQty(ed.soldCount)} unit${ed.soldCount===1?' has':'s have'} been sold — the quantity can't go below that.`);
+    if(qty!==ed.orig.qty) payload.quantityBuilt=qty;
+  }else{
+    const bomId=document.getElementById('mfg-a-bom-select').value;
+    if(!bomId) return err('Select a BOM');
+    if(mfgAsmComp.loading) return err('Still loading the BOM components — try again in a moment');
+    if(!mfgAsmComp.lines.length) return err('An assembly needs at least one component');
+    if(mfgAsmCompInvalid()) return err('Every component needs a quantity greater than 0');
+    const forPo=document.getElementById('mfg-a-for-po').checked;
+    const po=forPo?(mfgAsmSelectedPoNumber()||null):null;
+    if(forPo&&!po&&document.getElementById('mfg-a-po-value')) return err('Select the customer PO, or untick "This assembly is for a Purchase Order"');
+    const bomChanged=bomId!==ed.orig.bomId, qtyChanged=qty!==ed.orig.qty;
+    const compChanged=bomChanged||mfgAsmCompKey(mfgAsmComp.lines)!==ed.orig.compKey;
+    if(bomChanged) payload.bomId=bomId;
+    if(qtyChanged) payload.quantityBuilt=qty;
+    if(po!==ed.orig.po) payload.customerPoNumber=po;
+    if(compChanged) payload.componentOverrides=mfgAsmCompDiffPayload();
+    const cs=mfgAsmComponentSerialValues();
+    if(bomChanged||qtyChanged||compChanged||JSON.stringify(cs)!==ed.orig.compSerials) payload.componentSerials=cs;
+    const us=mfgAsmUnitSerialValues();
+    if(qtyChanged||JSON.stringify(us)!==ed.orig.unitSerials) payload.serialNumbers=us;
+  }
+  err('');
+  const btn=document.getElementById('mfg-a-create-btn');
+  if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
   try{
-    const r=await fetch(`/api/manufacturing/assemblies/${mfgEditAssemblyId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||`Could not save the assembly (HTTP ${r.status})`); }
-    closeModal('mfg-assembly-edit-modal');
+    const r=await fetch(`/api/manufacturing/assemblies/${ed.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){
+      let msg=d.error||`Could not save the assembly (HTTP ${r.status})`;
+      if(Array.isArray(d.shortages)&&d.shortages.length){ const t=mfgShortagesText(d.shortages); if(t&&!msg.includes(t)) msg+=` Missing: ${t}`; }
+      if(/\bsold\b/i.test(msg)) mfgAsmLockAfterSoldError();
+      throw new Error(msg);
+    }
+    closeModal('mfg-assembly-modal');
+    mfgAsmEdit=null;
     showToast('Assembly updated ✓','success');
     mfgAssemblyDetailCache={};
     await Promise.all([loadMfgData(),loadInvData()]);
+    mfgAsmStatusFetchedAt=Date.now();
     renderView();
-  }catch(e){ mfgShowFormError('mfg-ae-error',e.message); }
-  finally{ if(btn) btn.disabled=false; }
+  }catch(e){ err(e.message); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent=mfgAsmEdit?'Save Changes':btn.textContent; } }
 }
 async function deleteMfgAssembly(id){
   // On-hold assemblies have no stock effects to reverse — they're simply deleted.
