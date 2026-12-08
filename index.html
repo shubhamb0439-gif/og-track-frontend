@@ -737,6 +737,45 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 [data-theme="dark"] .inv-dup-chip.warn{background:#FF7B6B14;color:#FF7B6B;border-color:#FF7B6B55;}
 [data-theme="dark"] .inv-similar-hint{color:#F5B041;border-color:rgba(245,176,65,.45);background:rgba(245,176,65,.10);}
 @media(max-width:640px){ .inv-dup-items{grid-template-columns:1fr;} .inv-dup-meta{margin-left:0;} }
+/* Inventory → Merge Items modal */
+.inv-mg-top{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-bottom:12px;}
+.inv-mg-label{font-size:11px;font-weight:700;color:var(--g3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}
+.inv-mg-box{border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--g5);font-size:13px;overflow-wrap:anywhere;}
+.inv-mg-box .code{font-family:monospace;font-size:12px;color:var(--g3);}
+.inv-mg-pick{position:relative;}
+.inv-mg-pick input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;background:var(--white);color:var(--dark);}
+.inv-mg-opts{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:240px;overflow-y:auto;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;}
+.inv-mg-opts button{display:block;width:100%;text-align:left;background:none;border:none;padding:7px 9px;border-radius:6px;font:inherit;font-size:13px;color:var(--dark);cursor:pointer;}
+.inv-mg-opts button:hover,.inv-mg-opts button.active{background:var(--g5);}
+.inv-mg-opts .code{font-family:monospace;font-size:12px;color:var(--g3);margin-right:6px;}
+.inv-mg-swap{height:40px;white-space:nowrap;}
+.inv-mg-cmp{width:100%;border-collapse:collapse;font-size:13px;min-width:0;table-layout:fixed;margin-bottom:12px;}
+.inv-mg-cmp th,.inv-mg-cmp td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:normal;overflow-wrap:anywhere;background:none;color:inherit;font-size:12.5px;}
+.inv-mg-cmp th{font-weight:700;color:var(--g3);}
+.inv-mg-cmp tr.diff td{background:rgba(243,156,18,.12);}
+.inv-mg-cmp tr.diff td:first-child{font-weight:700;}
+.inv-mg-after{border:1px solid #27AE6066;background:#27AE6012;border-radius:8px;padding:10px 12px;margin-bottom:12px;display:flex;gap:18px;flex-wrap:wrap;font-size:13px;}
+.inv-mg-sec{font-weight:700;font-size:13px;margin:10px 0 6px;}
+.inv-mg-moves{display:flex;flex-wrap:wrap;gap:6px;}
+.inv-mg-moves span{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--g5);border:1px solid var(--border);}
+.inv-mg-line{font-size:12.5px;padding:6px 10px;border-radius:6px;margin-top:6px;}
+.inv-mg-line.warn{background:rgba(243,156,18,.12);color:#8A5A00;border:1px solid rgba(243,156,18,.45);}
+.inv-mg-line.info{background:rgba(41,128,185,.10);color:#1F618D;border:1px solid rgba(41,128,185,.35);}
+.inv-mg-line.err{background:#C0392B14;color:#C0392B;border:1px solid #C0392B55;}
+.inv-mg-confirm{margin-top:14px;padding:10px 12px;border:1px solid #C0392B55;border-radius:8px;font-size:13px;}
+.inv-mg-confirm input{margin-top:8px;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--white);color:var(--dark);}
+tr.inv-row-flash td{animation:invRowFlash 2.4s ease;}
+@keyframes invRowFlash{0%,40%{background:rgba(39,174,96,.22);}100%{background:transparent;}}
+[data-theme="dark"] .inv-mg-box{background:#2A2A2A;border-color:#3A3A3A;}
+[data-theme="dark"] .inv-mg-opts{background:#1E1E1E;border-color:#333;}
+[data-theme="dark"] .inv-mg-opts button{color:#F0F0F0;}
+[data-theme="dark"] .inv-mg-opts button:hover,[data-theme="dark"] .inv-mg-opts button.active{background:#2A2A2A;}
+[data-theme="dark"] .inv-mg-moves span{background:#2A2A2A;border-color:#3A3A3A;}
+[data-theme="dark"] .inv-mg-line.warn{color:#F5B041;}
+[data-theme="dark"] .inv-mg-line.info{color:#7FB3D5;}
+[data-theme="dark"] .inv-mg-line.err{color:#FF7B6B;border-color:#FF7B6B55;background:#FF7B6B14;}
+[data-theme="dark"] .inv-mg-cmp tr.diff td{background:rgba(245,176,65,.12);}
+@media(max-width:640px){ .inv-mg-top{grid-template-columns:1fr;} .inv-mg-swap{height:auto;} }
 .toast a.crm-toast-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
 .crm-legacy-note{font-size:12px;margin-top:4px;padding:6px 8px;border-radius:6px;color:#9A6206;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.45);}
 [data-theme="dark"] .crm-legacy-note{color:#F5B041;background:rgba(245,176,65,.10);border-color:rgba(245,176,65,.45);}
@@ -4042,6 +4081,36 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div id="inv-dup-list" class="inv-dup-list"></div>
     </div>
     <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('inv-dup-modal')">Close</button></div>
+  </div>
+</div>
+
+<!-- Inventory: Merge Items -->
+<div class="modal-overlay" id="inv-merge-modal">
+  <div class="modal" style="max-width:780px">
+    <div class="modal-header"><h2>Merge Items</h2><button class="modal-close" onclick="closeModal('inv-merge-modal')">×</button></div>
+    <div class="modal-body" style="max-height:75vh;overflow-y:auto">
+      <div class="inv-mg-top">
+        <div><div class="inv-mg-label">Merge this item</div><div class="inv-mg-box" id="inv-mg-source"></div></div>
+        <button type="button" class="btn btn-ghost inv-mg-swap" id="inv-mg-swap" onclick="invMergeSwap()" title="Switch which item is kept">⇄ Swap</button>
+        <div><div class="inv-mg-label">Into</div>
+          <div class="inv-mg-pick">
+            <input type="text" id="inv-mg-target-input" placeholder="Search item by code or name…" autocomplete="off"
+              oninput="invMergeSearch(this.value)" onfocus="invMergeSearch(this.value)" onkeydown="invMergePickKey(event)">
+            <div class="inv-mg-opts" id="inv-mg-opts" style="display:none"></div>
+          </div>
+        </div>
+      </div>
+      <div id="inv-mg-preview"></div>
+      <div class="inv-mg-confirm" id="inv-mg-confirm" style="display:none">
+        <div id="inv-mg-confirm-text"></div>
+        <input type="text" id="inv-mg-confirm-input" autocomplete="off" oninput="invMergeUpdateButton()">
+      </div>
+      <div id="inv-mg-error" class="mfg-form-error" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('inv-merge-modal')">Cancel</button>
+      <button class="btn btn-primary" id="inv-mg-btn" disabled onclick="invMergeConfirm()">Merge</button>
+    </div>
   </div>
 </div>
 
@@ -14085,6 +14154,7 @@ const INV_ICONS={
   chevronDown:`<svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><polyline points="5,7 9,11 13,7"/></svg>`,
   chevronRight:`<svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><polyline points="7,5 11,9 7,13"/></svg>`,
 };
+INV_ICONS.merge=`<svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="14.5" r="1.8"/><circle cx="13.5" cy="9" r="1.8"/><path d="M4.5 5.3v7.4M4.5 7.5c0 1.5 1.5 1.5 3 1.5h4.2"/></svg>`;
 function invIconBtn(icon,title,onclick,extraStyle){
   return `<button title="${esc(title)}" onclick="${onclick}" style="background:none;border:none;cursor:pointer;padding:5px;border-radius:6px;color:var(--g3);display:inline-flex;align-items:center;justify-content:center;${extraStyle||''}" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='none'">${INV_ICONS[icon]}</button>`;
 }
@@ -14295,7 +14365,7 @@ function invItemsTableHtml(){
     ? `<tr><td colspan="8" class="empty-state">${invItems.length?'No items match your filters.':'No items yet.'}</td></tr>`
     : list.map(i=>{
         const isOpen=invExpandedItems.has(i.id);
-        const mainRow=`<tr>
+        const mainRow=`<tr data-item-id="${esc(String(i.id))}">
           <td>
             <div style="display:flex;align-items:center;gap:4px;margin-left:-6px">
               <button onclick="toggleInvItemExpand('${i.id}')" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;appearance:none;-webkit-appearance:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
@@ -14313,6 +14383,7 @@ function invItemsTableHtml(){
           <td>
             ${invIconBtn('cart','New Purchase',`openInvPoModal('${i.id}')`,'color:#27AE60')}
             ${invIconBtn('edit','Edit',`openInvItemModal('${i.id}')`)}
+            ${invCanMergeItems()?invIconBtn('merge','Merge into another item',`openMergeItemsModal('${i.id}')`,'color:#8E44AD'):''}
             ${invIconBtn('delete','Delete',`deleteInvItem('${i.id}')`,'color:var(--red)')}
           </td>
         </tr>`;
@@ -14589,13 +14660,13 @@ function invDupItemHtml(it){
 }
 function invDupPairHtml(p){
   const c=invDupConf(p);
-  const canMerge=typeof window.openInvMergeItemsModal==='function';
+  const canMerge=typeof window.openInvMergeItemsModal==='function'&&invCanMergeItems();
   const reasons=(p.reasons||[]).filter(r=>r&&r.message);
   return `<div class="inv-dup-pair" data-dup-key="${esc(invDupKey(p))}">
     <div class="inv-dup-head">
       <span class="inv-dup-conf ${c}">${c.charAt(0).toUpperCase()+c.slice(1)}</span>
       <div class="acts">
-        <button type="button" class="btn-sm btn-primary" onclick="invDupMerge(this)" ${canMerge?'':'disabled title="Merging items isn\'t available in this app yet"'}>Merge</button>
+        <button type="button" class="btn-sm btn-primary" onclick="invDupMerge(this)" ${canMerge?'':`disabled title="${typeof window.openInvMergeItemsModal!=='function'?'Merging items isn\'t available in this app yet':'You don\'t have permission to merge items'}"`}>Merge</button>
         <button type="button" class="btn-sm btn-ghost" onclick="invDupDismiss(this)">Not duplicates</button>
       </div>
     </div>
@@ -14679,6 +14750,185 @@ function invDupShowUndoToast(removed,body){
     }catch(e){ showToast(e.message,'error'); }
   });
   document.getElementById('toasts').appendChild(t);
+}
+
+// ── Merge Items ──
+// GET /inventory/items/:sourceId/merge-preview?into=:targetId → comparison, after, moves, warnings, clashes, blockingErrors, canMerge
+// POST /inventory/items/:sourceId/merge {intoItemId, confirm:true} → {merged, target, stockAfterMerge, ...}
+// Same people who manage Inventory (Purchases): superadmin, manager, custom role with Inventory.
+function invCanMergeItems(){ return invCanEditPurchases(); }
+let invMerge={sourceId:null,targetId:null,preview:null,loading:false,seq:0,saving:false,opts:[],active:-1};
+function invMergeItem(id){ return id?invItems.find(i=>String(i.id)===String(id)):null; }
+function invMergeLabel(it){ return it?[it.itemCode,it.name].filter(Boolean).join(' – '):''; }
+function openMergeItemsModal(sourceId,targetId){
+  if(!invCanMergeItems()){ showToast('You don\'t have permission to merge items','error'); return; }
+  invMerge={sourceId:sourceId?String(sourceId):null,targetId:targetId?String(targetId):null,preview:null,loading:false,seq:invMerge.seq+1,saving:false,opts:[],active:-1};
+  document.getElementById('inv-mg-target-input').value='';
+  document.getElementById('inv-mg-confirm-input').value='';
+  document.getElementById('inv-mg-opts').style.display='none';
+  mfgShowFormError('inv-mg-error','');
+  document.getElementById('inv-merge-modal').classList.add('open');
+  invMergeRenderTop();
+  invMergeLoadPreview();
+}
+window.openInvMergeItemsModal=openMergeItemsModal; // used by the duplicates panel
+function invMergeRenderTop(){
+  const src=invMergeItem(invMerge.sourceId)||(invMerge.preview&&invMerge.preview.source);
+  document.getElementById('inv-mg-source').innerHTML=src
+    ?`<div class="code">${esc(src.itemCode||'—')}</div><div style="font-weight:600">${esc(src.name||'')}</div>`
+    :'<span style="color:var(--g3)">—</span>';
+  const tgt=invMergeItem(invMerge.targetId)||(invMerge.preview&&invMerge.preview.target);
+  const inp=document.getElementById('inv-mg-target-input');
+  if(document.activeElement!==inp) inp.value=tgt?invMergeLabel(tgt):'';
+  document.getElementById('inv-mg-swap').disabled=!(invMerge.sourceId&&invMerge.targetId)||invMerge.saving;
+}
+function invMergeSearch(v){
+  const q=String(v||'').trim().toLowerCase();
+  const el=document.getElementById('inv-mg-opts');
+  const list=invItems.filter(i=>String(i.id)!==invMerge.sourceId&&(!q||[i.itemCode,i.name,i.displayName].filter(Boolean).join(' ').toLowerCase().includes(q))).slice(0,50);
+  invMerge.opts=list; invMerge.active=list.length?0:-1;
+  el.innerHTML=list.length
+    ?list.map((i,n)=>`<button type="button" class="${n===0?'active':''}" onmousedown="event.preventDefault();invMergePickTarget('${esc(String(i.id))}')"><span class="code">${esc(i.itemCode||'—')}</span>${esc(i.name||'')}</button>`).join('')
+    :'<div style="padding:8px 10px;font-size:12.5px;color:var(--g3)">No matching items</div>';
+  el.style.display='';
+}
+function invMergePickKey(e){
+  const el=document.getElementById('inv-mg-opts');
+  if(e.key==='Escape'){ el.style.display='none'; return; }
+  if(!invMerge.opts.length) return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    invMerge.active=(invMerge.active+(e.key==='ArrowDown'?1:-1)+invMerge.opts.length)%invMerge.opts.length;
+    el.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===invMerge.active));
+  }else if(e.key==='Enter'&&invMerge.active>=0){ e.preventDefault(); invMergePickTarget(String(invMerge.opts[invMerge.active].id)); }
+}
+document.addEventListener('click',e=>{ const el=document.getElementById('inv-mg-opts'); if(el&&!e.target.closest('.inv-mg-pick')) el.style.display='none'; });
+function invMergePickTarget(id){
+  invMerge.targetId=String(id);
+  document.getElementById('inv-mg-opts').style.display='none';
+  const inp=document.getElementById('inv-mg-target-input'); inp.blur();
+  invMergeRenderTop();
+  invMergeLoadPreview();
+}
+function invMergeSwap(){
+  if(!(invMerge.sourceId&&invMerge.targetId)||invMerge.saving) return;
+  [invMerge.sourceId,invMerge.targetId]=[invMerge.targetId,invMerge.sourceId];
+  document.getElementById('inv-mg-confirm-input').value='';
+  invMergeRenderTop();
+  invMergeLoadPreview();
+}
+async function invMergeLoadPreview(){
+  const seq=++invMerge.seq;
+  invMerge.preview=null;
+  mfgShowFormError('inv-mg-error','');
+  const pv=document.getElementById('inv-mg-preview');
+  if(!(invMerge.sourceId&&invMerge.targetId)){
+    pv.innerHTML='<div style="font-size:13px;color:var(--g3)">Choose the item to keep under "Into" to see what the merge will do.</div>';
+    invMergeUpdateButton(); return;
+  }
+  invMerge.loading=true; invMergeUpdateButton();
+  pv.innerHTML='<div class="loading">Loading merge preview…</div>';
+  try{
+    const r=await fetch(`/api/inventory/items/${encodeURIComponent(invMerge.sourceId)}/merge-preview?into=${encodeURIComponent(invMerge.targetId)}`);
+    const d=await r.json().catch(()=>({}));
+    if(seq!==invMerge.seq) return;
+    if(!r.ok) throw new Error(d.error||`Could not load the merge preview (HTTP ${r.status})`);
+    invMerge.preview=d;
+    pv.innerHTML=invMergePreviewHtml(d);
+  }catch(e){
+    if(seq!==invMerge.seq) return;
+    pv.innerHTML='';
+    mfgShowFormError('inv-mg-error',e.message);
+  }finally{
+    if(seq===invMerge.seq){ invMerge.loading=false; invMergeRenderTop(); invMergeUpdateButton(); }
+  }
+}
+function invMergeMsgs(list){ return (list||[]).map(x=>typeof x==='string'?x:(x&&(x.message||x.error||x.code))||'').filter(Boolean); }
+function invMergeMoney(v){ return v==null||v===''||!isFinite(Number(v))?'—':'₹'+Number(v).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+function invMergePreviewHtml(d){
+  const s=d.source||{}, t=d.target||{};
+  const yn=v=>v?'Yes':'No';
+  const rows=[['Code',s.itemCode,t.itemCode],['Name',s.name,t.name],['Group',s.itemGroup,t.itemGroup],['Class',s.itemClass,t.itemClass],['Unit',s.unit,t.unit],
+    ['Stock',s.stock,t.stock],['Sold',s.stockSold,t.stockSold],['Avg cost',invMergeMoney(s.avgCost),invMergeMoney(t.avgCost)],['Serial-tracked',yn(s.serialTracked),yn(t.serialTracked)]];
+  const val=v=>v==null||v===''?'—':String(v);
+  const after=d.after||{};
+  const aStock=after.stock!=null?after.stock:d.stockAfterMerge;
+  const aAvg=after.avgCost!=null?after.avgCost:d.avgCostAfterMerge;
+  const moves=(d.moves||[]).filter(m=>Number(m.count)>0);
+  const blocking=invMergeMsgs(d.blockingErrors);
+  return `
+    <table class="inv-mg-cmp">
+      <colgroup><col style="width:24%"><col><col></colgroup>
+      <thead><tr><th></th><th>Merge this item (removed)</th><th>Into (kept)</th></tr></thead>
+      <tbody>${rows.map(([k,a,b])=>`<tr class="${val(a)!==val(b)&&k!=='Code'?'diff':''}"><td>${k}</td><td>${esc(val(a))}</td><td>${esc(val(b))}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="inv-mg-after">
+      <div><span style="color:var(--g3)">After merge — Stock:</span> <strong>${esc(val(aStock))}</strong>${t.unit?' '+esc(t.unit):''}</div>
+      <div><span style="color:var(--g3)">Sold:</span> ${esc(val(after.stockSold))}</div>
+      <div><span style="color:var(--g3)">Avg cost:</span> ${esc(invMergeMoney(aAvg))}</div>
+    </div>
+    <div class="inv-mg-sec">What will be moved</div>
+    ${moves.length?`<div class="inv-mg-moves">${moves.map(m=>`<span>${esc(m.label||m.key)}: ${esc(String(m.count))}</span>`).join('')}</div>`:'<div style="font-size:12.5px;color:var(--g3)">No history to move.</div>'}
+    ${invMergeMsgs(d.warnings).map(m=>`<div class="inv-mg-line warn">${esc(m)}</div>`).join('')}
+    ${invMergeMsgs(d.clashes).map(m=>`<div class="inv-mg-line info">${esc(m)}</div>`).join('')}
+    ${blocking.map(m=>`<div class="inv-mg-line err">${esc(m)}</div>`).join('')}`;
+}
+function invMergeConfirmCode(){
+  const s=(invMerge.preview&&invMerge.preview.source)||invMergeItem(invMerge.sourceId)||{};
+  return String(s.itemCode||s.name||'').trim();
+}
+function invMergeUpdateButton(){
+  const btn=document.getElementById('inv-mg-btn'); if(!btn) return;
+  const p=invMerge.preview;
+  const conf=document.getElementById('inv-mg-confirm');
+  if(!p){ btn.disabled=true; btn.title=invMerge.loading?'Loading preview…':'Choose both items first'; conf.style.display='none'; return; }
+  const s=p.source||{}, t=p.target||{};
+  const code=invMergeConfirmCode();
+  document.getElementById('inv-mg-confirm-text').innerHTML=`This can't be undone. <strong>${esc(s.itemCode||s.name||'')}</strong> will be removed and all its history moved to <strong>${esc(t.itemCode||t.name||'')}</strong>.<br><span style="font-size:12px;color:var(--g3)">Type <strong>${esc(code)}</strong> to confirm.</span>`;
+  document.getElementById('inv-mg-confirm-input').placeholder=code;
+  conf.style.display=p.canMerge===false?'none':'';
+  if(p.canMerge===false){ btn.disabled=true; btn.title=invMergeMsgs(p.blockingErrors).join('\n')||'These items can\'t be merged'; return; }
+  const typed=document.getElementById('inv-mg-confirm-input').value.trim();
+  const okTyped=!!code&&typed===code;
+  btn.disabled=!okTyped||invMerge.saving;
+  btn.title=okTyped?'':`Type ${code} to confirm`;
+}
+async function invMergeConfirm(){
+  const p=invMerge.preview; if(!p||invMerge.saving) return;
+  invMergeUpdateButton(); const btn=document.getElementById('inv-mg-btn'); if(btn.disabled) return;
+  const sourceId=invMerge.sourceId, targetId=invMerge.targetId;
+  invMerge.saving=true; btn.disabled=true; btn.textContent='Merging…';
+  mfgShowFormError('inv-mg-error','');
+  try{
+    const r=await fetch(`/api/inventory/items/${encodeURIComponent(sourceId)}/merge`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intoItemId:targetId,confirm:true})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.merged===false) throw new Error(d.error||invMergeMsgs(d.blockingErrors).join(' ')||`Could not merge the items (HTTP ${r.status})`);
+    const stockNow=d.stockAfterMerge!=null?d.stockAfterMerge:(d.target&&d.target.stock);
+    closeModal('inv-merge-modal');
+    showToast(`Items merged ✓ — stock is now ${stockNow!=null?stockNow:'updated'}`,'success');
+    invMergeApplyResult(sourceId,targetId,d.target);
+  }catch(e){ mfgShowFormError('inv-mg-error',e.message); }
+  finally{ invMerge.saving=false; btn.textContent='Merge'; invMergeUpdateButton(); invMergeRenderTop(); }
+}
+// Local update right away (row removed / target replaced + highlighted), then a background refresh.
+function invMergeApplyResult(sourceId,targetId,target){
+  invItems=invItems.filter(i=>String(i.id)!==String(sourceId));
+  if(target&&target.id!=null){
+    const k=invItems.findIndex(i=>String(i.id)===String(target.id));
+    if(k>=0) invItems[k]={...invItems[k],...target}; else invItems.push(target);
+  }
+  delete invItemHistoryCache[sourceId]; delete invItemHistoryCache[targetId];
+  if(typeof invExpandedItems!=='undefined') invExpandedItems.delete(sourceId);
+  if(typeof invDupOnItemsMerged==='function') invDupOnItemsMerged(targetId,sourceId);
+  const flashUntil=Date.now()+2400;
+  const flash=()=>{ const tr=document.querySelector(`#inv-items-tbody tr[data-item-id="${(window.CSS&&CSS.escape)?CSS.escape(String(targetId)):String(targetId)}"]`); if(tr){ tr.classList.remove('inv-row-flash'); void tr.offsetWidth; tr.classList.add('inv-row-flash'); } };
+  if(currentView==='inv_items'){ invItemsRerenderTableOnly(); flash(); }
+  // Purchases / BOMs / assemblies point at the kept item now — reload what's loaded.
+  Promise.all([loadInvData(),(typeof mfgLoaded!=='undefined'&&mfgLoaded)?loadMfgData():null]).then(()=>{
+    if(currentView!=='inv_items') return;
+    renderInvItems();
+    if(Date.now()<flashUntil) flash();
+  }).catch(()=>{});
 }
 
 // ── "Looks similar to …" hints (Add / Edit Item modal, Items import preview) ──
