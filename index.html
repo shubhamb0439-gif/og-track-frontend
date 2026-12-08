@@ -18170,7 +18170,7 @@ function mfgAsmCardHtml(l){
       <input type="number" id="mfg-ac-qty-${id}" min="0" step="any" value="${esc(mfgFmtQty(l.quantityPerUnit))}"
         class="${Number(l.quantityPerUnit)>0?'':'bad'}"
         oninput="mfgAsmCompQtyInput('${id}',this)" onchange="mfgAsmCompQtyCommit('${id}',this)">
-      ${mfgAsmEdit&&!l.added?'':`<button type="button" class="mfg-ac-x" title="Remove from this build (the BOM is not changed)" onclick="mfgAsmCompRemove('${id}')">×</button>`}
+      <button type="button" class="mfg-ac-x" title="Remove from this build (the BOM is not changed)" onclick="mfgAsmCompRemove('${id}')">×</button>
     </div>
     <div id="mfg-ac-stock-${id}">${mfgAsmCardStockHtml(l.componentItemId)}</div>
   </div>`;
@@ -18506,8 +18506,9 @@ async function saveMfgAssembly(){
 
 // ── Edit Assembly: the Create form in edit mode ─────────────────────────────
 // PATCH /assemblies/:id takes name, assemblyDate, notes, customerPoNumber,
-// bomId, quantityBuilt, componentOverrides (only components that differ from
-// the BOM), componentSerials and serialNumbers. Once any unit is sold only
+// bomId, quantityBuilt, componentOverrides (the FULL component list — it
+// replaces the BOM's lines for this build; [] = back to the BOM), componentSerials
+// and serialNumbers. Once any unit is sold only
 // name / date / notes can change, and Quantity can only go down to the sold count.
 let mfgAsmEdit=null; // {id, onHold, locked, soldCount, orig:{...}, bomLines}
 function mfgAsmApplyLock(){
@@ -18529,12 +18530,6 @@ function mfgAsmUpdateLockedQtyHint(){
 }
 function mfgAsmCompKey(lines){
   return JSON.stringify((lines||[]).map(l=>[l.componentItemId,Number(l.quantityPerUnit)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
-}
-// Components that differ from the BOM (changed quantity, or added for this assembly).
-function mfgAsmCompDiffPayload(){
-  const bom={}; (mfgAsmComp.original||[]).forEach(l=>{ bom[l.componentItemId]=Number(l.quantityPerUnit); });
-  return mfgAsmComp.lines.filter(l=>!(l.componentItemId in bom)||Number(l.quantityPerUnit)!==bom[l.componentItemId])
-    .map(l=>({componentItemId:l.componentItemId,quantityPerUnit:Number(l.quantityPerUnit)}));
 }
 function mfgAsmEditStructChanged(){
   const ed=mfgAsmEdit; if(!ed) return false;
@@ -18675,7 +18670,9 @@ async function saveMfgAssemblyEdit(){
     if(bomChanged) payload.bomId=bomId;
     if(qtyChanged) payload.quantityBuilt=qty;
     if(po!==ed.orig.po) payload.customerPoNumber=po;
-    if(compChanged) payload.componentOverrides=mfgAsmCompDiffPayload();
+    // componentOverrides replaces the whole list, so send every current row
+    // (same builder as Create); [] when it matches the BOM again → BOM lines.
+    if(compChanged) payload.componentOverrides=mfgAsmCompEdited()?mfgAsmCompPayload():[];
     const cs=mfgAsmComponentSerialValues();
     if(bomChanged||qtyChanged||compChanged||JSON.stringify(cs)!==ed.orig.compSerials) payload.componentSerials=cs;
     const us=mfgAsmUnitSerialValues();
