@@ -659,8 +659,8 @@ tr:hover td{background:#fafafa;}tr[onclick]{cursor:pointer;}tr[onclick]:hover td
 .inv-il-head .r,.inv-il-sub{text-align:right;}
 .inv-il-row{padding:6px 0;border-top:1px solid var(--border);}
 .inv-il-row:first-child{border-top:none;}
-.inv-il-row input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:var(--white);color:var(--dark);font-family:inherit;box-sizing:border-box;min-height:38px;}
-.inv-il-row input[type=number]:focus{outline:none;border-color:var(--red);}
+.inv-il-row input[type=number],.inv-il-row input.money-input{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:var(--white);color:var(--dark);font-family:inherit;box-sizing:border-box;min-height:38px;}
+.inv-il-row input[type=number]:focus,.inv-il-row input.money-input:focus{outline:none;border-color:var(--red);}
 .inv-il-sub{padding-top:10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .inv-il-sub.avg{color:var(--g3);font-style:italic;}
 .inv-il-rm{width:28px;height:38px;border:none;background:none;color:var(--g3);font-size:20px;line-height:1;cursor:pointer;border-radius:6px;padding:0;}
@@ -786,7 +786,7 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 [data-theme="dark"] .inv-io-menu button{color:#F0F0F0;}
 [data-theme="dark"] .inv-io-menu button:hover,[data-theme="dark"] .inv-io-menu button:focus{background:#3A3A3A;}
 .inv-il-total{display:flex;justify-content:space-between;align-items:center;background:var(--g5);border-radius:8px;padding:10px 14px;margin-top:8px;font-size:14px;}
-[data-theme="dark"] .inv-il-row input[type=number]{background:#2A2A2A;border-color:#333;color:#F0F0F0;}
+[data-theme="dark"] .inv-il-row input[type=number],[data-theme="dark"] .inv-il-row input.money-input{background:#2A2A2A;border-color:#333;color:#F0F0F0;}
 [data-theme="dark"] .inv-il-err,[data-theme="dark"] #inv-inward-error{color:#FF8A7A;}
 @media (max-width:600px){
   /* Phones: the shared fields stack and leave too little room for a separate
@@ -3154,6 +3154,8 @@ input[type=number]::-webkit-outer-spin-button,
 input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
 input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 </style>
+<!-- Money inputs (class "money-input"): comma grouping while typing; read with moneyParse(). -->
+<script src="/js/og-money-input.js"></script>
 <script>
 (function(){
   if(window.__ogNumberWheelGuard) return;
@@ -3802,7 +3804,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <option value="Electricity"><option value="Rent"><option value="Repairs"><option value="Salaries"><option value="Transport"><option value="Miscellaneous">
           </datalist>
         </div>
-        <div class="form-group"><label>Amount (₹) *</label><input type="number" id="se-amount" min="0" step="0.01" placeholder="0"></div>
+        <div class="form-group"><label>Amount (₹) *</label><input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="se-amount" placeholder="0"></div>
       </div>
       <div class="form-row full"><div class="form-group"><label>Expense Date</label><input type="date" id="se-date"></div></div>
       <div class="form-row full"><div class="form-group"><label>Description</label><textarea id="se-description" placeholder="Optional notes"></textarea></div></div>
@@ -3881,9 +3883,9 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div class="form-group"><label>Assigned To</label><select id="crm-f-assigned"><option value="">— Unassigned —</option></select></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Estimated Value (₹)</label><input type="number" id="crm-f-estvalue" placeholder="80000"></div>
+        <div class="form-group"><label>Estimated Value (₹)</label><input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="crm-f-estvalue" placeholder="80,000"></div>
       </div>
-      <div class="form-row full" id="crm-f-ltv-row" style="display:none"><div class="form-group"><label>Lifetime Value (₹)</label><input type="number" id="crm-f-ltv" min="0" placeholder="0">
+      <div class="form-row full" id="crm-f-ltv-row" style="display:none"><div class="form-group"><label>Lifetime Value (₹)</label><input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="crm-f-ltv" placeholder="0">
         <div style="font-size:12px;color:var(--g3);margin-top:4px">Starting value only — this updates automatically as sales are recorded for this customer.</div>
       </div></div>
       <div class="form-row full" id="crm-f-address-row" style="display:none"><div class="form-group"><label>Address</label><textarea id="crm-f-address" placeholder="Street, City, State, PIN"></textarea></div></div>
@@ -4359,7 +4361,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div>
       <div class="form-row">
         <div class="form-group"><label>Link to Customer PO (optional)</label><select id="sale-po"><option value="">— None —</option></select></div>
-        <div class="form-group"><label>Tax (₹)</label><input type="number" id="sale-tax" min="0" step="0.01" value="0" oninput="renderSaleLineItems()"></div>
+        <div class="form-group"><label>Tax (₹)</label><input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="sale-tax" value="0" oninput="renderSaleLineItems()"></div>
       </div>
       <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="sale-notes"></textarea></div></div>
 
@@ -4525,7 +4527,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <option value="£">£ GBP</option>
           </select>
         </div>
-        <div class="form-group"><label>Amount *</label><input id="subtm-amount" type="number" min="0" placeholder="e.g. 1999" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;outline:none;background:var(--white)"></div>
+        <div class="form-group"><label>Amount *</label><input id="subtm-amount" type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#subtm-currency" placeholder="e.g. 1,999" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;outline:none;background:var(--white)"></div>
         <div class="form-group"><label>Billing Cycle</label>
           <select id="subtm-cycle" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;outline:none;background:var(--white)">
             <option value="monthly">Monthly</option>
@@ -10838,7 +10840,7 @@ async function saveSubTicket(){
   const purpose=document.getElementById('subtm-purpose').value.trim();
   if(!name||!amount||!purpose){showToast('Name, amount, and purpose are required','alert');return;}
   const payload={
-    name, amount:parseFloat(amount),
+    name, amount:moneyParse(amount),
     currency:document.getElementById('subtm-currency').value,
     billingCycle:document.getElementById('subtm-cycle').value,
     category:document.getElementById('subtm-category').value,
@@ -13233,7 +13235,7 @@ async function saveCrmLead(){
     source: document.getElementById('crm-f-source').value.trim()||null,
     status: document.getElementById('crm-f-status').value||undefined,
     assignedTo: document.getElementById('crm-f-assigned').value||null,
-    estimatedValue: document.getElementById('crm-f-estvalue').value ? Number(document.getElementById('crm-f-estvalue').value) : null,
+    estimatedValue: document.getElementById('crm-f-estvalue').value ? moneyParse(document.getElementById('crm-f-estvalue').value) : null,
     notes: document.getElementById('crm-f-notes').value.trim()||null,
   };
   try{
@@ -13353,7 +13355,7 @@ async function saveCrmContact(){
       source: document.getElementById('crm-f-source').value.trim()||null,
       status: document.getElementById('crm-f-status').value||undefined,
       assignedTo: document.getElementById('crm-f-assigned').value||null,
-      estimatedValue: document.getElementById('crm-f-estvalue').value ? Number(document.getElementById('crm-f-estvalue').value) : null,
+      estimatedValue: document.getElementById('crm-f-estvalue').value ? moneyParse(document.getElementById('crm-f-estvalue').value) : null,
       notes: document.getElementById('crm-f-notes').value.trim()||null,
     };
     try{
@@ -13383,7 +13385,7 @@ async function saveCrmContact(){
       status: document.getElementById('crm-f-status').value||undefined,
       assignedTo: document.getElementById('crm-f-assigned').value||null,
       billingAddress: document.getElementById('crm-f-address').value.trim()||null,
-      lifetimeValue: document.getElementById('crm-f-ltv').value ? Number(document.getElementById('crm-f-ltv').value) : undefined,
+      lifetimeValue: document.getElementById('crm-f-ltv').value ? moneyParse(document.getElementById('crm-f-ltv').value) : undefined,
       notes: document.getElementById('crm-f-notes').value.trim()||null,
     };
     try{
@@ -13405,7 +13407,7 @@ async function saveCrmContact(){
       source: document.getElementById('crm-f-source').value.trim()||null,
       status: document.getElementById('crm-f-status').value||undefined,
       assignedTo: document.getElementById('crm-f-assigned').value||null,
-      estimatedValue: document.getElementById('crm-f-estvalue').value ? Number(document.getElementById('crm-f-estvalue').value) : null,
+      estimatedValue: document.getElementById('crm-f-estvalue').value ? moneyParse(document.getElementById('crm-f-estvalue').value) : null,
       notes: document.getElementById('crm-f-notes').value.trim()||null,
     };
     try{
@@ -13431,7 +13433,7 @@ async function saveCrmContact(){
       status: document.getElementById('crm-f-status').value||undefined,
       assignedTo: document.getElementById('crm-f-assigned').value||null,
       billingAddress: document.getElementById('crm-f-address').value.trim()||null,
-      lifetimeValue: document.getElementById('crm-f-ltv').value ? Number(document.getElementById('crm-f-ltv').value) : undefined,
+      lifetimeValue: document.getElementById('crm-f-ltv').value ? moneyParse(document.getElementById('crm-f-ltv').value) : undefined,
       notes: document.getElementById('crm-f-notes').value.trim()||null,
     };
     try{
@@ -13563,7 +13565,7 @@ function addCrmPoLine(line){
         <input type="number" id="crm-po-line-qty-${idx}" value="${esc(String(qty))}" min="${fulfilled>0?fulfilled:1}" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px">
         ${fulfilled>0?`<div style="font-size:11px;color:var(--g3);margin-top:3px">Fulfilled: ${fulfilled}</div>`:''}</div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Unit Price</label>
-        <input type="number" id="crm-po-line-price-${idx}" value="${esc(String(price))}" min="0" step="0.01" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="crm-po-line-price-${idx}" value="${esc(String(price))}" oninput="crmUpdatePoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Subtotal</label>
         <div id="crm-po-line-subtotal-${idx}" style="padding:6px;background:var(--g5);border-radius:6px;font-weight:600">₹0.00</div></div>
     </div>`;
@@ -13577,7 +13579,7 @@ function crmUpdatePoTotal(){
   document.querySelectorAll('#crm-po-lines > div').forEach(row=>{
     const idx=row.id.split('-').pop();
     const qty=Number(document.getElementById(`crm-po-line-qty-${idx}`)?.value||0);
-    const price=Number(document.getElementById(`crm-po-line-price-${idx}`)?.value||0);
+    const price=moneyParse(document.getElementById(`crm-po-line-price-${idx}`)?.value);
     const subtotal=qty*price;
     total+=subtotal;
     const subEl=document.getElementById(`crm-po-line-subtotal-${idx}`);
@@ -13596,7 +13598,7 @@ async function saveCrmPo(){
     const idx=row.id.split('-').pop();
     const bomId=document.getElementById(`crm-po-line-bom-${idx}`)?.value;
     const assemblyQuantity=Number(document.getElementById(`crm-po-line-qty-${idx}`)?.value||0);
-    const unitPrice=Number(document.getElementById(`crm-po-line-price-${idx}`)?.value||0);
+    const unitPrice=moneyParse(document.getElementById(`crm-po-line-price-${idx}`)?.value);
     if(bomId&&assemblyQuantity>0) items.push({bomId,assemblyQuantity,unitPrice});
   });
   if(!items.length){ showToast('Add at least one BOM line','error'); return; }
@@ -13850,7 +13852,7 @@ async function saveCrmPoEdit(){
     const bomId=document.getElementById(`crm-po-line-bom-${idx}`)?.value;
     const qtyRaw=document.getElementById(`crm-po-line-qty-${idx}`)?.value;
     const assemblyQuantity=Number(qtyRaw||0);
-    const unitPrice=Number(document.getElementById(`crm-po-line-price-${idx}`)?.value||0);
+    const unitPrice=moneyParse(document.getElementById(`crm-po-line-price-${idx}`)?.value);
     const fulfilled=Number(row.dataset.fulfilled||0);
     if(!bomId){ crmPoShowError(`Line ${n+1}: choose a BOM.`); return; }
     if(!(assemblyQuantity>0)){ crmPoShowError(`Line ${n+1}: quantity must be greater than 0.`); return; }
@@ -14858,11 +14860,11 @@ function addInvPoLine(prefillItemId){
       <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Lead Time</label>
         <input type="number" id="inv-po-line-leadtime-${idx}" value="0" min="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Unit Cost *</label>
-        <input type="number" id="inv-po-line-cost-${idx}" value="0" min="0" step="0.01" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-po-currency" id="inv-po-line-cost-${idx}" value="0" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Freight Charges <span style="font-weight:400;text-transform:none">(optional)</span></label>
-        <input type="number" id="inv-po-line-freight-${idx}" value="0" min="0" step="0.01" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-po-currency" id="inv-po-line-freight-${idx}" value="0" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Import Charges <span style="font-weight:400;text-transform:none">(optional)</span></label>
-        <input type="number" id="inv-po-line-import-${idx}" value="0" min="0" step="0.01" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-po-currency" id="inv-po-line-import-${idx}" value="0" oninput="updateInvPoTotal()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Line Total</label>
         <div id="inv-po-line-total-${idx}" style="padding:6px;background:var(--g5);border-radius:6px;font-weight:600">₹0.00</div></div>
     </div>`;
@@ -14879,8 +14881,8 @@ function updateInvPoTotal(){
   document.querySelectorAll('#inv-po-lines > div').forEach(row=>{
     const idx=row.id.split('-').pop();
     const qty=Number(document.getElementById(`inv-po-line-qty-${idx}`)?.value||0);
-    const cost=Number(document.getElementById(`inv-po-line-cost-${idx}`)?.value||0);
-    const freight=Number(document.getElementById(`inv-po-line-freight-${idx}`)?.value||0);
+    const cost=moneyParse(document.getElementById(`inv-po-line-cost-${idx}`)?.value);
+    const freight=moneyParse(document.getElementById(`inv-po-line-freight-${idx}`)?.value);
     // Line total = Quantity × Unit Cost + Freight (flat per line, not per
     // unit). Import Charges are still saved but not included in the total.
     const lineTotal=(qty*cost)+freight;
@@ -14902,9 +14904,9 @@ async function saveInvPurchase(){
     const vendorItemCode=document.getElementById(`inv-po-line-vcode-${idx}`)?.value.trim()||undefined;
     const qty=Number(document.getElementById(`inv-po-line-qty-${idx}`)?.value||0);
     const leadTimeDays=Number(document.getElementById(`inv-po-line-leadtime-${idx}`)?.value||0)||undefined;
-    const cost=Number(document.getElementById(`inv-po-line-cost-${idx}`)?.value||0);
-    const freightCost=Number(document.getElementById(`inv-po-line-freight-${idx}`)?.value||0)||undefined;
-    const importCharges=Number(document.getElementById(`inv-po-line-import-${idx}`)?.value||0)||undefined;
+    const cost=moneyParse(document.getElementById(`inv-po-line-cost-${idx}`)?.value);
+    const freightCost=moneyParse(document.getElementById(`inv-po-line-freight-${idx}`)?.value)||undefined;
+    const importCharges=moneyParse(document.getElementById(`inv-po-line-import-${idx}`)?.value)||undefined;
     if(itemId&&qty>0) lines.push({itemId,vendorItemCode,quantityOrdered:qty,unitCost:cost,leadTimeDays,freightCost,importCharges});
   });
   if(!lines.length){ showToast('Add at least one item with a quantity','error'); return; }
@@ -15731,9 +15733,9 @@ async function openInvPurchaseEditModal(id){
       <div class="inv-ep-recv-err" style="display:none;color:#C0392B;font-size:12px;margin:-4px 0 8px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Remaining</label><div class="inv-ep-line-remaining" style="padding:6px;background:var(--g5);border-radius:6px">${(l.quantityOrdered-l.quantityReceived).toFixed(2)}</div></div>
-        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Unit Cost</label><input type="number" class="inv-ep-line-cost" value="${l.unitCost}" min="0" step="0.01" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
-        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Freight Charges <span style="font-weight:400;text-transform:none">(optional)</span></label><input type="number" class="inv-ep-line-freight" value="${l.freightCost||0}" min="0" step="0.01" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
-        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Import Charges <span style="font-weight:400;text-transform:none">(optional)</span></label><input type="number" class="inv-ep-line-import" value="${l.importCharges||0}" min="0" step="0.01" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Unit Cost</label><input type="text" inputmode="decimal" autocomplete="off" class="inv-ep-line-cost money-input" data-money-currency="#inv-ep-currency" value="${l.unitCost}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Freight Charges <span style="font-weight:400;text-transform:none">(optional)</span></label><input type="text" inputmode="decimal" autocomplete="off" class="inv-ep-line-freight money-input" data-money-currency="#inv-ep-currency" value="${l.freightCost||0}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Import Charges <span style="font-weight:400;text-transform:none">(optional)</span></label><input type="text" inputmode="decimal" autocomplete="off" class="inv-ep-line-import money-input" data-money-currency="#inv-ep-currency" value="${l.importCharges||0}" oninput="invEpUpdateLineDerived(this)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
         <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Subtotal</label><div class="inv-ep-line-subtotal" style="padding:6px;background:var(--g5);border-radius:6px">${p.currency?p.currency+' ':'₹'}${(Number(l.quantityOrdered)*Number(l.unitCost)+Number(l.freightCost||0)).toFixed(2)}</div></div>
       </div>
       <div class="inv-ep-line-status-pill"></div>
@@ -15947,7 +15949,7 @@ function invEpUpdateLineDerived(inputEl){
   const ordered=Number(row.querySelector('.inv-ep-line-qty').value||0);
   const rv=invEpLineRecv(row);
   const received=Math.min(rv.total, ordered);
-  const cost=Number(row.querySelector('.inv-ep-line-cost').value||0);
+  const cost=moneyParse(row.querySelector('.inv-ep-line-cost').value);
   // Receive now: max = remaining; a fully received line can't receive more.
   const nowEl=row.querySelector('.inv-ep-line-recvnow');
   nowEl.max=rv.remaining;
@@ -15962,7 +15964,7 @@ function invEpUpdateLineDerived(inputEl){
   errEl.textContent=rv.error; errEl.style.display=rv.error?'block':'none';
   row.querySelector('.inv-ep-line-remaining').textContent=(ordered-received).toFixed(2);
   const _epCurrency=document.getElementById('inv-ep-currency').value;
-  const freight=Number(row.querySelector('.inv-ep-line-freight')?.value||0);
+  const freight=moneyParse(row.querySelector('.inv-ep-line-freight')?.value);
   row.querySelector('.inv-ep-line-subtotal').textContent=(_epCurrency?_epCurrency+' ':'₹')+(ordered*cost+freight).toFixed(2);
   const pill=row.querySelector('.inv-ep-line-status-pill');
   if(received<=0){
@@ -16035,11 +16037,11 @@ function addInvEpNewLine(){
       <div style="flex:1 1 80px"><label style="font-size:11px;color:var(--g3)">Lead Time</label>
         <input type="number" id="inv-ep-new-line-leadtime-${idx}" value="0" min="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Unit Cost *</label>
-        <input type="number" id="inv-ep-new-line-cost-${idx}" value="0" min="0" step="0.01" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-ep-currency" id="inv-ep-new-line-cost-${idx}" value="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Freight Charges <span style="font-weight:400;text-transform:none">(optional)</span></label>
-        <input type="number" id="inv-ep-new-line-freight-${idx}" value="0" min="0" step="0.01" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-ep-currency" id="inv-ep-new-line-freight-${idx}" value="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1 1 90px"><label style="font-size:11px;color:var(--g3)">Import Charges <span style="font-weight:400;text-transform:none">(optional)</span></label>
-        <input type="number" id="inv-ep-new-line-import-${idx}" value="0" min="0" step="0.01" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" data-money-currency="#inv-ep-currency" id="inv-ep-new-line-import-${idx}" value="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
     </div>`;
   document.getElementById('inv-ep-new-items').appendChild(row);
 }
@@ -16102,9 +16104,9 @@ async function saveInvPurchaseEdit(){
       const qty=Number(document.getElementById(`inv-ep-new-line-qty-${idx}`)?.value||0);
       const vendorItemCode=document.getElementById(`inv-ep-new-line-vcode-${idx}`)?.value.trim()||undefined;
       const leadTimeDays=Number(document.getElementById(`inv-ep-new-line-leadtime-${idx}`)?.value||0)||undefined;
-      const cost=Number(document.getElementById(`inv-ep-new-line-cost-${idx}`)?.value||0);
-      const freightCost=Number(document.getElementById(`inv-ep-new-line-freight-${idx}`)?.value||0)||undefined;
-      const importCharges=Number(document.getElementById(`inv-ep-new-line-import-${idx}`)?.value||0)||undefined;
+      const cost=moneyParse(document.getElementById(`inv-ep-new-line-cost-${idx}`)?.value);
+      const freightCost=moneyParse(document.getElementById(`inv-ep-new-line-freight-${idx}`)?.value)||undefined;
+      const importCharges=moneyParse(document.getElementById(`inv-ep-new-line-import-${idx}`)?.value)||undefined;
       if(itemId&&qty>0) newLines.push({itemId,quantityOrdered:qty,unitCost:cost,vendorItemCode,leadTimeDays,freightCost,importCharges});
     });
     if(newLines.length){
@@ -16118,10 +16120,10 @@ async function saveInvPurchaseEdit(){
       const lineId=row.dataset.lineId;
       const ordered=Number(row.dataset.ordered);
       const qty=Number(row.querySelector('.inv-ep-line-qty').value||ordered);
-      const cost=Number(row.querySelector('.inv-ep-line-cost').value||0);
+      const cost=moneyParse(row.querySelector('.inv-ep-line-cost').value);
       const leadTimeDays=Number(row.querySelector('.inv-ep-line-leadtime')?.value||0);
-      const freightCost=Number(row.querySelector('.inv-ep-line-freight')?.value||0);
-      const importCharges=Number(row.querySelector('.inv-ep-line-import')?.value||0);
+      const freightCost=moneyParse(row.querySelector('.inv-ep-line-freight')?.value);
+      const importCharges=moneyParse(row.querySelector('.inv-ep-line-import')?.value);
       const vendorItemCode=row.querySelector('.inv-ep-line-vcode').value.trim()||null;
       lineUpdates.push({lineId,quantityOrdered:qty,unitCost:cost,vendorItemCode,leadTimeDays,freightCost,importCharges});
 
@@ -16462,7 +16464,7 @@ function invInwardLineHtml(n){
       </div>
     </div>
     <div><div class="inv-il-mlabel">Quantity *</div><input type="number" class="inv-il-qty" min="0.01" step="any" aria-label="Quantity" oninput="invInwardLineChanged(${n})"></div>
-    <div><div class="inv-il-mlabel">Unit Cost</div><input type="number" class="inv-il-cost" min="0" step="0.01" placeholder="Avg cost" aria-label="Unit cost" oninput="invInwardLineChanged(${n})"></div>
+    <div><div class="inv-il-mlabel">Unit Cost</div><input type="text" inputmode="decimal" autocomplete="off" class="inv-il-cost money-input" placeholder="Avg cost" aria-label="Unit cost" oninput="invInwardLineChanged(${n})"></div>
     <div class="inv-il-sub" title="Subtotal">—</div>
     <button type="button" class="inv-il-rm" title="Remove item" aria-label="Remove item" onclick="invInwardRemoveLine(${n})">×</button>
     <div class="inv-il-err" role="alert"></div>
@@ -16513,7 +16515,7 @@ function invInwardLineValues(row){
     itemId:row.querySelector('.inv-il-itemid').value,
     qtyEl, costEl, qtyRaw, costRaw,
     quantity:qtyRaw===''?null:Number(qtyRaw),
-    unitCost:costRaw===''?null:Number(costRaw),
+    unitCost:costRaw===''?null:moneyParse(costRaw),
     // Number inputs report "" for text that isn't a number; badInput flags it.
     costBad:costRaw===''&&!!(costEl.validity&&costEl.validity.badInput),
     qtyBad:qtyRaw===''&&!!(qtyEl.validity&&qtyEl.validity.badInput),
@@ -19365,7 +19367,7 @@ function removeSaleLineItem(idx){
 }
 function updateSaleLinePrice(idx,val){
   const li=salesLineItems[idx];
-  const v=Number(val)||0;
+  const v=moneyParse(val);
   if(v!==Number(li.unitPrice||0)) li.priceEdited=true;
   li.unitPrice = v;
   const note=document.getElementById(`sale-price-note-${idx}`);
@@ -19383,14 +19385,14 @@ function renderSaleLineItems(skipRebuildInputs){
           <tbody>${salesLineItems.map((li,idx)=>`<tr>
             <td>${esc(invItemName(li.productItemId))}</td>
             <td>${esc(li.serialNumber||'—')}</td>
-            <td><input type="number" min="0" step="0.01" value="${li.unitPrice}" class="sale-price-input" oninput="updateSaleLinePrice(${idx},this.value)"><div id="sale-price-note-${idx}">${salesPriceNoteHtml(li)}</div></td>
+            <td><input type="text" inputmode="decimal" autocomplete="off" value="${li.unitPrice}" class="sale-price-input money-input" oninput="updateSaleLinePrice(${idx},this.value)"><div id="sale-price-note-${idx}">${salesPriceNoteHtml(li)}</div></td>
             <td><button class="btn-sm btn-ghost" onclick="removeSaleLineItem(${idx})">✕</button></td>
           </tr>`).join('')}</tbody>
         </table>`;
   }
   const subtotal=salesLineItems.reduce((s,li)=>s+Number(li.unitPrice||0),0);
   const taxEl=document.getElementById('sale-tax');
-  const tax=Number(taxEl?.value||0);
+  const tax=moneyParse(taxEl?.value);
   const totalEl=document.getElementById('sale-total-preview');
   if(totalEl) totalEl.textContent = '₹'+(subtotal+tax).toLocaleString('en-IN',{maximumFractionDigits:2});
 }
@@ -19402,7 +19404,7 @@ async function saveSale(){
   const payload={
     customerId,
     saleDate: document.getElementById('sale-date').value || undefined,
-    tax: Number(document.getElementById('sale-tax').value||0),
+    tax: moneyParse(document.getElementById('sale-tax').value),
     notes: document.getElementById('sale-notes').value.trim()||null,
     customerPoId: document.getElementById('sale-po').value||undefined,
     items: salesLineItems.map(li=>({ assemblyUnitId:li.assemblyUnitId, unitPrice:li.unitPrice, quantity:1 })),
@@ -20343,7 +20345,7 @@ function addSitaraPoLine(){
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Quantity</label>
         <input type="number" id="sitara-po-line-qty-${idx}" value="1" min="1" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Unit Price</label>
-        <input type="number" id="sitara-po-line-price-${idx}" value="0" min="0" step="0.01" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="sitara-po-line-price-${idx}" value="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
     </div>`;
   document.getElementById('sitara-po-lines').appendChild(row);
 }
@@ -20355,7 +20357,7 @@ async function saveSitaraPo(){
     const idx=row.id.split('-').pop();
     const productId=document.getElementById(`sitara-po-line-product-${idx}`)?.value;
     const quantity=Number(document.getElementById(`sitara-po-line-qty-${idx}`)?.value||0);
-    const unitPrice=Number(document.getElementById(`sitara-po-line-price-${idx}`)?.value||0);
+    const unitPrice=moneyParse(document.getElementById(`sitara-po-line-price-${idx}`)?.value);
     if(productId&&quantity>0) items.push({productId,quantity,unitPrice});
   });
   if(!items.length){ showToast('Add at least one line item','error'); return; }
@@ -20725,7 +20727,7 @@ function addSitaraOrderLine(){
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Quantity</label>
         <input type="number" id="sitara-order-line-qty-${idx}" value="1" min="1" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
       <div style="flex:1"><label style="font-size:11px;color:var(--g3)">Unit Price</label>
-        <input type="number" id="sitara-order-line-price-${idx}" value="0" min="0" step="0.01" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
+        <input type="text" inputmode="decimal" autocomplete="off" class="money-input" id="sitara-order-line-price-${idx}" value="0" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px"></div>
     </div>`;
   document.getElementById('sitara-order-lines').appendChild(row);
 }
@@ -20745,7 +20747,7 @@ async function saveSitaraOrder(){
     const productId=document.getElementById(`sitara-order-line-product-${idx}`)?.value||undefined;
     const productName=document.getElementById(`sitara-order-line-name-${idx}`)?.value.trim();
     const quantity=Number(document.getElementById(`sitara-order-line-qty-${idx}`)?.value||0);
-    const unitPrice=Number(document.getElementById(`sitara-order-line-price-${idx}`)?.value||0);
+    const unitPrice=moneyParse(document.getElementById(`sitara-order-line-price-${idx}`)?.value);
     if(productName&&quantity>0) items.push({productId,productName,quantity,unitPrice});
   });
   if(!items.length){ showToast('Add at least one item (with a name and quantity)','error'); return; }
@@ -20904,7 +20906,7 @@ async function saveSitaraExpense(){
   if(!vendorId){ showToast('Select a vendor','error'); return; }
   const category=document.getElementById('se-category').value.trim();
   if(!category){ showToast('Category is required','error'); return; }
-  const amount=Number(document.getElementById('se-amount').value||0);
+  const amount=moneyParse(document.getElementById('se-amount').value);
   if(!amount||amount<=0){ showToast('Enter a valid amount','error'); return; }
   try{
     let attachmentUrl=modal.dataset.attachmentUrl||undefined;
