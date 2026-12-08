@@ -759,6 +759,15 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 [data-theme="dark"] .mfg-bom-search-x:hover{background:#3A3A3A;color:#F0F0F0;}
 mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 [data-theme="dark"] mark.mfg-bom-hl{background:#F7DC6F44;}
+/* Customer PO fulfilment progress (Orders page) */
+.crm-ful{display:flex;flex-direction:column;gap:4px;min-width:120px;}
+.crm-ful-badge{display:inline-block;align-self:flex-start;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap;}
+.crm-ful-bar{height:5px;border-radius:3px;background:var(--g5);overflow:hidden;max-width:140px;}
+.crm-ful-bar > span{display:block;height:100%;border-radius:3px;}
+.crm-ful-line{margin-left:12px;margin-bottom:6px;}
+.crm-ful-line-sub{font-size:12px;color:var(--g3);}
+.crm-ful-line .crm-ful-bar{margin-top:3px;}
+[data-theme="dark"] .crm-ful-bar{background:#333;}
 .mfg-form-error{margin-top:10px;padding:10px 12px;border:1px solid #C0392B55;background:#C0392B14;color:#C0392B;border-radius:8px;font-size:13px;}
 [data-theme="dark"] .mfg-form-error{color:#FF7B6B;border-color:#FF7B6B55;background:#FF7B6B14;}
 /* Inward / Outward edit mode */
@@ -4286,6 +4295,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <select id="mfg-a-bom-select" onchange="onMfgAssemblyBomOrQtyChange()"></select>
       </div></div>
       <div class="form-row full"><div class="form-group"><label>Assembly Name *</label><input type="text" id="mfg-a-name" placeholder="e.g., Batch #001"></div></div>
+      <div class="form-row full"><div class="form-group"><label>Assembly Date</label><input type="date" id="mfg-a-date" title="Leave empty to use today's date">
+        <div class="mfg-a-qty-hint">Leave empty to use today's date</div></div></div>
       <div class="form-row full"><div class="form-group"><label>Quantity *</label><input type="number" id="mfg-a-qty" value="1" min="1" oninput="onMfgAssemblyBomOrQtyChange();mfgAsmUpdatePoQtyHint()">
         <div id="mfg-a-qty-hint" class="mfg-a-qty-hint" style="display:none"></div></div></div>
       <div class="form-row full"><div class="form-group"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mfg-a-for-po" style="width:auto" onchange="mfgAsmRenderPoPicker(true)"> This assembly is for a Purchase Order</label>
@@ -4307,15 +4318,32 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="modal-header"><h2>Edit Assembly</h2><button class="modal-close" onclick="closeModal('mfg-assembly-edit-modal')">×</button></div>
     <div class="modal-body">
       <div class="form-row full"><div class="form-group"><label>Assembly Name</label><input type="text" id="mfg-ae-name"></div></div>
+      <div class="form-row full"><div class="form-group"><label>Assembly Date</label><input type="date" id="mfg-ae-date"></div></div>
       <div class="form-row full"><div class="form-group"><label>Quantity</label><input type="number" id="mfg-ae-qty" min="1">
         <div style="font-size:12px;color:var(--g3);margin-top:4px">Increasing consumes more component stock; decreasing returns it (only unsold units can be removed).</div>
       </div></div>
       <div class="form-row full"><div class="form-group"><label>Customer PO Number</label><input type="text" id="mfg-ae-po" placeholder="Optional"></div></div>
       <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="mfg-ae-notes"></textarea></div></div>
+      <div id="mfg-ae-error" class="mfg-form-error" style="display:none"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('mfg-assembly-edit-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveMfgAssemblyEdit()">Save Changes</button>
+      <button class="btn btn-primary" id="mfg-ae-save-btn" onclick="saveMfgAssemblyEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manufacturing: Build Assembly (on hold) — pick the build date -->
+<div class="modal-overlay" id="mfg-build-date-modal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header"><h2>Build Assembly</h2><button class="modal-close" onclick="closeModal('mfg-build-date-modal')">×</button></div>
+    <div class="modal-body">
+      <div class="form-row full"><div class="form-group"><label>Build Date</label><input type="date" id="mfg-build-date"></div></div>
+      <div id="mfg-build-date-error" class="mfg-form-error" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('mfg-build-date-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="mfgConfirmBuildAssembly()">Build</button>
     </div>
   </div>
 </div>
@@ -13590,6 +13618,69 @@ async function saveCrmPo(){
 }
 
 // ── Orders page (auto-populated from Customer purchases) ────────────────────
+// Fulfilment progress comes from po.fulfilment (state open / partial /
+// fulfilled, or the stored closed / cancelled). The stored status never says
+// "partial", so progress is read from fulfilment, not status.
+const CRM_PO_STATUS_COLOR={open:'#2980B9',late:'#F39C12',partial:'#F39C12',fulfilled:'#27AE60',closed:'#7F7F7F',cancelled:'#C0392B'};
+function crmPoNum(v){ const n=Number(v); return isFinite(n)?Math.round(n*1000)/1000:0; }
+function crmPoBadge(label,key,extraStyle){
+  const c=CRM_PO_STATUS_COLOR[key]||'#7F7F7F';
+  return `<span class="crm-ful-badge" style="${extraStyle||''}background:${c}22;color:${c}">${esc(label)}</span>`;
+}
+function crmPoProgressBar(percent,key){
+  const p=Math.max(0,Math.min(100,Number(percent)||0));
+  return `<div class="crm-ful-bar" title="${p}%"><span style="width:${p}%;background:${CRM_PO_STATUS_COLOR[key]||'#7F7F7F'}"></span></div>`;
+}
+function crmPoStatusCellHtml(po){
+  const f=po.fulfilment;
+  const status=String(po.status||'').toLowerCase();
+  if(!f||!f.state){
+    // Older backend: just the stored status, as before.
+    return crmPoBadge(po.status||'—',status,'text-transform:capitalize;');
+  }
+  const state=String(f.state).toLowerCase();
+  const sold=crmPoNum(f.sold), ordered=crmPoNum(f.ordered), pct=Math.round(Number(f.percent)||0);
+  let badge;
+  if(state==='partial') badge=crmPoBadge(`Partial ${sold}/${ordered} (${pct}%)`,'partial');
+  else if(state==='fulfilled') badge=crmPoBadge('Fulfilled','fulfilled');
+  else if(state==='open') badge=crmPoBadge('Open','open');
+  else badge=crmPoBadge(state.charAt(0).toUpperCase()+state.slice(1),state); // closed / cancelled
+  const late=status==='late'&&(state==='open'||state==='partial')?' '+crmPoBadge('Late','late'):'';
+  const showBar=state==='open'||state==='partial'||state==='fulfilled';
+  const delivered=state==='partial'&&f.delivered!=null?`<div class="crm-ful-line-sub">Delivered ${crmPoNum(f.delivered)}/${ordered}</div>`:'';
+  return `<div class="crm-ful"><div>${badge}${late}</div>${showBar?crmPoProgressBar(f.percent,state):''}${delivered}</div>`;
+}
+function crmPoLineHtml(i){
+  const qty=i.assemblyQuantity??i.quantity;
+  const head=`${qty}x ${esc(i.bomName||i.itemId||'—')}`;
+  if(i.quantitySold==null||!i.assemblyQuantity) return `<div style="margin-left:12px">${head}</div>`;
+  const ordered=crmPoNum(i.assemblyQuantity), sold=crmPoNum(i.quantitySold);
+  const pct=ordered>0?Math.round(Math.min(sold/ordered,1)*100):0;
+  const remaining=i.quantityRemaining!=null?crmPoNum(i.quantityRemaining):Math.max(ordered-sold,0);
+  const done=remaining<=0&&(i.quantityDelivered==null||crmPoNum(i.quantityDelivered)>=ordered);
+  const key=done?'fulfilled':sold>0?'partial':'open';
+  const parts=[`${sold} of ${ordered} built &amp; sold`];
+  if(i.quantityDelivered!=null) parts.push(`${crmPoNum(i.quantityDelivered)} delivered`);
+  parts.push(`${remaining} remaining`);
+  return `<div class="crm-ful-line"><div>${head}</div><div class="crm-ful-line-sub">${parts.join(' · ')}</div>${crmPoProgressBar(pct,key)}</div>`;
+}
+function crmCanRecalcFulfilment(){
+  return typeof currentUser!=='undefined'&&!!currentUser&&isAdminRole(currentUser.role);
+}
+async function crmRecalculateFulfilment(btn){
+  const label=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='Recalculating…'; }
+  try{
+    const r=await fetch('/api/crm/customer-purchase-orders/recalculate-fulfilment',{method:'POST'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.success===false) throw new Error(d.error||`Could not recalculate (HTTP ${r.status})`);
+    showToast(`Fulfilment recalculated for ${d.posRecalculated??0} PO${d.posRecalculated===1?'':'s'} ✓`,'success');
+    crmOrderHistoryCache={};
+    await loadCrmData();
+    if(currentView==='crm_orders') renderView();
+  }catch(e){ showToast(e.message,'error'); }
+  finally{ if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent=label; } }
+}
 function crmOrdersTableHtml(){
   const q=(crmOrderFilters.search||'').trim().toLowerCase();
   const list=crmPOs.filter(po=>{
@@ -13600,12 +13691,10 @@ function crmOrdersTableHtml(){
     }
     return true;
   });
-  const statusColor={open:'#2980B9',late:'#F39C12',fulfilled:'#27AE60',closed:'#7F7F7F',cancelled:'#C0392B'};
   const rows = !list.length
     ? `<tr><td colspan="8" class="empty-state">${crmPOs.length?'No orders match your filters.':'No purchase orders yet. Create one from a Customer.'}</td></tr>`
     : list.map(po=>{
         const isOpen=crmExpandedOrders.has(po.id);
-        const color=statusColor[po.status]||'#7F7F7F';
         const mainRow=`<tr>
           <td>
             <div style="display:flex;align-items:center;gap:4px;margin-left:-6px">
@@ -13618,7 +13707,7 @@ function crmOrdersTableHtml(){
           <td>${esc(po.customerName||'—')}<div style="font-size:11px;color:var(--g3)">${esc(po.customerEmail||'')}</div></td>
           <td style="text-align:center">${po.totalQuantity!=null?po.totalQuantity+' item(s)':'—'}</td>
           <td>${po.deliveryDate?new Date(po.deliveryDate).toLocaleDateString():'—'}</td>
-          <td><span style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:${color}22;color:${color};text-transform:capitalize">${esc(po.status||'—')}</span></td>
+          <td>${crmPoStatusCellHtml(po)}</td>
           <td>${po.createdAt?new Date(po.createdAt).toLocaleDateString():'—'}</td>
           <td>
             ${crmIconBtn('edit','Edit',`openCrmPoEditModal('${po.id}')`)}
@@ -13641,6 +13730,7 @@ function renderCrmOrders(){
   ca.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
       <div style="font-size:13px;color:var(--g3)" id="crm-orders-count">${list.length} of ${crmPOs.length} order${crmPOs.length===1?'':'s'}</div>
+      ${crmCanRecalcFulfilment()?`<button class="btn btn-ghost" id="crm-recalc-fulfilment-btn" title="Recompute sold / delivered quantities for every customer PO" onclick="crmRecalculateFulfilment(this)">Recalculate fulfilment</button>`:''}
     </div>
     <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
       <div style="position:relative;flex:2 1 260px">
@@ -13686,7 +13776,7 @@ function crmOrderDetailHtml(po){
         <div>Payment Terms: ${esc(po.paymentTerms||'—')}</div>
         <div>Notes: ${esc(po.notes||'—')}</div>
         <div style="margin-top:6px">Items:</div>
-        ${(po.items||[]).map(i=>`<div style="margin-left:12px">${i.assemblyQuantity||i.quantity}x ${esc(i.bomName||i.itemId||'—')}</div>`).join('')||'<div style="margin-left:12px;color:var(--g3)">—</div>'}
+        ${(po.items||[]).map(crmPoLineHtml).join('')||'<div style="margin-left:12px;color:var(--g3)">—</div>'}
       </div>
     </div>
     <div style="margin-bottom:14px">
@@ -17364,13 +17454,36 @@ function mfgShortagesText(shortages){
   return (shortages||[]).filter(s=>Number(s.missing)>0)
     .map(s=>`${s.componentName||invItemName(s.componentItemId)} ×${mfgFmtQty(s.missing)}`).join(', ');
 }
+// ── Assembly Date ──
+// Date-only "YYYY-MM-DD" built from local parts / string digits — never
+// toISOString() or new Date("YYYY-MM-DD"), so it can't shift by a day.
+function mfgTodayYmd(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function mfgAsmDateYmd(a){ return (a&&(invYmd(a.assemblyDate)||invYmd(a.createdAt)))||''; }
+function mfgAsmDateText(a){ const y=mfgAsmDateYmd(a); return y?y.slice(8,10)+'/'+y.slice(5,7)+'/'+y.slice(0,4):'—'; }
+function mfgFmtDateTime(v){
+  if(!v) return '—';
+  const d=new Date(v); if(isNaN(d)) return '—';
+  const p=n=>String(n).padStart(2,'0');
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function mfgCheckDateNotFuture(v){
+  if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'Enter a valid date';
+  if(v&&v>mfgTodayYmd()) return "Assembly Date can't be in the future";
+  return '';
+}
 function mfgAssemblyFilteredList(){
   const q=(mfgAssemblySearch||'').trim().toLowerCase();
   let list = q
     ? mfgAssemblies.filter(a=>[a.name,a.assemblyNumber,mfgBomName(a.bomId),invItemName(a.productItemId)].filter(Boolean).join(' ').toLowerCase().includes(q))
     : mfgAssemblies;
   if(mfgAssemblyStatusFilter!=='all') list=list.filter(a=>mfgAsmStatusKey(a)===mfgAssemblyStatusFilter);
-  return list;
+  // Newest Assembly Date first; same date → most recently entered first.
+  const ts=a=>{ const t=a&&a.createdAt?Date.parse(a.createdAt):NaN; return isNaN(t)?0:t; };
+  return [...list].sort((a,b)=>{
+    const da=mfgAsmDateYmd(a), db=mfgAsmDateYmd(b);
+    if(da!==db) return da<db?1:-1;
+    return ts(b)-ts(a);
+  });
 }
 function mfgAssemblyFiltersHtml(){
   const c={all:mfgAssemblies.length,completed:0,on_hold:0,ready:0};
@@ -17409,7 +17522,7 @@ function mfgAssemblyTableHtml(){
               <button onclick="toggleMfgAssemblyExpand('${a.id}')" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;appearance:none;-webkit-appearance:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
                 ${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}
               </button>
-              <span>${a.createdAt?new Date(a.createdAt).toLocaleDateString('en-GB'):'—'}</span>
+              <span>${mfgAsmDateText(a)}</span>
             </div>
           </td>
           <td><strong>${esc(a.name||a.assemblyNumber)}</strong>${mfgAssemblyStatusCellHtml(a)}</td>
@@ -17493,11 +17606,28 @@ function mfgScheduleAssemblyStatusRefresh(){
   clearTimeout(mfgAsmStatusTimer);
   mfgAsmStatusTimer=setTimeout(()=>{ mfgAsmStatusFetchedAt=0; mfgRefreshAssemblyStatus(); },600);
 }
-async function buildMfgAssembly(id){
+// "Build Assembly" first asks for the build date (default today).
+let mfgBuildAssemblyId=null;
+function buildMfgAssembly(id){
+  mfgBuildAssemblyId=id;
+  const inp=document.getElementById('mfg-build-date');
+  const today=mfgTodayYmd();
+  inp.max=today; inp.value=today;
+  mfgShowFormError('mfg-build-date-error','');
+  document.getElementById('mfg-build-date-modal').classList.add('open');
+}
+function mfgConfirmBuildAssembly(){
+  const v=document.getElementById('mfg-build-date').value;
+  const err=v?mfgCheckDateNotFuture(v):'Pick the build date';
+  if(err){ mfgShowFormError('mfg-build-date-error',err); return; }
+  closeModal('mfg-build-date-modal');
+  return mfgRunBuildAssembly(mfgBuildAssemblyId,v);
+}
+async function mfgRunBuildAssembly(id,assemblyDate){
   const btn=document.getElementById('mfg-asm-build-'+id);
   if(btn){ btn.disabled=true; btn.textContent='Building…'; }
   try{
-    const r=await fetch(`/api/manufacturing/assemblies/${id}/build`,{method:'POST'});
+    const r=await fetch(`/api/manufacturing/assemblies/${id}/build`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assemblyDate})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){
       if(Array.isArray(d.shortages)){
@@ -17548,6 +17678,7 @@ function mfgAsmCaptureInputs(){
   return {
     bomId:document.getElementById('mfg-a-bom-select').value,
     name:document.getElementById('mfg-a-name').value,
+    assemblyDate:document.getElementById('mfg-a-date').value,
     qty:document.getElementById('mfg-a-qty').value,
     forPo:document.getElementById('mfg-a-for-po').checked,
     poNumber:mfgAsmSelectedPoNumber(),
@@ -17569,6 +17700,7 @@ async function mfgBackToAssembly(){
   const sel=document.getElementById('mfg-a-bom-select');
   sel.value=inp.bomId||'';
   document.getElementById('mfg-a-name').value=inp.name||'';
+  document.getElementById('mfg-a-date').value=inp.assemblyDate||'';
   document.getElementById('mfg-a-qty').value=inp.qty||1;
   document.getElementById('mfg-a-for-po').checked=!!inp.forPo;
   if(inp.forPo) mfgAsmRenderPoPicker(true,inp.poNumber||'',true); // keep the saved Quantity
@@ -17601,9 +17733,10 @@ function toggleMfgAssemblyExpand(id){
 }
 function mfgAssemblyDetailHtml(assembly){
   const cached=mfgAssemblyDetailCache[assembly.id];
-  if(!cached) return '<div style="font-size:13px;color:var(--g3)">Loading…</div>';
+  const entered=`<div class="mfg-asm-entered" style="font-size:12px;color:var(--g3);margin-bottom:10px">Entered on: ${esc(mfgFmtDateTime(assembly.createdAt||(cached&&cached.createdAt)))}</div>`;
+  if(!cached) return entered+'<div style="font-size:13px;color:var(--g3)">Loading…</div>';
   const rows=cached.componentsUsed||[];
-  return `
+  return entered+`
     <div style="font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V7l-9-4-9 4v1"/><path d="M3 8l9 4 9-4"/><path d="M3 8v9l9 4 9-4V8"/><line x1="12" y1="12" x2="12" y2="21"/></svg> Components Used</div>
     ${!rows.length ? '<div style="font-size:13px;color:var(--g3)">No component consumption recorded.</div>' : `
       <table style="width:100%;font-size:13px">
@@ -17895,6 +18028,7 @@ function openMfgAssemblyModal(){
   const sel=document.getElementById('mfg-a-bom-select');
   sel.innerHTML='<option value="">— Select BOM —</option>'+mfgBoms.map(b=>`<option value="${b.id}">${esc(mfgBomName(b.id))} → ${esc(invItemName(b.productItemId))}</option>`).join('');
   document.getElementById('mfg-a-name').value='';
+  const dateInp=document.getElementById('mfg-a-date'); dateInp.value=''; dateInp.max=mfgTodayYmd();
   document.getElementById('mfg-a-qty').value=1;
   document.getElementById('mfg-a-for-po').checked=false;
   document.getElementById('mfg-a-vendor-check').innerHTML='';
@@ -18280,6 +18414,9 @@ async function saveMfgAssembly(){
   if(!bomId){ showToast('Select a BOM','error'); return; }
   if(!quantityBuilt||quantityBuilt<=0){ showToast('Enter a valid quantity to assemble','error'); return; }
   const name=document.getElementById('mfg-a-name').value.trim();
+  const assemblyDate=document.getElementById('mfg-a-date').value||undefined;
+  const dateErr=mfgCheckDateNotFuture(assemblyDate);
+  if(dateErr){ showToast(dateErr,'error'); return; }
   if(mfgAsmComp.loading){ showToast('Still loading the BOM components — try again in a moment','error'); return; }
   if(!mfgAsmComp.lines.length){ showToast('An assembly needs at least one component','error'); return; }
   if(mfgAsmCompInvalid()){ showToast('Every component needs a quantity greater than 0','error'); return; }
@@ -18306,7 +18443,7 @@ async function saveMfgAssembly(){
   if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
   try{
     // allowOnHold: short components no longer block creation — the assembly is saved On Hold.
-    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,customerPoNumber,componentSerials,allowOnHold:true,componentOverrides})});
+    const r=await fetch('/api/manufacturing/assemblies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bomId,quantityBuilt,name:name||undefined,assemblyDate,customerPoNumber,componentSerials,allowOnHold:true,componentOverrides})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||`Could not create the assembly (HTTP ${r.status})`);
     closeModal('mfg-assembly-modal');
@@ -18326,6 +18463,9 @@ function openMfgAssemblyEditModal(id){
   if(!a) return;
   mfgEditAssemblyId=id;
   document.getElementById('mfg-ae-name').value=a.name||'';
+  const dateInp=document.getElementById('mfg-ae-date');
+  dateInp.max=mfgTodayYmd(); dateInp.value=mfgAsmDateYmd(a); dateInp.dataset.original=dateInp.value;
+  mfgShowFormError('mfg-ae-error','');
   document.getElementById('mfg-ae-qty').value=a.quantityBuilt;
   document.getElementById('mfg-ae-po').value=a.customerPoNumber||'';
   document.getElementById('mfg-ae-notes').value=a.notes||'';
@@ -18339,15 +18479,23 @@ async function saveMfgAssemblyEdit(){
     customerPoNumber:document.getElementById('mfg-ae-po').value.trim()||null,
     notes:document.getElementById('mfg-ae-notes').value.trim()||null,
   };
+  const dateInp=document.getElementById('mfg-ae-date');
+  const newDate=dateInp.value;
+  const dateErr=mfgCheckDateNotFuture(newDate);
+  if(dateErr){ mfgShowFormError('mfg-ae-error',dateErr); return; }
+  if(newDate&&newDate!==dateInp.dataset.original) payload.assemblyDate=newDate;
+  mfgShowFormError('mfg-ae-error','');
+  const btn=document.getElementById('mfg-ae-save-btn'); if(btn) btn.disabled=true;
   try{
     const r=await fetch(`/api/manufacturing/assemblies/${mfgEditAssemblyId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!r.ok){ const d=await r.json(); throw new Error(d.error); }
+    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||`Could not save the assembly (HTTP ${r.status})`); }
     closeModal('mfg-assembly-edit-modal');
     showToast('Assembly updated ✓','success');
     mfgAssemblyDetailCache={};
     await Promise.all([loadMfgData(),loadInvData()]);
     renderView();
-  }catch(e){ showToast(e.message,'error'); }
+  }catch(e){ mfgShowFormError('mfg-ae-error',e.message); }
+  finally{ if(btn) btn.disabled=false; }
 }
 async function deleteMfgAssembly(id){
   // On-hold assemblies have no stock effects to reverse — they're simply deleted.
