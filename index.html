@@ -758,6 +758,17 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 .mfg-bom-search-x{position:absolute;right:6px;top:6px;width:22px;height:22px;align-items:center;justify-content:center;border:none;border-radius:50%;background:transparent;color:var(--g3);font-size:17px;line-height:1;cursor:pointer;padding:0;}
 .mfg-bom-search-x:hover{background:var(--border);color:var(--dark);}
 [data-theme="dark"] .mfg-bom-search-x:hover{background:#3A3A3A;color:#F0F0F0;}
+/* BOM Builder → Export menu */
+.mfg-export-wrap{position:relative;}
+.mfg-export-btn{display:inline-flex;align-items:center;gap:6px;}
+.mfg-export-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:230px;}
+.mfg-export-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 10px;border-radius:6px;color:var(--dark);font:inherit;font-size:13px;cursor:pointer;}
+.mfg-export-menu button:hover:not(:disabled){background:var(--g5);}
+.mfg-export-menu button:disabled{opacity:.45;cursor:not-allowed;}
+.mfg-export-menu .q{font-size:12.5px;color:var(--g3);padding:6px 10px 4px;}
+[data-theme="dark"] .mfg-export-menu{background:#1E1E1E;border-color:#333;}
+[data-theme="dark"] .mfg-export-menu button{color:#F0F0F0;}
+[data-theme="dark"] .mfg-export-menu button:hover:not(:disabled){background:#2A2A2A;}
 mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 [data-theme="dark"] mark.mfg-bom-hl{background:#F7DC6F44;}
 /* Customer PO fulfilment progress (Orders page) */
@@ -16965,6 +16976,7 @@ function mfgIconBtn(icon,title,onclick,extraStyle){
   return `<button title="${esc(title)}" onclick="${onclick}" style="background:none;border:none;cursor:pointer;padding:5px;border-radius:6px;color:var(--g3);display:inline-flex;align-items:center;justify-content:center;${extraStyle||''}" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='none'">${MFG_ICONS[icon]}</button>`;
 }
 
+MFG_ICONS.download=`<svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M9 2.5v9M5.5 8L9 11.5 12.5 8M3 13.5v1.5a1 1 0 001 1h10a1 1 0 001-1v-1.5"/></svg>`;
 // ── BOM Builder (left panel: BOM list, right panel: its components) ──────────
 function renderMfgBom(){
   const ca=document.getElementById('content-area');
@@ -16988,7 +17000,13 @@ function renderMfgBom(){
       <div style="background:var(--g5);border-radius:12px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <h2 style="font-size:16px;font-weight:700">BOMs</h2>
-          <button class="btn btn-primary" onclick="openMfgBomModal()">+ New BOM</button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="mfg-export-wrap">
+              <button class="btn btn-ghost mfg-export-btn" id="mfg-bom-export-btn" title="Download BOMs as Excel" onclick="mfgToggleBomExportMenu(event)">${MFG_ICONS.download}<span>Export</span></button>
+              <div id="mfg-bom-export-menu" class="mfg-export-menu" style="display:none" onclick="event.stopPropagation()"></div>
+            </div>
+            <button class="btn btn-primary" onclick="openMfgBomModal()">+ New BOM</button>
+          </div>
         </div>
         <div style="position:relative">
           <input type="text" id="mfg-bom-search" placeholder="Search BOMs by name or finished good..." value="${esc(mfgBomSearch)}" autocomplete="off"
@@ -17004,6 +17022,7 @@ function renderMfgBom(){
           <h2 style="font-size:16px;font-weight:700">Components</h2>
           <div style="display:flex;align-items:center;gap:14px">
             ${selected?`<div id="mfg-production-cost" style="font-size:13px;font-weight:600;color:var(--g3)"></div>`:''}
+            ${selected?mfgIconBtn('download','Export this BOM to Excel','mfgExportSelectedBom()'):''}
             ${selected?`<button class="btn btn-primary" onclick="openMfgAddComponentModal()">+ Add Component</button>`:''}
           </div>
         </div>
@@ -17084,6 +17103,7 @@ function mfgSelectBom(id){
 let mfgComponentsCache=[];
 let mfgComponentsSearch='';
 let mfgComponentsBomId=null;
+let mfgComponentsDetail=null; // last GET /boms/:id response shown in the panel (reused by Export)
 async function renderMfgComponentsPanel(bom){
   const panel=document.getElementById('mfg-components-panel');
   try{
@@ -17091,6 +17111,7 @@ async function renderMfgComponentsPanel(bom){
     const costEl=document.getElementById('mfg-production-cost');
     if(costEl) costEl.textContent = full.manufacturingPrice!=null ? `Production Cost: ${formatMoney(full.manufacturingPrice,'INR')}` : '';
     mfgComponentsCache=full.lines||[];
+    mfgComponentsDetail=full;
     mfgComponentsSearch='';
     mfgComponentsBomId=bom.id;
     panel.innerHTML=`
@@ -17126,6 +17147,198 @@ function setMfgComponentsSearch(v){
   mfgComponentsSearch=v;
   const listEl=document.getElementById('mfg-components-list');
   if(listEl) listEl.innerHTML=mfgComponentsListHtml();
+}
+
+// ── BOM Builder → Export to Excel (SheetJS, built in the browser) ──
+// SheetJS Community can't write bold fonts or frozen panes, so after building
+// the workbook the file's XML is patched (via XLSX.CFB, bundled with SheetJS):
+// cells marked with the "@" format become bold, and each sheet's top rows are frozen.
+const MFG_XL_MONEY='#,##0.00';
+const MFG_XL_BOLD='@';
+const MFG_EXPORT_MAX_FETCH=150; // above this, a backend "all BOMs with lines" endpoint is needed
+let mfgExportBusy=false;
+function mfgCloseBomExportMenu(){
+  const m=document.getElementById('mfg-bom-export-menu'); if(m) m.style.display='none';
+  document.removeEventListener('click',mfgCloseBomExportMenu);
+}
+function mfgToggleBomExportMenu(ev){
+  if(ev) ev.stopPropagation();
+  const m=document.getElementById('mfg-bom-export-menu'); if(!m||mfgExportBusy) return;
+  if(m.style.display!=='none'){ mfgCloseBomExportMenu(); return; }
+  m.innerHTML=`<button type="button" ${mfgSelectedBomId?'':'disabled title="Select a BOM first"'} onclick="mfgCloseBomExportMenu();mfgExportSelectedBom()">Export selected BOM</button>
+    <button type="button" ${mfgBoms.length?'':'disabled title="No BOMs yet"'} onclick="mfgExportAllBomsClick()">Export all BOMs</button>`;
+  m.style.display='';
+  setTimeout(()=>document.addEventListener('click',mfgCloseBomExportMenu),0);
+}
+function mfgExportAllBomsClick(){
+  const shown=mfgBomFiltered();
+  if(mfgBomQuery()&&shown.length&&shown.length<mfgBoms.length){
+    const m=document.getElementById('mfg-bom-export-menu');
+    m.innerHTML=`<div class="q">Export only the ${shown.length} BOM${shown.length===1?'':'s'} shown, or all BOMs?</div>
+      <button type="button" onclick="mfgCloseBomExportMenu();mfgExportBoms(true)">Only the ${shown.length} shown</button>
+      <button type="button" onclick="mfgCloseBomExportMenu();mfgExportBoms(false)">All ${mfgBoms.length} BOMs</button>`;
+    return;
+  }
+  mfgCloseBomExportMenu();
+  mfgExportBoms(false);
+}
+function mfgExportSetBusy(on,label){
+  mfgExportBusy=on;
+  const b=document.getElementById('mfg-bom-export-btn'); if(!b) return;
+  b.disabled=on;
+  const sp=b.querySelector('span'); if(sp) sp.textContent=on?(label||'Preparing export…'):'Export';
+}
+function mfgExportFileSafe(v){ return String(v||'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_').replace(/^[_\-.]+|[_\-.]+$/g,'').slice(0,80)||'BOM'; }
+function mfgExportDmy(){ const y=mfgTodayYmd(); return y.slice(8,10)+'/'+y.slice(5,7)+'/'+y.slice(0,4); }
+function mfgExportNum(v){ if(v==null||v==='') return null; const n=Number(v); return isFinite(n)?n:null; }
+function mfgExportFinishedGood(b){
+  const it=invItemRecord(b.productItemId);
+  return {code:(it&&it.itemCode)||'', name:invItemName(b.productItemId)};
+}
+// One BOM line → export values (item data from Inventory, already loaded).
+function mfgExportLine(l){
+  const it=invItemRecord(l.componentItemId)||{};
+  const qty=mfgExportNum(l.quantityPerUnit);
+  const avg=mfgExportNum(it.avgCost!=null?it.avgCost:(l.avgCost!=null?l.avgCost:l.componentAvgCost));
+  return {
+    code:it.itemCode||l.componentItemCode||'',
+    name:it.displayName||it.name||l.componentItemName||invItemName(l.componentItemId),
+    group:it.itemGroup||'', unit:it.unit||l.unit||'',
+    qty, stock:mfgExportNum(it.stock), avg,
+    cost:qty!=null&&avg!=null?Math.round(qty*avg*100)/100:null,
+  };
+}
+// Cell helpers: {v, z} objects for aoa_to_sheet.
+function mfgXlBold(v){ return {t:'s',v:String(v),z:MFG_XL_BOLD}; }
+function mfgXlMoney(v){ return v==null?null:{t:'n',v,z:MFG_XL_MONEY}; }
+function mfgXlNum(v){ return v==null?null:{t:'n',v}; }
+function mfgXlSheet(aoa,widths){
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=widths.map(w=>({wch:w}));
+  return ws;
+}
+// Patches the written workbook (bold "@" cells, frozen rows) and downloads it.
+function mfgXlDownload(wb,filename,freezeRows){
+  let data;
+  try{
+    const u8=new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}));
+    const cfb=XLSX.CFB.read(u8,{type:'array'});
+    const find=p=>cfb.FileIndex[cfb.FullPaths.findIndex(x=>x.endsWith('/'+p))];
+    const getS=p=>{ const e=find(p); return e?new TextDecoder().decode(e.content):null; };
+    const setS=(p,str)=>{ const e=find(p); e.content=new TextEncoder().encode(str); e.size=e.content.length; };
+    let st=getS('xl/styles.xml');
+    let boldId=null;
+    st=st.replace(/<fonts count="(\d+)">([\s\S]*?)<\/fonts>/,(m,c,inner)=>{ boldId=+c; return `<fonts count="${+c+1}">${inner}<font><b/><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts>`; });
+    if(boldId!=null) st=st.replace(/<xf numFmtId="49" fontId="0"([^>]*?)\/>/,`<xf numFmtId="49" fontId="${boldId}"$1 applyFont="1"/>`);
+    setS('xl/styles.xml',st);
+    wb.SheetNames.forEach((name,i)=>{
+      const rows=freezeRows[name]; if(!rows) return;
+      const p=`xl/worksheets/sheet${i+1}.xml`; let x=getS(p); if(x==null) return;
+      const view=`<sheetView workbookViewId="0"><pane ySplit="${rows}" topLeftCell="A${rows+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView>`;
+      x=x.replace(/<sheetView workbookViewId="0"\s*\/>/,view);
+      setS(p,x);
+    });
+    data=XLSX.CFB.write(cfb,{fileType:'zip',type:'array',compression:true});
+  }catch(e){
+    console.warn('Excel formatting step failed, saving without bold / frozen rows',e);
+    XLSX.writeFile(wb,filename);
+    return;
+  }
+  const blob=new Blob([data instanceof Uint8Array?data:new Uint8Array(data)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function mfgExportFetchBom(id){
+  const r=await fetch(`/api/manufacturing/boms/${id}`);
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||`Could not load BOM (HTTP ${r.status})`);
+  return d;
+}
+async function mfgExportSelectedBom(){
+  const b=mfgSelectedBomId&&mfgBomRecord(mfgSelectedBomId);
+  if(!b){ showToast('Select a BOM to export','error'); return; }
+  if(mfgExportBusy) return;
+  if(typeof XLSX==='undefined'){ showToast('Export failed: the Excel library has not loaded. Check your connection and reload the page.','error'); return; }
+  mfgExportSetBusy(true);
+  try{
+    const full=(mfgComponentsDetail&&mfgComponentsDetail.id===b.id)?mfgComponentsDetail:await mfgExportFetchBom(b.id);
+    const bom={...b,...full};
+    const fg=mfgExportFinishedGood(bom);
+    const lines=(full.lines||[]).map(mfgExportLine);
+    const total=Math.round(lines.reduce((s,l)=>s+(l.cost||0),0)*100)/100;
+    const prodCost=mfgExportNum(full.manufacturingPrice)!=null?mfgExportNum(full.manufacturingPrice):total;
+    const head=['#','Component Code','Component Name','Item Group','Unit','Quantity per Unit','Current Stock','Avg Unit Cost','Line Cost'];
+    const tableStart=7; // 1-based row of the table header
+    const aoa=[
+      [mfgXlBold('BOM Name'),bom.name||''],
+      [mfgXlBold('Finished Good'),[fg.code,fg.name].filter(Boolean).join(' — ')],
+      [mfgXlBold('Notes'),bom.notes||''],
+      [mfgXlBold('Production Cost'),mfgXlMoney(prodCost)],
+      [mfgXlBold('Export Date'),mfgExportDmy()],
+      [],
+      head.map(mfgXlBold),
+      ...lines.map((l,i)=>[i+1,l.code,l.name,l.group,l.unit,mfgXlNum(l.qty),mfgXlNum(l.stock),mfgXlMoney(l.avg),mfgXlMoney(l.cost)]),
+    ];
+    const first=tableStart+1, last=tableStart+lines.length;
+    aoa.push([null,null,null,null,null,null,null,mfgXlBold('Total'),
+      {t:'n',v:total,z:MFG_XL_MONEY,...(lines.length?{f:`SUM(I${first}:I${last})`}:{})}]);
+    const ws=mfgXlSheet(aoa,[16,18,38,16,8,16,14,15,16]);
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'BOM');
+    mfgXlDownload(wb,`BOM_${mfgExportFileSafe(bom.name)}_${mfgExportFileSafe(fg.name)}_${mfgTodayYmd()}.xlsx`,{BOM:tableStart});
+    showToast('Exported ✓','success');
+  }catch(e){ showToast('Export failed: '+(e.message||e),'error'); }
+  finally{ mfgExportSetBusy(false); }
+}
+// onlyShown: just the BOMs matching the search box.
+async function mfgExportBoms(onlyShown){
+  if(mfgExportBusy) return;
+  if(typeof XLSX==='undefined'){ showToast('Export failed: the Excel library has not loaded. Check your connection and reload the page.','error'); return; }
+  const list=(onlyShown?mfgBomFiltered():mfgBoms).slice();
+  if(!list.length){ showToast('No BOMs to export','error'); return; }
+  // Lines: from the list response if it has them, the open panel, else GET /boms/:id (in parallel).
+  const details={};
+  list.forEach(b=>{
+    if(Array.isArray(b.lines)) details[b.id]=b;
+    else if(mfgComponentsDetail&&mfgComponentsDetail.id===b.id) details[b.id]=mfgComponentsDetail;
+  });
+  const need=list.filter(b=>!details[b.id]);
+  if(need.length>MFG_EXPORT_MAX_FETCH){
+    showToast(`Export failed: ${need.length} BOMs would each need a separate request. Exporting this many needs a backend endpoint that returns all BOMs with their components.`,'error');
+    return;
+  }
+  mfgExportSetBusy(true,need.length?`Preparing export… 0/${need.length}`:'Preparing export…');
+  try{
+    let done=0, next=0;
+    const worker=async()=>{
+      while(next<need.length){
+        const b=need[next++];
+        details[b.id]=await mfgExportFetchBom(b.id);
+        done++; mfgExportSetBusy(true,`Preparing export… ${done}/${need.length}`);
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(6,need.length)},worker));
+    const summary=[['BOM Name','Finished Good Code','Finished Good Name','Number of Components','Production Cost','Notes'].map(mfgXlBold)];
+    const comps=[['BOM Name','Finished Good','Component Code','Component Name','Item Group','Unit','Quantity per Unit','Current Stock','Avg Unit Cost','Line Cost'].map(mfgXlBold)];
+    list.forEach(b=>{
+      const full=details[b.id]||{};
+      const bom={...b,...full};
+      const fg=mfgExportFinishedGood(bom);
+      const lines=(full.lines||[]).map(mfgExportLine);
+      const total=Math.round(lines.reduce((s,l)=>s+(l.cost||0),0)*100)/100;
+      const prodCost=mfgExportNum(full.manufacturingPrice)!=null?mfgExportNum(full.manufacturingPrice):total;
+      summary.push([bom.name||'',fg.code,fg.name,lines.length,mfgXlMoney(prodCost),bom.notes||'']);
+      lines.forEach(l=>comps.push([bom.name||'',fg.name,l.code,l.name,l.group,l.unit,mfgXlNum(l.qty),mfgXlNum(l.stock),mfgXlMoney(l.avg),mfgXlMoney(l.cost)]));
+    });
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,mfgXlSheet(summary,[30,18,34,12,16,40]),'Summary');
+    XLSX.utils.book_append_sheet(wb,mfgXlSheet(comps,[30,30,18,38,16,8,16,14,15,16]),'Components');
+    mfgXlDownload(wb,`BOMs_${mfgTodayYmd()}.xlsx`,{Summary:1,Components:1});
+    showToast('Exported ✓','success');
+  }catch(e){ showToast('Export failed: '+(e.message||e),'error'); }
+  finally{ mfgExportSetBusy(false); }
 }
 
 function mfgItemOptionLabel(i){
