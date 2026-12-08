@@ -14216,7 +14216,7 @@ function invVendorsTableHtml(){
           </td>
           <td><strong>${esc(v.name)}</strong></td>
           <td style="text-transform:capitalize">${esc(v.vendorGroup||'—')}</td>
-          <td>${formatMoney(v.totalValue||0,v.totalValueCurrency||'INR')}</td>
+          <td>${formatMoney(v.totalValue||0,v.totalValueCurrency||'INR')}${v.orderedValue!=null&&v.orderedValue!==''?`<div style="font-size:11px;color:var(--g3);white-space:nowrap">Ordered: ${formatMoney(v.orderedValue,v.totalValueCurrency||'INR')}</div>`:''}</td>
           <td>
             ${invIconBtn('edit','Edit',`openInvVendorModal('${v.id}')`)}
             ${invIconBtn('delete','Delete',`deleteInvVendor('${v.id}')`,'color:var(--red)')}
@@ -14251,7 +14251,7 @@ function renderInvVendors(){
     </div>
     ${listCountLineHtml('inv-vendors',vc)}
     <div class="table-wrap"><table>
-      <thead><tr><th>ID</th><th>Name</th><th>Group</th><th>Total Value</th><th>Actions</th></tr></thead>
+      <thead><tr><th>ID</th><th>Name</th><th>Group</th><th>Delivered Value</th><th>Actions</th></tr></thead>
       <tbody id="inv-vendors-tbody">${invVendorsTableHtml()}</tbody>
     </table></div>`;
 }
@@ -14266,6 +14266,21 @@ function toggleInvVendorExpand(id){
   if(invExpandedVendors.has(id)) invExpandedVendors.delete(id);
   else invExpandedVendors.add(id);
   renderInvVendors();
+}
+// Vendor → Purchase History line values. Delivered value = received × unit cost,
+// plus the line's freight + import charges in proportion to what was received
+// (received / ordered). Ordered value = the value shown before (the line's
+// totalValue, else ordered × unit cost).
+function invVendorLineValues(l){
+  const n=v=>{ const x=Number(v); return isFinite(x)?x:0; };
+  const ordered=n(l.quantityOrdered), received=Math.max(0,n(l.quantityReceived)), cost=n(l.unitCost);
+  const charges=n(l.freightCost)+n(l.importCharges);
+  const share=ordered>0?Math.min(received/ordered,1):0;
+  return {
+    delivered:Math.round((received*cost+charges*share)*100)/100,
+    ordered:l.totalValue!=null&&l.totalValue!==''&&isFinite(Number(l.totalValue))?Number(l.totalValue):ordered*cost,
+    charges,
+  };
 }
 function invVendorHistoryHtml(vendor){
   const purchases=invPurchases.filter(p=>p.vendorId===vendor.id);
@@ -14284,16 +14299,17 @@ function invVendorHistoryHtml(vendor){
         </div>
         ${!cached ? '<div style="font-size:12px;color:var(--g3)">Loading items…</div>' : `
           <table style="width:100%;font-size:13px">
-            <thead><tr><th style="text-align:left">Item</th>${showVic?'<th style="text-align:left">Vendor Item Code</th>':''}<th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>Total Value</th></tr></thead>
-            <tbody>${cached.map(l=>`<tr>
+            <thead><tr><th style="text-align:left">Item</th>${showVic?'<th style="text-align:left">Vendor Item Code</th>':''}<th>Ordered</th><th>Delivered</th><th>Undelivered</th><th>Unit Cost</th><th>Delivered Value</th></tr></thead>
+            <tbody>${cached.map(l=>{ const v=invVendorLineValues(l); return `<tr>
               <td>${esc(invItemName(l.itemId))}</td>
               ${showVic?`<td>${esc(l.vendorItemCode||'—')}</td>`:''}
               <td style="text-align:center">${l.quantityOrdered}</td>
               <td style="text-align:center;color:#27AE60">${l.quantityReceived}</td>
               <td style="text-align:center">${l.quantityOrdered-l.quantityReceived}</td>
               <td>${formatMoney(l.unitCost,p.currency||'INR')}</td>
-              <td>${formatMoney(l.totalValue,p.currency||'INR')}</td>
-            </tr>`).join('')}</tbody>
+              <td title="Delivered × Unit Cost${v.charges?' + freight / import charges for the delivered share':''}">${formatMoney(v.delivered,p.currency||'INR')}
+                <div style="font-size:11px;color:var(--g3);white-space:nowrap">Ordered value: ${formatMoney(v.ordered,p.currency||'INR')}</div></td>
+            </tr>`; }).join('')}</tbody>
           </table>`}
       </div>`;
     }).join('')}`;
