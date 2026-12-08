@@ -701,6 +701,42 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 #27AE60;}
 .mfg-asm-onhold-note{margin-top:10px;padding:10px 12px;border:1px solid rgba(243,156,18,.5);background:rgba(243,156,18,.12);color:#9A6206;border-radius:8px;font-size:13px;}
 .mfg-asm-order-all{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #C0392B;background:transparent;color:#C0392B;cursor:pointer;font-family:inherit;}
 .mfg-asm-order-all:hover{background:rgba(192,57,43,.08);}
+/* Inventory → Items: duplicate suggestions + "looks similar" hints */
+.inv-dup-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#27AE60;color:#fff;font-size:11px;font-weight:700;line-height:1;}
+.inv-dup-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.inv-dup-toolbar select,.inv-dup-toolbar input{padding:7px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;background:var(--white);color:var(--dark);}
+.inv-dup-toolbar input{flex:1 1 200px;min-width:0;}
+.inv-dup-meta{font-size:12px;color:var(--g3);margin-left:auto;white-space:nowrap;}
+.inv-dup-list{max-height:62vh;overflow-y:auto;}
+.inv-dup-pair{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--white);}
+.inv-dup-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.inv-dup-head .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;}
+.inv-dup-head .acts button:disabled{opacity:.45;cursor:not-allowed;}
+.inv-dup-conf{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;}
+.inv-dup-conf.high{background:#27AE6022;color:#1E8449;}
+.inv-dup-conf.medium{background:#F39C1222;color:#B9770E;}
+.inv-dup-conf.low{background:#7F7F7F22;color:#666;}
+.inv-dup-items{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.inv-dup-item{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0;}
+.inv-dup-item .code{font-family:monospace;font-size:12px;color:var(--g3);}
+.inv-dup-item .nm{font-weight:600;overflow-wrap:anywhere;margin:2px 0 4px;}
+.inv-dup-item .meta{font-size:12px;color:var(--g3);display:flex;flex-wrap:wrap;gap:4px 12px;}
+.inv-dup-item .view{font-size:12px;font-weight:600;color:#2980B9;cursor:pointer;background:none;border:none;padding:0;margin-top:6px;font-family:inherit;}
+.inv-dup-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.inv-dup-chip{font-size:11.5px;padding:3px 9px;border-radius:12px;background:var(--g5);color:var(--g2,#555);border:1px solid var(--border);}
+.inv-dup-chip.warn{background:#C0392B14;color:#C0392B;border-color:#C0392B55;}
+.inv-similar-hint{margin-top:8px;padding:8px 12px;border:1px solid rgba(243,156,18,.55);background:rgba(243,156,18,.12);color:#8A5A00;border-radius:8px;font-size:13px;}
+.inv-similar-hint a{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;}
+.inv-similar-hint .more{font-size:12px;opacity:.85;}
+.toast .inv-undo{background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:6px;padding:2px 8px;margin-left:6px;cursor:pointer;font:inherit;font-weight:700;}
+[data-theme="dark"] .inv-dup-pair{background:#1E1E1E;}
+[data-theme="dark"] .inv-dup-conf.high{color:#58D68D;}
+[data-theme="dark"] .inv-dup-conf.medium{color:#F5B041;}
+[data-theme="dark"] .inv-dup-conf.low{color:#AAA;}
+[data-theme="dark"] .inv-dup-chip{background:#2A2A2A;color:#D0D0D0;border-color:#3A3A3A;}
+[data-theme="dark"] .inv-dup-chip.warn{background:#FF7B6B14;color:#FF7B6B;border-color:#FF7B6B55;}
+[data-theme="dark"] .inv-similar-hint{color:#F5B041;border-color:rgba(245,176,65,.45);background:rgba(245,176,65,.10);}
+@media(max-width:640px){ .inv-dup-items{grid-template-columns:1fr;} .inv-dup-meta{margin-left:0;} }
 .toast a.crm-toast-link{color:#7EE2A8;font-weight:700;text-decoration:underline;margin-left:4px;cursor:pointer;}
 .crm-legacy-note{font-size:12px;margin-top:4px;padding:6px 8px;border-radius:6px;color:#9A6206;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.45);}
 [data-theme="dark"] .crm-legacy-note{color:#F5B041;background:rgba(245,176,65,.10);border-color:rgba(245,176,65,.45);}
@@ -3990,6 +4026,25 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
   </div>
 </div>
 
+<!-- Inventory: Possible duplicates panel -->
+<div class="modal-overlay" id="inv-dup-modal">
+  <div class="modal" style="max-width:920px">
+    <div class="modal-header"><h2>Possible duplicates</h2><button class="modal-close" onclick="closeModal('inv-dup-modal')">×</button></div>
+    <div class="modal-body">
+      <div class="inv-dup-toolbar">
+        <select id="inv-dup-filter" onchange="invDup.filter=this.value;invDupRenderList()">
+          <option value="all">All confidence</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+        </select>
+        <input type="text" id="inv-dup-search" placeholder="Search by code or name…" autocomplete="off" oninput="invDup.search=this.value;invDupRenderList()">
+        <span class="inv-dup-meta" id="inv-dup-meta"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="inv-dup-refresh" onclick="invDupRefresh()">Refresh</button>
+      </div>
+      <div id="inv-dup-list" class="inv-dup-list"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('inv-dup-modal')">Close</button></div>
+  </div>
+</div>
+
 <!-- Inventory: Item Modal -->
 <div class="modal-overlay" id="inv-item-modal">
   <div class="modal">
@@ -3997,9 +4052,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="modal-body">
       <input type="hidden" id="inv-i-id">
       <div class="form-row">
-        <div class="form-group"><label>Item Code</label><input type="text" id="inv-i-code" placeholder="e.g. MHX-05-004"></div>
-        <div class="form-group"><label>Item Name *</label><input type="text" id="inv-i-name" placeholder="Flat Hinge"></div>
+        <div class="form-group"><label>Item Code</label><input type="text" id="inv-i-code" placeholder="e.g. MHX-05-004" oninput="invSimilarQueue()"></div>
+        <div class="form-group"><label>Item Name *</label><input type="text" id="inv-i-name" placeholder="Flat Hinge" oninput="invSimilarQueue()"></div>
       </div>
+      <div id="inv-i-similar" class="inv-similar-hint" style="display:none;margin:-4px 0 12px"></div>
       <div class="form-row full"><div class="form-group"><label>Display Name</label><input type="text" id="inv-i-displayname" placeholder="Optional shortened/customer-facing name"></div></div>
       <div class="form-row">
         <div class="form-group"><label>Unit</label><input type="text" id="inv-i-unit" placeholder="pcs" value="pcs"></div>
@@ -14275,6 +14331,7 @@ function renderInvItems(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
       <h1 style="font-size:22px;font-weight:700">Inventory Items</h1>
       <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="inv-dup-btn" onclick="openInvDupPanel()" title="Find items that look like duplicates">Find duplicates<span id="inv-dup-badge" class="inv-dup-badge" style="display:none"></span></button>
         <button class="btn btn-ghost" onclick="openInvImportModal('items')">⬆ Import</button>
         <button class="btn btn-primary" onclick="openInvItemModal()">+ Add Item</button>
       </div>
@@ -14315,6 +14372,7 @@ function renderInvItems(){
       <tbody id="inv-items-tbody">${invItemsTableHtml()}</tbody>
     </table></div>`;
   invExpandedItems.forEach(id=>loadInvItemHistory(id));
+  invDupLoadCountInBackground();
 }
 function invItemsRerenderTableOnly(){
   const tbody=document.getElementById('inv-items-tbody');
@@ -14394,6 +14452,8 @@ async function loadInvItemHistory(itemId){
 
 function openInvItemModal(id){
   const i=id?invItems.find(i=>i.id===id):null;
+  document.getElementById('inv-item-modal').style.zIndex='';
+  invSimilarReset();
   document.getElementById('inv-item-modal-title').textContent=i?'Edit Item':'Add Item';
   document.getElementById('inv-i-id').value=i?i.id:'';
   document.getElementById('inv-i-code').value=i?.itemCode||'';
@@ -14453,6 +14513,248 @@ async function saveInvItem(){
     renderView();
   }catch(e){ showToast(e.message,'error'); }
 }
+// ── Possible duplicates (Inventory → Items) ──
+// GET /inventory/items/duplicate-suggestions → {pairs:[{itemA,itemB,score,confidence,reasons}], generatedAt}
+// Dismiss / undo: POST / DELETE .../duplicate-suggestions/dismiss {itemAId,itemBId}.
+// Merge uses the Merge Items modal (openInvMergeItemsModal) when the app has one;
+// that modal should call invDupOnItemsMerged(keptId, mergedAwayId) after a merge.
+const INV_DUP_MIN_SCORE=0.6;
+let invDup={pairs:null,loading:null,error:'',generatedAt:null,loadedAt:0,filter:'all',search:''};
+function invDupKey(p){ return [String(p.itemA&&p.itemA.id),String(p.itemB&&p.itemB.id)].sort().join('|'); }
+function invDupConf(p){ const c=String(p.confidence||'').toLowerCase(); return c==='high'||c==='medium'?c:'low'; }
+function invDupHighCount(){ return (invDup.pairs||[]).filter(p=>invDupConf(p)==='high').length; }
+function invDupUpdateBadge(){
+  const b=document.getElementById('inv-dup-badge'); if(!b) return;
+  const n=invDup.pairs?invDupHighCount():0;
+  b.textContent=n; b.style.display=n?'':'none';
+  b.title=n?`${n} high-confidence suggestion${n===1?'':'s'}`:'';
+}
+function invDupLoad(force){
+  if(invDup.loading&&!force) return invDup.loading;
+  const p=(async()=>{
+    try{
+      const r=await fetch(`/api/inventory/items/duplicate-suggestions?minScore=${INV_DUP_MIN_SCORE}${force?'&refresh=1':''}`);
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||`Could not load duplicate suggestions (HTTP ${r.status})`);
+      if(invDup.loading!==p) return;
+      invDup.pairs=Array.isArray(d.pairs)?d.pairs:[];
+      invDup.generatedAt=d.generatedAt||new Date().toISOString();
+      invDup.error='';
+    }catch(e){ if(invDup.loading===p) invDup.error=e.message||'Could not load duplicate suggestions'; }
+    finally{
+      if(invDup.loading===p){ invDup.loading=null; invDup.loadedAt=Date.now(); }
+      invDupUpdateBadge();
+      invDupRenderList();
+    }
+  })();
+  invDup.loading=p;
+  return p;
+}
+// Items page opened: refresh the badge in the background (at most once a minute).
+function invDupLoadCountInBackground(){
+  invDupUpdateBadge();
+  if(!invDup.loading&&Date.now()-invDup.loadedAt>60000) invDupLoad();
+}
+function openInvDupPanel(){
+  document.getElementById('inv-dup-filter').value=invDup.filter;
+  document.getElementById('inv-dup-search').value=invDup.search;
+  document.getElementById('inv-dup-modal').classList.add('open');
+  if(!invDup.pairs&&!invDup.loading) invDupLoad();
+  invDupRenderList();
+}
+function invDupRefresh(){ invDupLoad(true); invDupRenderList(); }
+function invDupFmtTime(v){
+  const d=new Date(v); if(!v||isNaN(d)) return '—';
+  const p=n=>String(n).padStart(2,'0');
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function invDupFiltered(){
+  const q=(invDup.search||'').trim().toLowerCase();
+  return (invDup.pairs||[]).filter(p=>{
+    if(invDup.filter!=='all'&&invDupConf(p)!==invDup.filter) return false;
+    if(!q) return true;
+    return [p.itemA,p.itemB].some(it=>it&&[it.itemCode,it.name,it.displayName].filter(Boolean).join(' ').toLowerCase().includes(q));
+  });
+}
+function invDupReasonWarn(r){ return r&&(r.warning===true||/may be a part of the other item/i.test(String(r.message||''))); }
+function invDupItemHtml(it){
+  it=it||{};
+  return `<div class="inv-dup-item">
+    <div class="code">${esc(it.itemCode||'—')}</div>
+    <div class="nm">${esc(it.name||'—')}</div>
+    ${it.displayName?`<div style="font-size:12px;color:var(--g3);margin:-2px 0 4px">${esc(it.displayName)}</div>`:''}
+    <div class="meta"><span>Group: ${esc(it.itemGroup||'—')}</span><span>Unit: ${esc(it.unit||'—')}</span><span>Stock: ${esc(it.stock!=null?String(it.stock):'—')}</span>${it.serialTracked?'<span>Serial-tracked</span>':''}</div>
+    <button type="button" class="view" onclick="invDupViewItem('${esc(String(it.id||''))}')">View</button>
+  </div>`;
+}
+function invDupPairHtml(p){
+  const c=invDupConf(p);
+  const canMerge=typeof window.openInvMergeItemsModal==='function';
+  const reasons=(p.reasons||[]).filter(r=>r&&r.message);
+  return `<div class="inv-dup-pair" data-dup-key="${esc(invDupKey(p))}">
+    <div class="inv-dup-head">
+      <span class="inv-dup-conf ${c}">${c.charAt(0).toUpperCase()+c.slice(1)}</span>
+      <div class="acts">
+        <button type="button" class="btn-sm btn-primary" onclick="invDupMerge(this)" ${canMerge?'':'disabled title="Merging items isn\'t available in this app yet"'}>Merge</button>
+        <button type="button" class="btn-sm btn-ghost" onclick="invDupDismiss(this)">Not duplicates</button>
+      </div>
+    </div>
+    <div class="inv-dup-items">${invDupItemHtml(p.itemA)}${invDupItemHtml(p.itemB)}</div>
+    ${reasons.length?`<div class="inv-dup-reasons">${reasons.map(r=>`<span class="inv-dup-chip${invDupReasonWarn(r)?' warn':''}">${esc(r.message)}</span>`).join('')}</div>`:''}
+  </div>`;
+}
+function invDupUpdateMeta(){
+  const m=document.getElementById('inv-dup-meta'); if(!m) return;
+  const shown=invDupFiltered().length, total=(invDup.pairs||[]).length;
+  m.textContent=invDup.pairs?`${shown===total?total:shown+' of '+total} pair${total===1?'':'s'} · Last checked: ${invDupFmtTime(invDup.generatedAt)}`:'';
+}
+function invDupRenderList(){
+  const el=document.getElementById('inv-dup-list'); if(!el) return;
+  const btn=document.getElementById('inv-dup-refresh'); if(btn){ btn.disabled=!!invDup.loading; btn.textContent=invDup.loading?'Checking…':'Refresh'; }
+  invDupUpdateMeta();
+  if(invDup.loading&&!invDup.pairs){ el.innerHTML='<div class="loading">Looking for duplicates…</div>'; return; }
+  if(invDup.error&&!invDup.pairs){ el.innerHTML=`<div class="empty-state" style="color:var(--red)">${esc(invDup.error)}</div>`; return; }
+  const list=invDupFiltered();
+  if(!(invDup.pairs||[]).length){ el.innerHTML='<div class="empty-state">No likely duplicates found.</div>'; return; }
+  el.innerHTML=list.length?list.map(invDupPairHtml).join(''):'<div class="empty-state">No suggestions match your filters.</div>';
+}
+function invDupPairFromBtn(btn){
+  const key=btn.closest('.inv-dup-pair')?.dataset.dupKey;
+  return (invDup.pairs||[]).find(p=>invDupKey(p)===key)||null;
+}
+// Removes pairs from the data + their cards (no full re-render); returns what was removed with positions.
+function invDupRemovePairs(test){
+  const removed=[];
+  (invDup.pairs||[]).forEach((p,i)=>{ if(test(p)) removed.push({p,i}); });
+  if(!removed.length) return removed;
+  const keys=new Set(removed.map(x=>invDupKey(x.p)));
+  invDup.pairs=invDup.pairs.filter(p=>!keys.has(invDupKey(p)));
+  document.querySelectorAll('#inv-dup-list .inv-dup-pair').forEach(el=>{ if(keys.has(el.dataset.dupKey)) el.remove(); });
+  const listEl=document.getElementById('inv-dup-list');
+  if(listEl&&!listEl.querySelector('.inv-dup-pair')) invDupRenderList();
+  invDupUpdateMeta(); invDupUpdateBadge();
+  return removed;
+}
+function invDupViewItem(id){
+  if(!id||!invItems.some(i=>String(i.id)===String(id))){ showToast('This item is no longer in the list','error'); return; }
+  openInvItemModal(id);
+  document.getElementById('inv-item-modal').style.zIndex='210'; // above the panel / import preview
+}
+function invDupMerge(btn){
+  const p=invDupPairFromBtn(btn); if(!p) return;
+  if(typeof window.openInvMergeItemsModal!=='function'){ showToast('Merging items isn\'t available in this app yet','error'); return; }
+  window.openInvMergeItemsModal(p.itemA.id,p.itemB.id);
+}
+// Called by the Merge Items modal after a successful merge.
+function invDupOnItemsMerged(keptId,mergedAwayId){
+  const gone=String(mergedAwayId);
+  invDupRemovePairs(p=>String(p.itemA.id)===gone||String(p.itemB.id)===gone||invDupKey(p)===[String(keptId),gone].sort().join('|'));
+}
+window.invDupOnItemsMerged=invDupOnItemsMerged;
+async function invDupDismiss(btn){
+  const p=invDupPairFromBtn(btn); if(!p) return;
+  const body=JSON.stringify({itemAId:p.itemA.id,itemBId:p.itemB.id});
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/inventory/items/duplicate-suggestions/dismiss',{method:'POST',headers:{'Content-Type':'application/json'},body});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not dismiss (HTTP ${r.status})`);
+  }catch(e){ btn.disabled=false; showToast(e.message,'error'); return; }
+  const removed=invDupRemovePairs(x=>invDupKey(x)===invDupKey(p));
+  invDupShowUndoToast(removed,body);
+}
+function invDupShowUndoToast(removed,body){
+  const t=document.createElement('div'); t.className='toast success';
+  t.innerHTML='<span>Marked as not duplicates</span><button type="button" class="inv-undo">Undo</button>';
+  const timer=setTimeout(()=>t.remove(),5000);
+  t.querySelector('.inv-undo').addEventListener('click',async()=>{
+    clearTimeout(timer); t.remove();
+    try{
+      const r=await fetch('/api/inventory/items/duplicate-suggestions/dismiss',{method:'DELETE',headers:{'Content-Type':'application/json'},body});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||`Could not undo (HTTP ${r.status})`);
+      if(!invDup.pairs) invDup.pairs=[];
+      removed.slice().sort((a,b)=>a.i-b.i).forEach(x=>{ if(!invDup.pairs.some(p=>invDupKey(p)===invDupKey(x.p))) invDup.pairs.splice(Math.min(x.i,invDup.pairs.length),0,x.p); });
+      invDupRenderList(); invDupUpdateBadge();
+    }catch(e){ showToast(e.message,'error'); }
+  });
+  document.getElementById('toasts').appendChild(t);
+}
+
+// ── "Looks similar to …" hints (Add / Edit Item modal, Items import preview) ──
+// GET /inventory/items/similar?name=&code= → up to 5 existing items (array, or {items:[...]}).
+let invSimilarTimer=null, invSimilarSeq=0;
+function invSimilarList(d){
+  if(Array.isArray(d)) return d;
+  if(d&&typeof d==='object') for(const k of ['items','similar','results','data']) if(Array.isArray(d[k])) return d[k];
+  return [];
+}
+async function invSimilarFetch(name,code,excludeId){
+  const qs=new URLSearchParams();
+  if(name) qs.set('name',name);
+  if(code) qs.set('code',code);
+  if(excludeId) qs.set('excludeId',excludeId);
+  const r=await fetch('/api/inventory/items/similar?'+qs.toString());
+  if(!r.ok) return [];
+  const d=await r.json().catch(()=>null);
+  return invSimilarList(d).filter(it=>it&&it.id&&String(it.id)!==String(excludeId||''));
+}
+function invSimilarLabel(it){ return [it.itemCode,it.name].filter(Boolean).join(' – '); }
+function invSimilarHintHtml(list,prefix){
+  const top=list[0];
+  const more=list.length>1?` <span class="more" title="${esc(list.slice(1).map(invSimilarLabel).join('\n'))}">(+${list.length-1} more similar)</span>`:'';
+  return `${prefix||''}Looks similar to <a onclick="invDupViewItem('${esc(String(top.id))}')">${esc(invSimilarLabel(top))}</a>. Use that item instead?${more}`;
+}
+function invSimilarReset(){
+  clearTimeout(invSimilarTimer); invSimilarSeq++;
+  const h=document.getElementById('inv-i-similar'); if(h){ h.style.display='none'; h.innerHTML=''; }
+}
+function invSimilarQueue(){
+  clearTimeout(invSimilarTimer);
+  invSimilarTimer=setTimeout(invSimilarRun,400);
+}
+async function invSimilarRun(){
+  const h=document.getElementById('inv-i-similar'); if(!h) return;
+  const name=document.getElementById('inv-i-name').value.trim();
+  const code=document.getElementById('inv-i-code').value.trim();
+  const excludeId=document.getElementById('inv-i-id').value;
+  const seq=++invSimilarSeq;
+  if(name.length<3&&code.length<3){ h.style.display='none'; h.innerHTML=''; return; }
+  let list=[];
+  try{ list=await invSimilarFetch(name.length>=3?name:'',code.length>=3?code:'',excludeId); }catch(e){ list=[]; }
+  if(seq!==invSimilarSeq) return; // newer typing / modal reopened
+  if(!list.length){ h.style.display='none'; h.innerHTML=''; return; }
+  h.innerHTML=invSimilarHintHtml(list);
+  h.style.display='';
+}
+// Items import preview: one check per row (4 at a time, first 100 rows), listed under the table.
+let invSimilarImportSeq=0;
+async function invSimilarCheckImport(){
+  const previewEl=document.getElementById('inv-import-preview'); if(!previewEl) return;
+  const seq=++invSimilarImportSeq;
+  const rows=(invImportRows||[]).filter(r=>String(r.name||'').trim().length>=3||String(r.itemCode||'').trim().length>=3).slice(0,100);
+  if(!rows.length) return;
+  const found=[]; let next=0;
+  const worker=async()=>{
+    while(next<rows.length){
+      const r=rows[next++];
+      let list=[];
+      try{ list=await invSimilarFetch(String(r.name||'').trim(),String(r.itemCode||'').trim()); }catch(e){}
+      if(seq!==invSimilarImportSeq) return;
+      if(list.length) found.push({r,list});
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(4,rows.length)},worker));
+  if(seq!==invSimilarImportSeq||!found.length||!document.getElementById('inv-import-modal').classList.contains('open')) return;
+  found.sort((a,b)=>Number(a.r.rowNumber)-Number(b.r.rowNumber));
+  const box=document.createElement('div');
+  box.className='inv-similar-hint'; box.id='inv-import-similar';
+  box.innerHTML=`<div style="font-weight:700;margin-bottom:4px">${found.length} row${found.length===1?' looks':'s look'} similar to existing items (you can still import):</div>`
+    +found.map(x=>`<div style="margin-top:3px">${invSimilarHintHtml(x.list,`Row ${esc(String(x.r.rowNumber??'—'))} (${esc(String(x.r.name||x.r.itemCode||''))}): `)}</div>`).join('');
+  const old=document.getElementById('inv-import-similar'); if(old) old.remove();
+  previewEl.appendChild(box);
+}
+
 async function deleteInvItem(id){
   if(!confirm('Delete this item?')) return;
   try{
@@ -15241,6 +15543,7 @@ async function invImportDryRun(){
 function invImportRenderPreview(d){
   if(invImportConfig?.renderPreview) invImportConfig.renderPreview(d);
   else renderInvImportGenericPreview(d);
+  if(invImportConfig===INV_IMPORT_CONFIGS.items) invSimilarCheckImport();
 }
 
 // Error/warning entries are usually {rowNumber,column,message}; plain
