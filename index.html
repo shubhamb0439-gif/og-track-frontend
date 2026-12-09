@@ -921,6 +921,19 @@ tr.mfg-child-note > td{font-size:12px;color:var(--g3);font-style:italic;padding-
 .mfg-asm-more{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:2px;}
 .mfg-asm-tools{display:flex;gap:12px;justify-content:flex-end;font-size:12.5px;margin:-4px 0 8px;}
 .mfg-asm-tools a{color:#2980B9;cursor:pointer;font-weight:600;}
+/* Traceability: search + chips */
+.mfg-trace-search{position:relative;margin-bottom:10px;}
+.mfg-trace-search input{width:100%;padding:9px 34px 9px 34px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;font:inherit;font-size:14px;background:var(--white);color:var(--dark);}
+.mfg-trace-search .ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--g3);display:flex;}
+.mfg-trace-search .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:none;border-radius:50%;background:transparent;color:var(--g3);font-size:18px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;}
+.mfg-trace-search .x:hover{background:var(--border);color:var(--dark);}
+.mfg-trace-count{font-size:12px;color:var(--g3);margin:0 0 10px;}
+.mfg-trace-count a,.mfg-trace-empty a{color:#2980B9;cursor:pointer;font-weight:600;margin-left:6px;}
+.mfg-trace-match{font-size:12px;color:var(--g3);margin-top:2px;}
+.mfg-trace-match mark{background:rgba(247,220,111,.55);color:inherit;border-radius:2px;padding:0 1px;}
+.mfg-trace-hl{background:rgba(247,220,111,.35)!important;box-shadow:inset 3px 0 0 #D4AC0D;}
+[data-theme="dark"] .mfg-trace-hl{background:rgba(247,220,111,.16)!important;}
+[data-theme="dark"] .mfg-trace-search .x:hover{background:#3A3A3A;color:#F0F0F0;}
 /* Traceability: inline assembly date edit */
 .mfg-dt{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end;}
 .mfg-dt-btn{background:none;border:none;cursor:pointer;padding:2px 4px;border-radius:5px;color:var(--g3);display:inline-flex;align-items:center;line-height:1;font:inherit;}
@@ -18522,7 +18535,7 @@ function mfgAsmBatchRowHtml(batchId,all,open){
       <div class="mfg-progress" title="${mfgFmtQty(built)} of ${mfgFmtQty(total)} units built"><span class="${cls}" style="width:${pct}%"></span></div>
     </td>
     <td title="${esc(fgs.join('\n'))}">${esc(fgText)}</td>
-    <td style="text-align:center">${mfgFmtQty(total)} unit${total===1?'':'s'}</td>
+    <td style="text-align:center">${mfgFmtQty(total)}</td>
     <td>${esc(mfgCreatedByName(first.createdBy,first))}</td>
     <td>
       ${short?mfgIconBtn('cart','Order all missing items for this batch',`mfgOrderMissingForBatch('${id}')`,'color:#C0392B'):''}
@@ -20398,6 +20411,12 @@ async function deleteMfgAssembly(id){
 // units to hundreds (a bulk-purchased part) — so browsing a group's units
 // is always a search-then-pick-one flow (query + scrollable result list),
 // never a flat table dumping every row with its own editable inputs.
+// Search / filter state — plain vars so nothing reads them before initialisation.
+var mfgTraceSearch='', mfgTraceFilter='all', mfgTraceSearchTimer=null, mfgTraceSerialSeq=0;
+var mfgTraceDetail={};      // assemblyId -> GET /assemblies/:id (units + component serials)
+var mfgTraceLoading=false, mfgTraceLoadDone=0, mfgTraceLoadTotal=0;
+var mfgTraceHlUnitId=null;  // unit highlighted after an exact serial match
+var MFG_TRACE_MAX_LOAD=150;
 let mfgTraceSelectedAssemblyId=null;
 let mfgTraceUnits=[];
 let mfgTraceUnitQuery='';
@@ -20441,30 +20460,9 @@ function renderMfgTraceability(){
     ]).then(()=>{ if(currentView==='mfg_traceability') renderView(); });
     return;
   }
-  // Newest assembly date first (same date → most recently entered first).
-  const tsOf=a=>{ const t=a&&a.createdAt?Date.parse(a.createdAt):NaN; return isNaN(t)?0:t; };
-  const assemblyRows = [...mfgAssemblies].sort((a,b)=>{ const da=mfgAsmDateYmd(a), db=mfgAsmDateYmd(b); if(da!==db) return da<db?1:-1; return tsOf(b)-tsOf(a); }).map(a=>{
-    const isOpen=mfgTraceSelectedAssemblyId===a.id;
-    return `<div style="border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden">
-      <div onclick="mfgSelectAssemblyForTrace('${a.id}')" style="padding:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
-        <div style="display:flex;align-items:center;gap:8px">
-          <span style="color:var(--g3)">${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}</span>
-          <div>
-            <div style="font-weight:600">${esc(a.name||a.assemblyNumber)}</div>
-            <div style="font-size:12px;color:var(--g3)">BOM: ${esc(mfgBomName(a.bomId))} → ${esc(invItemName(a.productItemId))}</div>
-          </div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-weight:600">${a.quantityBuilt} units</div>
-          <div style="font-size:12px;color:var(--g3)">${mfgTraceDateHtml(a)}</div>
-        </div>
-      </div>
-      ${isOpen?`<div id="mfg-trace-units-panel" style="padding:0 14px 14px;background:var(--g5)">${mfgTraceUnitsHtml()}</div>`:''}
-    </div>`;
-  }).join('');
-  const rows = !mfgAssemblies.length
-    ? `<div class="empty-state">No assemblies yet.</div>`
-    : assemblyRows;
+  const fresh=!document.getElementById('mfg-trace-search');
+  const act=document.activeElement, hadFocus=act&&act.id==='mfg-trace-search';
+  const caret=hadFocus?[act.selectionStart,act.selectionEnd]:null;
   const jumpedGroup = invTraceSelectedItemId ? invSerialUnitGroups.find(g=>g.itemId===invTraceSelectedItemId) : null;
   ca.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:2px">
@@ -20474,7 +20472,15 @@ function renderMfgTraceability(){
         ${invTraceableItems.map(i=>`<option value="${i.id}">${esc(i.displayName||i.name)}</option>`).join('')}
       </select>
     </div>
-    <div style="font-size:13px;color:var(--g3);margin-bottom:16px">Assign serial numbers and track assembly status</div>
+    <div style="font-size:13px;color:var(--g3);margin-bottom:12px">Assign serial numbers and track assembly status</div>
+    <div class="mfg-trace-search">
+      <span class="ico"><svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="8" cy="8" r="5.5"/><line x1="12.5" y1="12.5" x2="16" y2="16"/></svg></span>
+      <input type="text" id="mfg-trace-search" placeholder="Search by model, assembly name/number, batch, PO or serial number…" autocomplete="off" value="${esc(mfgTraceSearch)}"
+        oninput="mfgTraceOnSearchInput(this.value)" onkeydown="mfgTraceSearchKey(event)">
+      <button type="button" class="x" id="mfg-trace-search-x" title="Clear search" onclick="mfgTraceClearSearch()" style="display:${mfgTraceSearch?'flex':'none'}">×</button>
+    </div>
+    <div class="mfg-asm-filters" id="mfg-trace-chips">${mfgTraceChipsHtml()}</div>
+    <div class="mfg-trace-count" id="mfg-trace-count">${mfgTraceCountHtml()}</div>
     ${jumpedGroup?`
     <div style="background:var(--g5);border-radius:12px;padding:16px;margin-bottom:16px" id="inv-trace-jumped-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -20485,7 +20491,196 @@ function renderMfgTraceability(){
     </div>`:''}
     <div style="background:var(--g5);border-radius:12px;padding:16px">
       <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">Assembly Traceability</h2>
-      ${rows}
+      <div id="mfg-trace-list">${mfgTraceListHtml()}</div>
+    </div>`;
+  const inp=document.getElementById('mfg-trace-search');
+  if(hadFocus){ inp.focus(); try{ inp.setSelectionRange(caret[0],caret[1]); }catch(e){} }
+  else if(fresh){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); } }
+  mfgTraceLoadDetails();
+}
+// ── Traceability search: matching + chips over the loaded assemblies ──
+function mfgTraceNorm(v){ return String(v==null?'':v).toLowerCase().replace(/[\s\-\u2010-\u2014]+/g,''); }
+function mfgTraceDetailOf(a){ return mfgTraceDetail[a.id]||mfgAssemblyDetailCache[a.id]||null; }
+// [{serial, unitId, component}] for every unit / component serial we have for this assembly.
+function mfgTraceSerials(a){
+  const d=mfgTraceDetailOf(a); if(!d) return [];
+  const out=[];
+  (d.units||[]).forEach(u=>{
+    if(u.serialNumber) out.push({serial:String(u.serialNumber),unitId:u.id,component:false});
+    (u.componentsUsed||[]).forEach(c=>{ if(c&&c.serialNumber) out.push({serial:String(c.serialNumber),unitId:u.id,component:true}); });
+  });
+  (d.items||[]).forEach(i=>{ if(i&&i.serialNumber) out.push({serial:String(i.serialNumber),unitId:i.assemblyUnitId||null,component:true}); });
+  return out;
+}
+// Status chips: null when unit data isn't loaded yet (then only "All" / "On hold" can tell).
+function mfgTraceStatusOf(a){
+  const onHold=mfgAsmIsOnHold(a);
+  const d=mfgTraceDetailOf(a);
+  const units=d&&Array.isArray(d.units)?d.units:null;
+  return {
+    on_hold:onHold,
+    missing:!onHold&&units?units.some(u=>!u.serialNumber):null,
+    full:!onHold&&units?(units.length>0&&units.every(u=>u.serialNumber)):null,
+    sold:units?units.some(u=>u.sold):null,
+  };
+}
+function mfgTraceMatchesChip(a,k){
+  if(k==='all') return true;
+  const st=mfgTraceStatusOf(a);
+  return !!(k==='on_hold'?st.on_hold:k==='missing'?st.missing:k==='full'?st.full:k==='sold'?st.sold:true);
+}
+// '' = no search; otherwise null (no match) or {serial} (matched by serial) / {} (matched by fields).
+function mfgTraceSearchMatch(a,q){
+  if(!q) return {};
+  const it=invItemRecord(a.productItemId)||{};
+  const hay=mfgTraceNorm([it.name,it.displayName,it.itemCode,a.name,a.assemblyNumber,mfgBomName(a.bomId),a.batchName,a.customerPoNumber].filter(Boolean).join('|'));
+  if(hay.includes(q)) return {};
+  const hit=mfgTraceSerials(a).find(x=>mfgTraceNorm(x.serial).includes(q));
+  return hit?{serial:hit.serial}:null;
+}
+function mfgTraceSorted(){
+  const tsOf=a=>{ const t=a&&a.createdAt?Date.parse(a.createdAt):NaN; return isNaN(t)?0:t; };
+  return [...mfgAssemblies].sort((a,b)=>{ const da=mfgAsmDateYmd(a), db=mfgAsmDateYmd(b); if(da!==db) return da<db?1:-1; return tsOf(b)-tsOf(a); });
+}
+function mfgTraceVisible(){
+  const q=mfgTraceNorm(mfgTraceSearch);
+  const out=[];
+  mfgTraceSorted().forEach(a=>{
+    if(!mfgTraceMatchesChip(a,mfgTraceFilter)) return;
+    const m=mfgTraceSearchMatch(a,q);
+    if(m) out.push({a,m});
+  });
+  return out;
+}
+function mfgTraceChipsHtml(){
+  const c={all:mfgAssemblies.length,missing:0,full:0,on_hold:0,sold:0};
+  mfgAssemblies.forEach(a=>{ const st=mfgTraceStatusOf(a); if(st.missing) c.missing++; if(st.full) c.full++; if(st.on_hold) c.on_hold++; if(st.sold) c.sold++; });
+  const tips={all:'Every assembly',missing:'Built assemblies with at least one unit without a serial number',full:'Built assemblies where every unit has a serial number',on_hold:'Saved On Hold – no units yet',sold:'At least one unit sold'};
+  return [['all','All'],['missing','Serials missing'],['full','Fully serialised'],['on_hold','On hold'],['sold','Sold']].map(([k,l])=>
+    `<button type="button" class="${mfgTraceFilter===k?'active':''}" title="${tips[k]}" onclick="mfgTraceSetFilter('${k}')">${l} <span class="cnt">(${c[k]})</span></button>`).join('');
+}
+function mfgTraceCountHtml(){
+  const shown=mfgTraceVisible().length, total=mfgAssemblies.length;
+  const loading=mfgTraceLoading?` · loading serial data ${mfgTraceLoadDone}/${mfgTraceLoadTotal}…`:'';
+  const filtered=!!mfgTraceSearch.trim()||mfgTraceFilter!=='all';
+  return `${shown} of ${total} assembl${total===1?'y':'ies'}${loading}${filtered?'<a onclick="mfgTraceClearAll()">Clear</a>':''}`;
+}
+function mfgTraceHighlight(text,qNorm){
+  const s=String(text||''); if(!qNorm) return esc(s);
+  // map normalised positions back to the original string
+  const idx=[]; let n='';
+  for(let i=0;i<s.length;i++){ const ch=s[i].toLowerCase(); if(/[\s\-\u2010-\u2014]/.test(ch)) continue; idx.push(i); n+=ch; }
+  const k=n.indexOf(qNorm); if(k<0) return esc(s);
+  const a=idx[k], b=idx[k+qNorm.length-1]+1;
+  return esc(s.slice(0,a))+'<mark>'+esc(s.slice(a,b))+'</mark>'+esc(s.slice(b));
+}
+function mfgTraceListHtml(){
+  if(!mfgAssemblies.length) return '<div class="empty-state">No assemblies yet.</div>';
+  const list=mfgTraceVisible();
+  if(!list.length) return `<div class="empty-state mfg-trace-empty">No assemblies match your search.<a onclick="mfgTraceClearAll()">Clear</a></div>`;
+  const q=mfgTraceNorm(mfgTraceSearch);
+  return list.map(({a,m})=>mfgTraceRowHtml(a,m&&m.serial?`<div class="mfg-trace-match">Serial: ${mfgTraceHighlight(m.serial,q)}</div>`:'')).join('');
+}
+function mfgTraceRerenderList(){
+  const l=document.getElementById('mfg-trace-list'); if(l) l.innerHTML=mfgTraceListHtml();
+  const c=document.getElementById('mfg-trace-count'); if(c) c.innerHTML=mfgTraceCountHtml();
+  const ch=document.getElementById('mfg-trace-chips'); if(ch) ch.innerHTML=mfgTraceChipsHtml();
+  const x=document.getElementById('mfg-trace-search-x'); if(x) x.style.display=mfgTraceSearch?'flex':'none';
+}
+function mfgTraceSetFilter(k){ mfgTraceFilter=k; mfgTraceRerenderList(); }
+function mfgTraceOnSearchInput(v){
+  mfgTraceSearch=v;
+  const x=document.getElementById('mfg-trace-search-x'); if(x) x.style.display=v?'flex':'none';
+  clearTimeout(mfgTraceSearchTimer);
+  mfgTraceSearchTimer=setTimeout(()=>{ mfgTraceRerenderList(); mfgTraceTryExactSerial(); },200);
+}
+function mfgTraceSearchKey(e){
+  if(e.key==='Escape'&&mfgTraceSearch){ e.preventDefault(); e.stopPropagation(); mfgTraceClearSearch(); }
+  else if(e.key==='Enter'){ e.preventDefault(); clearTimeout(mfgTraceSearchTimer); mfgTraceSearch=e.target.value; mfgTraceRerenderList(); mfgTraceTryExactSerial(); }
+}
+function mfgTraceClearSearch(){
+  mfgTraceSearch=''; mfgTraceHlUnitId=null; clearTimeout(mfgTraceSearchTimer);
+  const inp=document.getElementById('mfg-trace-search'); if(inp){ inp.value=''; inp.focus(); }
+  mfgTraceRerenderList();
+}
+function mfgTraceClearAll(){ mfgTraceFilter='all'; mfgTraceClearSearch(); }
+// Exact serial → open that assembly and highlight the unit (loaded data first, then GET /units/:serial).
+async function mfgTraceTryExactSerial(){
+  const raw=mfgTraceSearch.trim(), q=mfgTraceNorm(raw);
+  const seq=++mfgTraceSerialSeq;
+  if(q.length<3) return;
+  for(const a of mfgAssemblies){
+    const hit=mfgTraceSerials(a).find(x=>mfgTraceNorm(x.serial)===q);
+    if(hit){ mfgTraceOpenUnit(a.id,hit.unitId); return; }
+  }
+  try{
+    const r=await fetch(`/api/manufacturing/units/${encodeURIComponent(raw)}`);
+    if(!r.ok||seq!==mfgTraceSerialSeq) return;
+    const d=await r.json().catch(()=>null);
+    if(seq!==mfgTraceSerialSeq||!d||!d.unit) return;
+    const asmId=(d.assembly&&d.assembly.id)||d.unit.assemblyId; if(!asmId) return;
+    if(!mfgTraceDetail[asmId]){
+      const full=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(asmId)}`).then(x=>x.json()).catch(()=>null);
+      if(full&&Array.isArray(full.units)) mfgTraceDetail[asmId]=full;
+    }
+    if(seq===mfgTraceSerialSeq) mfgTraceOpenUnit(asmId,d.unit.id);
+  }catch(e){}
+}
+function mfgTraceOpenUnit(asmId,unitId){
+  const d=mfgTraceDetail[asmId]||mfgAssemblyDetailCache[asmId];
+  mfgTraceSelectedAssemblyId=asmId;
+  mfgTraceUnits=(d&&d.units)||[];
+  mfgTraceUnitQuery='';
+  mfgTraceSelectedUnitId=unitId||null;
+  mfgTraceHlUnitId=unitId||null;
+  mfgTraceRerenderList();
+  const el=document.querySelector('#mfg-trace-list .mfg-trace-hl')||document.getElementById('mfg-trace-units-panel');
+  if(el&&el.scrollIntoView) try{ el.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){}
+}
+// Background: unit data for the newest built assemblies (6 at a time), for serial search + chips.
+function mfgTraceLoadDetails(){
+  if(mfgTraceLoading) return;
+  const need=mfgTraceSorted().filter(a=>!mfgAsmIsOnHold(a)&&!mfgTraceDetailOf(a)).slice(0,MFG_TRACE_MAX_LOAD);
+  if(!need.length) return;
+  mfgTraceLoading=true; mfgTraceLoadDone=0; mfgTraceLoadTotal=need.length;
+  let next=0;
+  const worker=async()=>{
+    while(next<need.length){
+      const a=need[next++];
+      try{
+        const r=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(a.id)}`);
+        const d=r.ok?await r.json():null;
+        if(d&&Array.isArray(d.units)) mfgTraceDetail[a.id]=d;
+      }catch(e){}
+      mfgTraceLoadDone++;
+      if(currentView==='mfg_traceability'&&(mfgTraceLoadDone%10===0||mfgTraceLoadDone===need.length)){
+        const c=document.getElementById('mfg-trace-count'); if(c) c.innerHTML=mfgTraceCountHtml();
+      }
+    }
+  };
+  Promise.all(Array.from({length:Math.min(6,need.length)},worker)).finally(()=>{
+    mfgTraceLoading=false;
+    if(currentView==='mfg_traceability'){ mfgTraceRerenderList(); if(mfgTraceSearch.trim()) mfgTraceTryExactSerial(); }
+  });
+}
+function mfgTraceRowHtml(a,extra){
+    const isOpen=mfgTraceSelectedAssemblyId===a.id;
+    return `<div style="border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden">
+      <div onclick="mfgSelectAssemblyForTrace('${a.id}')" style="padding:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="color:var(--g3)">${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}</span>
+          <div>
+            <div style="font-weight:600">${esc(a.name||a.assemblyNumber)}</div>
+            <div style="font-size:12px;color:var(--g3)">BOM: ${esc(mfgBomName(a.bomId))} → ${esc(invItemName(a.productItemId))}</div>
+            ${extra||''}
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:600">${a.quantityBuilt} units</div>
+          <div style="font-size:12px;color:var(--g3)">${mfgTraceDateHtml(a)}</div>
+        </div>
+      </div>
+      ${isOpen?`<div id="mfg-trace-units-panel" style="padding:0 14px 14px;background:var(--g5)">${mfgTraceUnitsHtml()}</div>`:''}
     </div>`;
 }
 // Serial-tracked items with zero units so far aren't in invSerialUnitGroups
@@ -20578,8 +20773,10 @@ async function mfgSelectAssemblyForTrace(assemblyId){
     try{
       const full=await fetch(`/api/manufacturing/assemblies/${assemblyId}`).then(r=>r.json());
       mfgTraceUnits=full.units||[];
+      if(Array.isArray(full.units)) mfgTraceDetail[assemblyId]=full;
     }catch(e){ mfgTraceUnits=[]; }
   }
+  mfgTraceHlUnitId=null;
   renderMfgTraceability();
 }
 function mfgUnitStatusBadge(unit){
@@ -20652,7 +20849,7 @@ function mfgTraceUnitDetailHtml(u){
 function mfgTraceUnitListHtml(matches){
   return matches.length?matches.map(u=>{
     const isOpen=mfgTraceSelectedUnitId===u.id;
-    return `<div style="border-bottom:1px solid var(--border)">
+    return `<div style="border-bottom:1px solid var(--border)" class="${mfgTraceHlUnitId===u.id?'mfg-trace-hl':''}">
       <div onclick="mfgTracePickUnit('${u.id}')" style="padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
         <span style="display:flex;align-items:center;gap:6px"><span style="color:var(--g3);display:inline-block;width:10px">${isOpen?'▾':'▸'}</span>Unit #${u.unitNumber}</span>
         <span style="font-size:12px;color:var(--g3)">${u.serialNumber?esc(u.serialNumber):'unassigned'}</span>
