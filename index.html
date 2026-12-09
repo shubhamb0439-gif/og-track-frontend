@@ -804,6 +804,9 @@ tr.inv-row-flash td{animation:invRowFlash 2.4s ease;}
 .mfg-ac-row input{width:80px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;}
 .mfg-ac-row input.bad{border-color:#C0392B;}
 .mfg-ac-x{background:none;border:none;color:var(--red);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;}
+.mfg-ac-swap{background:none;border:1px solid var(--border);color:#2980B9;border-radius:6px;font-size:12px;font-weight:600;line-height:1;cursor:pointer;padding:5px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mfg-ac-swap:hover,.mfg-ac-swap.on{background:rgba(41,128,185,.12);border-color:#2980B9}
+.mfg-ac-swap-panel{margin-top:8px;padding:10px;border:1px solid rgba(41,128,185,.5);border-radius:8px;background:rgba(41,128,185,.06)}
 .mfg-ac-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;background:rgba(142,68,173,.12);color:#7D3C98;border:1px solid rgba(142,68,173,.35);}
 [data-theme="dark"] .mfg-ac-tag{background:rgba(187,143,206,.16);color:#D2B4DE;border-color:rgba(187,143,206,.45);}
 /* Assembly ↔ Purchase links */
@@ -19452,7 +19455,8 @@ function mfgAsmCardHtml(l){
   const it=invItemRecord(l.componentItemId);
   const id=esc(l.componentItemId);
   const short=mfgAsmCardShort(l.componentItemId);
-  const sub=[it&&it.itemCode?`[${esc(it.itemCode)}]`:'',l.added?'added for this build':''].filter(Boolean).join(' · ');
+  const sub=[it&&it.itemCode?`[${esc(it.itemCode)}]`:'',l.swappedFrom?`swapped in for ${esc(l.swappedFrom)}`:l.added?'added for this build':''].filter(Boolean).join(' · ');
+  const swapping=mfgAsmComp.swapFor===l.componentItemId;
   return `<div class="mfg-ac-card ${short?'short':''} ${l.added?'added':''}" id="mfg-ac-card-${id}" data-search="${esc([l.name,it&&it.itemCode,it&&it.displayName].filter(Boolean).join(' ').toLowerCase())}">
     <div class="mfg-ac-row">
       <div class="nm"><strong>${esc(l.name)}</strong>${sub?`<small>${sub}</small>`:''}</div>
@@ -19460,8 +19464,19 @@ function mfgAsmCardHtml(l){
       <input type="number" id="mfg-ac-qty-${id}" min="0" step="any" value="${esc(mfgFmtQty(l.quantityPerUnit))}"
         class="${Number(l.quantityPerUnit)>0?'':'bad'}"
         oninput="mfgAsmCompQtyInput('${id}',this)" onchange="mfgAsmCompQtyCommit('${id}',this)">
+      <button type="button" class="mfg-ac-swap ${swapping?'on':''}" title="Replace this component with another item (this build only — the BOM is not changed)" onclick="mfgAsmCompSwapToggle('${id}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg>Swap</button>
       <button type="button" class="mfg-ac-x" title="Remove from this build (the BOM is not changed)" onclick="mfgAsmCompRemove('${id}')">×</button>
     </div>
+    ${swapping?`<div class="mfg-ac-swap-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px">
+        <span style="font-size:12px;font-weight:600">Swap <em>${esc(l.name)}</em> with… <span style="font-weight:400;color:var(--g3)">(keeps qty ${esc(mfgFmtQty(l.quantityPerUnit))}/unit)</span></span>
+        <button type="button" class="mfg-ac-x" style="color:var(--g3)" title="Cancel swap" onclick="mfgAsmCompSwapToggle(null)">×</button>
+      </div>
+      <input type="text" id="mfg-ac-swap-search" placeholder="Search all items by name or code…" autocomplete="off"
+        oninput="mfgAsmCompSwapSearch(this.value)"
+        style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:8px">
+      <div id="mfg-ac-swap-options" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px"></div>
+    </div>`:''}
     <div id="mfg-ac-stock-${id}">${mfgAsmCardStockHtml(l.componentItemId)}</div>
   </div>`;
 }
@@ -19502,6 +19517,7 @@ function mfgAsmCompRender(){
     <div id="mfg-ac-nomatch" style="display:none;font-size:12px;color:var(--g3);padding:6px 2px">No components in this assembly match your search.</div>`;
   mfgAsmCompApplyFilter();
   if(mfgAsmComp.addOpen) mfgAsmCompSearch(document.getElementById('mfg-ac-search').value);
+  if(mfgAsmComp.swapFor&&document.getElementById('mfg-ac-swap-search')) mfgAsmCompSwapSearch(document.getElementById('mfg-ac-swap-search').value);
   mfgAsmApplyLock();
 }
 // Stock-only refresh of the cards in place — used while a qty field inside the
@@ -19579,6 +19595,50 @@ function mfgAsmCompPick(itemId){
   mfgAsmCompRender();
   mfgAsmCompChanged();
   mfgAsmCompFocusQty(itemId);
+}
+// "Swap": replace one component with another item, in place, keeping its
+// qty/unit. Same effect as × + Add Component, just one step.
+function mfgAsmCompSwapToggle(itemId){
+  mfgAsmComp.swapFor=itemId&&mfgAsmComp.swapFor!==itemId?itemId:null;
+  mfgAsmComp.addOpen=false;
+  mfgAsmCompRender();
+  if(mfgAsmComp.swapFor){
+    const s=document.getElementById('mfg-ac-swap-search');
+    if(s){ s.focus(); s.closest('.mfg-ac-card')?.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+  }
+}
+function mfgAsmCompSwapSearch(v){
+  const el=document.getElementById('mfg-ac-swap-options'); if(!el) return;
+  const from=mfgAsmComp.swapFor;
+  const grp=(invItemRecord(from)||{}).itemGroup||null;
+  const q=(v||'').trim().toLowerCase();
+  const items=invItems.filter(i=>i.id!==from&&(!q||(i.name||'').toLowerCase().includes(q)||(i.itemCode||'').toLowerCase().includes(q)||(i.displayName||'').toLowerCase().includes(q)));
+  // Same item group first — the likeliest substitutes.
+  if(grp) items.sort((a,b)=>(b.itemGroup===grp)-(a.itemGroup===grp));
+  mfgRenderItemPickerResults(el,items,'mfgAsmCompSwapPick');
+}
+function mfgAsmCompSwapPick(newId){
+  const fromId=mfgAsmComp.swapFor; mfgAsmComp.swapFor=null;
+  const idx=mfgAsmComp.lines.findIndex(l=>l.componentItemId===fromId);
+  if(idx<0||newId===fromId){ mfgAsmCompRender(); return; }
+  const old=mfgAsmComp.lines[idx];
+  const existing=mfgAsmComp.lines.find(l=>l.componentItemId===newId);
+  if(existing){
+    // Already in the list: fold this line's qty into it.
+    existing.quantityPerUnit=Number(existing.quantityPerUnit||0)+Number(old.quantityPerUnit||0);
+    mfgAsmComp.lines.splice(idx,1);
+    showToast(`${existing.name} was already in the list — its qty is now ${mfgFmtQty(existing.quantityPerUnit)}/unit`,'info');
+  }else{
+    const it=invItemRecord(newId);
+    mfgAsmComp.lines[idx]={componentItemId:newId,quantityPerUnit:old.quantityPerUnit,
+      name:it?(it.displayName||it.name):invItemName(newId),serialTracked:!!(it&&it.serialTracked),
+      added:true,swappedFrom:old.swappedFrom||old.name};
+  }
+  if(mfgAsmComp.check&&mfgAsmComp.check.byId) delete mfgAsmComp.check.byId[fromId];
+  mfgAsmComp.msg='';
+  mfgAsmCompRender();
+  mfgAsmCompChanged();
+  mfgAsmCompFocusQty(newId);
 }
 function mfgAsmCompRemove(itemId){
   if(mfgAsmComp.lines.length<=1){
