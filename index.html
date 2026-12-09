@@ -12321,8 +12321,23 @@ let _ceoLoaded=false;
 // ── Ops Dashboard — consolidated view across Sales & CRM / Inventory / Manufacturing ──
 let opsDashboardLoaded=false;
 let opsDashboardLoading=false;
+// All-time purchase totals (INR, converted per PO at its order-date FX rate):
+// {totalSpend = delivered value, totalOrderedValue = ordered value, currency, asOf}.
+// Refetched each time the dashboard is opened (at most every 30s).
+let opsPurchaseSummary=null, opsPurchaseSummaryAt=0, opsPurchaseSummaryLoading=false;
+function loadOpsPurchaseSummary(){
+  if(opsPurchaseSummaryLoading||Date.now()-opsPurchaseSummaryAt<30000) return;
+  opsPurchaseSummaryLoading=true;
+  opsPurchaseSummaryAt=Date.now(); // per attempt, so a failing call isn't retried on every re-render
+  fetch('/api/inventory/purchases/summary')
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{ if(d&&typeof d==='object'&&d.totalSpend!=null) opsPurchaseSummary=d; })
+    .catch(e=>console.error('Ops Dashboard: failed to load purchase summary',e))
+    .finally(()=>{ opsPurchaseSummaryLoading=false; if(currentView==='ops_dashboard') renderOpsDashboard(); });
+}
 function renderOpsDashboard(){
   const ca=document.getElementById('content-area');
+  loadOpsPurchaseSummary();
 
   // Kick off data loading in the background exactly once. Each loader gets
   // its own error boundary so one failing/slow endpoint can't block the
@@ -12421,6 +12436,10 @@ function renderOpsDashboard(){
       ${statCard('Total Vendors',totalVendors,iconVendor,'#8E44AD')}
       ${statCard('Total Items',totalItems,iconItems,'#16A085')}
       ${statCard('Stock Alerts',stockAlerts,iconWarn,'#C0392B')}
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
+      ${statCard('Total Spend',opsPurchaseSummary?formatMoney(opsPurchaseSummary.totalSpend||0,opsPurchaseSummary.currency||'INR'):(opsPurchaseSummaryLoading?'…':'—'),iconRupee,'#D35400','Delivered value of all vendor purchases')}
+      ${statCard('Ordered Value',opsPurchaseSummary?formatMoney(opsPurchaseSummary.totalOrderedValue||0,opsPurchaseSummary.currency||'INR'):(opsPurchaseSummaryLoading?'…':'—'),iconDoc,'#2980B9',opsPurchaseSummary?`${formatMoney(Math.max(0,Number(opsPurchaseSummary.totalOrderedValue||0)-Number(opsPurchaseSummary.totalSpend||0)),opsPurchaseSummary.currency||'INR')} still on order`:'All vendor purchases, incl. not yet delivered')}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
       ${panel('Recent Customer Orders',posHtml)}
