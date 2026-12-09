@@ -582,6 +582,20 @@ table{width:100%;border-collapse:collapse;min-width:700px;}
 table.sale-units-table{min-width:0;width:100%;table-layout:fixed;font-size:13px;}
 .sale-units-table th,.sale-units-table td{padding:8px;white-space:normal;overflow-wrap:anywhere;}
 .sale-price-input{width:100%;max-width:130px;box-sizing:border-box;padding:4px;border:1px solid var(--border);border-radius:6px;}
+/* New Sale → searchable assembly picker */
+.sale-asm-pick{position:relative;flex:1 1 280px;min-width:0;}
+.sale-asm-pick input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font:inherit;font-size:13px;background:var(--white);color:var(--dark);}
+.sale-asm-opts{position:absolute;left:0;right:0;top:100%;z-index:30;max-height:300px;overflow-y:auto;}
+.sale-asm-opts .og-dd-opt{padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border);}
+.sale-asm-opts .og-dd-opt:last-child{border-bottom:none;}
+.sale-asm-opts .t{font-size:13px;font-weight:600;overflow-wrap:anywhere;}
+.sale-asm-opts .m{font-size:11.5px;color:var(--g3);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px;}
+.sale-asm-opts .cnt{color:#1E8449;font-weight:700;}
+.sale-asm-opts .po{color:#2980B9;font-weight:700;}
+.sale-asm-opts .note{padding:8px 10px;font-size:12px;color:var(--g3);}
+.sale-asm-sub{display:block;font-size:11px;color:var(--g3);margin-top:2px;overflow-wrap:anywhere;}
+[data-theme="dark"] .sale-asm-opts .cnt{color:#58D68D;}
+[data-theme="dark"] .sale-asm-opts .po{color:#7FB3D5;}
 .sale-price-note{display:block;font-size:11px;color:var(--g3);margin-top:3px;line-height:1.3;}
 .sale-price-note.warn{color:#B9770E;}
 [data-theme="dark"] .sale-price-note.warn{color:#F5B041;}
@@ -860,15 +874,71 @@ tr.inv-row-flash td{animation:invRowFlash 2.4s ease;}
 .mfg-bsum .ln.short{color:#C0392B;font-weight:600;}
 .mfg-batch-lastused{font-size:12px;color:var(--g3);margin:-2px 0 8px;}
 .mfg-batch-lastused a{color:#2980B9;cursor:pointer;font-weight:600;margin-left:6px;}
-tr.mfg-batch-row td{background:rgba(142,68,173,.06);}
-tr.mfg-batch-member td:first-child{padding-left:28px;}
+/* Assemblies list: status colours are fixed (not brand variables) */
+:root{--st-done:#1E8449;--st-done-bg:rgba(39,174,96,.12);--st-done-tint:rgba(39,174,96,.035);
+  --st-hold:#C0392B;--st-hold-bg:rgba(192,57,43,.11);--st-hold-tint:rgba(192,57,43,.035);
+  --st-ready:#138D90;--st-ready-bg:rgba(19,141,144,.12);--st-ready-tint:rgba(19,141,144,.04);
+  --st-partial:#B9770E;--st-partial-bg:rgba(243,156,18,.14);--st-partial-tint:rgba(243,156,18,.045);
+  --st-child-bg:rgba(127,127,127,.045);--st-line:rgba(127,127,127,.35);}
+[data-theme="dark"]{--st-done:#58D68D;--st-done-bg:rgba(88,214,141,.15);--st-done-tint:rgba(88,214,141,.05);
+  --st-hold:#FF7B6B;--st-hold-bg:rgba(255,123,107,.15);--st-hold-tint:rgba(255,123,107,.05);
+  --st-ready:#48C9B0;--st-ready-bg:rgba(72,201,176,.15);--st-ready-tint:rgba(72,201,176,.05);
+  --st-partial:#F5B041;--st-partial-bg:rgba(245,176,65,.16);--st-partial-tint:rgba(245,176,65,.05);
+  --st-child-bg:rgba(255,255,255,.03);--st-line:rgba(255,255,255,.18);}
+.mfg-st-badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle;border:1px solid currentColor;}
+.mfg-st-badge.done{color:var(--st-done);background:var(--st-done-bg);}
+.mfg-st-badge.hold{color:var(--st-hold);background:var(--st-hold-bg);}
+.mfg-st-badge.ready{color:var(--st-ready);background:var(--st-ready-bg);}
+.mfg-st-badge.partial{color:var(--st-partial);background:var(--st-partial-bg);}
+.mfg-st-line{margin-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;}
+tr.mfg-st-done > td{background:var(--st-done-tint);}
+tr.mfg-st-hold > td{background:var(--st-hold-tint);}
+tr.mfg-st-ready > td{background:var(--st-ready-tint);}
+tr.mfg-st-partial > td{background:var(--st-partial-tint);}
+tr.mfg-st-done > td:first-child{box-shadow:inset 4px 0 0 var(--st-done);}
+tr.mfg-st-hold > td:first-child{box-shadow:inset 4px 0 0 var(--st-hold);}
+tr.mfg-st-ready > td:first-child{box-shadow:inset 4px 0 0 var(--st-ready);}
+tr.mfg-st-partial > td:first-child{box-shadow:inset 4px 0 0 var(--st-partial);}
+tr.mfg-st-ready .mfg-asm-build-btn{background:var(--st-ready);}
+tr.mfg-child > td{background:var(--st-child-bg);}
+tr.mfg-child > td:first-child{position:relative;padding-left:36px;}
+tr.mfg-child > td:first-child::before{content:'';position:absolute;left:18px;top:0;bottom:0;border-left:2px solid var(--st-line);}
+tr.mfg-child-note > td{font-size:12px;color:var(--g3);font-style:italic;padding-top:6px;padding-bottom:6px;}
+.mfg-asm-num{display:block;font-size:11.5px;color:var(--g3);font-weight:400;margin-top:1px;}
+.mfg-batch-title{display:flex;align-items:center;gap:6px;}
+.mfg-chips{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--g3);margin-top:4px;}
+.mfg-chip{display:inline-flex;align-items:center;gap:4px;}
+.mfg-chip i{display:inline-block;width:8px;height:8px;border-radius:50%;}
+.mfg-chip.done i{background:var(--st-done);} .mfg-chip.hold i{background:var(--st-hold);} .mfg-chip.ready i{background:var(--st-ready);}
+.mfg-progress{height:4px;border-radius:2px;background:var(--st-line);margin-top:6px;max-width:220px;overflow:hidden;}
+.mfg-progress span{display:block;height:100%;border-radius:2px;}
+.mfg-progress span.done{background:var(--st-done);} .mfg-progress span.hold{background:var(--st-hold);} .mfg-progress span.ready{background:var(--st-ready);} .mfg-progress span.partial{background:var(--st-partial);}
+.mfg-chev{background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;width:18px;height:18px;display:flex;align-items:center;justify-content:center;}
+.mfg-chev-batch{flex-shrink:0;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--st-line);background:var(--white);color:var(--dark);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+.mfg-chev-batch:hover{border-color:var(--g3);}
+[data-theme="dark"] .mfg-chev-batch{background:#2A2A2A;color:#F0F0F0;}
+.mfg-asm-missing{display:flex;align-items:flex-start;gap:5px;}
+.mfg-asm-more{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:2px;}
+.mfg-asm-tools{display:flex;gap:12px;justify-content:flex-end;font-size:12.5px;margin:-4px 0 8px;}
+.mfg-asm-tools a{color:#2980B9;cursor:pointer;font-weight:600;}
+/* Traceability: inline assembly date edit */
+.mfg-dt{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end;}
+.mfg-dt-btn{background:none;border:none;cursor:pointer;padding:2px 4px;border-radius:5px;color:var(--g3);display:inline-flex;align-items:center;line-height:1;font:inherit;}
+.mfg-dt-btn:hover:not(:disabled){background:var(--g5);color:var(--dark);}
+.mfg-dt-btn:disabled{opacity:.5;cursor:default;}
+.mfg-dt-btn.ok{color:#1E8449;font-weight:700;font-size:15px;}
+.mfg-dt-btn.no{color:#C0392B;font-weight:700;font-size:16px;}
+.mfg-dt input[type=date]{padding:3px 6px;border:1px solid var(--border);border-radius:6px;font:inherit;font-size:12.5px;background:var(--white);color:var(--dark);}
+[data-theme="dark"] .mfg-dt-btn.ok{color:#58D68D;}
+[data-theme="dark"] .mfg-dt-btn.no{color:#FF7B6B;}
+[data-theme="dark"] .mfg-dt-btn:hover:not(:disabled){background:#2A2A2A;color:#F0F0F0;}
 .mfg-batch-status{font-size:12px;color:var(--g3);margin-top:2px;}
 [data-theme="dark"] .mfg-br{background:#1E1E1E;}
 [data-theme="dark"] .mfg-bsum{background:#242424;border-color:#333;}
 [data-theme="dark"] .mfg-br-sum .ok{color:#58D68D;}
 [data-theme="dark"] .mfg-br-sum .short,[data-theme="dark"] .mfg-bsum .ln.short,[data-theme="dark"] .mfg-br-msg .err,[data-theme="dark"] .mfg-bc.short .mfg-bc-stock,[data-theme="dark"] .mfg-bc-cart{color:#FF7B6B;}
 [data-theme="dark"] .mfg-br-msg .warn{color:#F5B041;}
-[data-theme="dark"] tr.mfg-batch-row td{background:rgba(142,68,173,.14);}
+
 .mfg-a-qty-hint{font-size:12px;color:var(--g3);margin-top:4px;}
 .mfg-a-qty-hint .warn{display:block;color:#B9770E;font-weight:600;margin-top:2px;}
 [data-theme="dark"] .mfg-a-qty-hint .warn{color:#F5B041;}
@@ -4544,7 +4614,12 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div style="margin-top:10px;padding:12px;background:var(--g5);border-radius:8px">
         <label style="font-size:12px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px">Pick units to sell</label>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <select id="sale-assembly-picker" onchange="loadUnitsForSalePicker()" style="flex:1 1 220px;padding:6px;border:1px solid var(--border);border-radius:6px"></select>
+          <div class="sale-asm-pick">
+            <input type="hidden" id="sale-assembly-picker">
+            <input type="text" id="sale-asm-search" placeholder="Search assembly, finished good, BOM or serial…" autocomplete="off"
+              onfocus="salesAsmOpen()" oninput="salesAsmOpen()" onkeydown="salesAsmKey(event)">
+            <div id="sale-asm-opts" class="sale-asm-opts og-dd-panel" style="display:none"></div>
+          </div>
           <select id="sale-unit-picker" style="flex:1 1 220px;padding:6px;border:1px solid var(--border);border-radius:6px"><option value="">— Select an assembly first —</option></select>
           <button class="btn-sm btn-primary" onclick="addSaleLineItem()">+ Add Unit</button>
         </div>
@@ -17581,10 +17656,14 @@ async function loadMfgData(){
 
 function mfgBomName(id){ const b=mfgBoms.find(b=>b.id===id); return b?b.name:'—'; }
 function mfgBomRecord(id){ return mfgBoms.find(b=>b.id===id); }
-function mfgCreatedByName(userId){
+function mfgCreatedByName(userId,rec){
+  if(rec&&(rec.createdByName||rec.createdByUserName)) return rec.createdByName||rec.createdByUserName;
   if(!userId) return '—';
-  const u=(allUsers||[]).find(u=>u.id===userId);
-  return u ? u.name : '—';
+  const u=(typeof allUsers!=='undefined'&&allUsers||[]).find(u=>u.id===userId||u.uid===userId);
+  if(u) return u.name||u.email||'—';
+  const me=typeof currentUser!=='undefined'?currentUser:null;
+  if(me&&(me.id===userId||me.uid===userId)) return me.name||me.email||'—';
+  return '—';
 }
 
 const MFG_ICONS={
@@ -18268,6 +18347,7 @@ async function removeMfgBomLine(bomId,lineId){
 // status "on_hold": saved without enough component stock; readyToBuild=true
 // once every shortage is covered. "completed" (or anything else) = normal.
 let mfgAssemblyStatusFilter='all'; // all | completed | on_hold | ready
+MFG_ICONS.build=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>`;
 MFG_ICONS.cart=`<svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 3h2l2 9h8l2-6H5"/><circle cx="7" cy="15" r="1"/><circle cx="13" cy="15" r="1"/></svg>`;
 function mfgAsmIsOnHold(a){ return a&&a.status==='on_hold'; }
 function mfgAsmIsReady(a){ return mfgAsmIsOnHold(a)&&a.readyToBuild===true; }
@@ -18295,12 +18375,12 @@ function mfgCheckDateNotFuture(v){
   if(v&&v>mfgTodayYmd()) return "Assembly Date can't be in the future";
   return '';
 }
+// Search only (status filters are applied per row / per batch in mfgAssemblyTableHtml).
 function mfgAssemblyFilteredList(){
   const q=(mfgAssemblySearch||'').trim().toLowerCase();
-  let list = q
-    ? mfgAssemblies.filter(a=>[a.name,a.assemblyNumber,mfgBomName(a.bomId),invItemName(a.productItemId)].filter(Boolean).join(' ').toLowerCase().includes(q))
+  const list = q
+    ? mfgAssemblies.filter(a=>[a.name,a.assemblyNumber,a.batchName,mfgBomName(a.bomId),invItemName(a.productItemId)].filter(Boolean).join(' ').toLowerCase().includes(q))
     : mfgAssemblies;
-  if(mfgAssemblyStatusFilter!=='all') list=list.filter(a=>mfgAsmStatusKey(a)===mfgAssemblyStatusFilter);
   // Newest Assembly Date first; same date → most recently entered first.
   const ts=a=>{ const t=a&&a.createdAt?Date.parse(a.createdAt):NaN; return isNaN(t)?0:t; };
   return [...list].sort((a,b)=>{
@@ -18309,22 +18389,47 @@ function mfgAssemblyFilteredList(){
     return ts(b)-ts(a);
   });
 }
+// Counts are individual assemblies (batch children included); "Batches" counts batches.
 function mfgAssemblyFiltersHtml(){
-  const c={all:mfgAssemblies.length,completed:0,on_hold:0,ready:0};
+  const c={all:mfgAssemblies.length,completed:0,on_hold:0,ready:0,batches:new Set(mfgAssemblies.filter(a=>a.batchId).map(a=>a.batchId)).size};
   mfgAssemblies.forEach(a=>c[mfgAsmStatusKey(a)]++);
-  return [['all','All'],['completed','Completed'],['on_hold','On Hold'],['ready','Ready to build']].map(([k,l])=>
+  return [['all','All'],['completed','Completed'],['on_hold','On Hold'],['ready','Ready to build'],['batches','Batches']].map(([k,l])=>
     `<button type="button" class="${mfgAssemblyStatusFilter===k?'active':''}" onclick="setMfgAssemblyStatusFilter('${k}')">${l} <span class="cnt">(${c[k]})</span></button>`).join('');
 }
 function setMfgAssemblyStatusFilter(k){
   mfgAssemblyStatusFilter=k;
+  mfgFilterCollapsedBatches=new Set();
   const f=document.getElementById('mfg-assembly-filters'); if(f) f.innerHTML=mfgAssemblyFiltersHtml();
   mfgAssemblyRerenderTableOnly();
 }
+// ── Status look (same rules for single assemblies and batches)
+const MFG_ST={
+  done:{label:'Completed',cls:'done'},
+  hold:{label:'On Hold – Awaiting Stock',cls:'hold'},
+  ready:{label:'Ready to build',cls:'ready'},
+  partial:{label:'Partly built',cls:'partial'},
+};
+function mfgAsmStCls(a){ const k=mfgAsmStatusKey(a); return k==='ready'?'ready':k==='on_hold'?'hold':'done'; }
+function mfgAsmBadgeHtml(cls,label){ return `<span class="mfg-st-badge ${cls}">${esc(label||MFG_ST[cls].label)}</span>`; }
+const MFG_WARN_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+const MFG_LAYERS_ICON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
+const MFG_BUILD_ICON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>';
+let mfgAsmMissingOpen=new Set(); // assembly ids whose full missing list is shown
+function mfgAsmMissingHtml(a){
+  const list=(a.shortages||[]).filter(s=>Number(s.missing)>0);
+  if(!list.length) return '';
+  const open=mfgAsmMissingOpen.has(a.id);
+  const shown=open?list:list.slice(0,2);
+  const txt=shown.map(s=>`${s.componentName||invItemName(s.componentItemId)} ×${mfgFmtQty(s.missing)}`).join(', ');
+  const more=list.length>2?(open?` <a class="mfg-asm-more" onclick="mfgAsmToggleMissing('${esc(String(a.id))}')">show less</a>`:` <a class="mfg-asm-more" onclick="mfgAsmToggleMissing('${esc(String(a.id))}')">+${list.length-2} more</a>`):'';
+  return `<div class="mfg-asm-missing">${MFG_WARN_ICON}<span>Missing: ${esc(txt)}${more}</span></div>`;
+}
+function mfgAsmToggleMissing(id){ if(mfgAsmMissingOpen.has(id)) mfgAsmMissingOpen.delete(id); else mfgAsmMissingOpen.add(id); mfgAssemblyRerenderTableOnly(); }
 function mfgAssemblyStatusCellHtml(a){
-  if(!mfgAsmIsOnHold(a)) return '';
-  if(mfgAsmIsReady(a)) return `<div style="margin-top:4px"><span class="mfg-asm-badge ready">Ready to build</span><button type="button" class="mfg-asm-build-btn" id="mfg-asm-build-${a.id}" onclick="buildMfgAssembly('${a.id}')">Build Assembly</button></div>`;
-  const missing=mfgShortagesText(a.shortages);
-  return `<div style="margin-top:4px"><span class="mfg-asm-badge hold">On Hold – Awaiting Stock</span></div>${missing?`<div class="mfg-asm-missing">Missing: ${esc(missing)}</div>`:''}${mfgAsmLinkedPosLineHtml(a)}`;
+  const cls=mfgAsmStCls(a);
+  if(cls==='done') return `<div class="mfg-st-line">${mfgAsmBadgeHtml('done')}</div>`;
+  if(cls==='ready') return `<div class="mfg-st-line">${mfgAsmBadgeHtml('ready')}<button type="button" class="mfg-asm-build-btn" id="mfg-asm-build-${a.id}" title="Build this assembly now" onclick="buildMfgAssembly('${a.id}')">Build Assembly</button></div>`;
+  return `<div class="mfg-st-line">${mfgAsmBadgeHtml('hold')}</div>${mfgAsmMissingHtml(a)}${mfgAsmLinkedPosLineHtml(a)}`;
 }
 // "On order: PO-12 (pending), PO-15 (partial)" under an on-hold row.
 function mfgAsmLinkedPosLineHtml(a){
@@ -18333,52 +18438,145 @@ function mfgAsmLinkedPosLineHtml(a){
   if(!pos.length) return '';
   return `<div style="font-size:12px;color:var(--g3);margin-top:3px">On order: ${pos.map(l=>`${esc(l.poNumber||'PO')} <span style="text-transform:capitalize">(${esc(l.status||'')})</span>`).join(', ')}</div>`;
 }
-// Assemblies sharing a batchId are grouped under one expandable "Batch" row.
+// ── Batches
 let mfgExpandedBatches=new Set();
+let mfgFilterCollapsedBatches=new Set(); // batches the user collapsed while a filter/search auto-expands them
+function mfgAsmFilterActive(){ return mfgAssemblyStatusFilter!=='all'&&mfgAssemblyStatusFilter!=='batches'; }
+function mfgAsmMatchesStatus(a){ return !mfgAsmFilterActive()||mfgAsmStatusKey(a)===mfgAssemblyStatusFilter; }
+function mfgAsmBatchIsOpen(batchId){
+  if(mfgAsmFilterActive()||(mfgAssemblySearch||'').trim()) return !mfgFilterCollapsedBatches.has(batchId);
+  return mfgExpandedBatches.has(batchId);
+}
 function mfgAssemblyTableHtml(){
   const list=mfgAssemblyFilteredList();
-  if(!list.length) return `<tr><td colspan="7" class="empty-state">${mfgAssemblies.length?'No assemblies match your search.':'No assemblies yet.'}</td></tr>`;
   const out=[], seen=new Set();
+  const onlyBatches=mfgAssemblyStatusFilter==='batches';
+  const searching=!!(mfgAssemblySearch||'').trim();
   list.forEach(a=>{
-    if(!a.batchId){ out.push(mfgAsmRowHtml(a,false)); return; }
+    if(!a.batchId){ if(!onlyBatches&&mfgAsmMatchesStatus(a)) out.push(mfgAsmRowHtml(a,null)); return; }
     if(seen.has(a.batchId)) return;
     seen.add(a.batchId);
-    const members=list.filter(x=>x.batchId===a.batchId);
-    out.push(mfgAsmBatchRowHtml(a.batchId,members));
-    if(mfgExpandedBatches.has(a.batchId)) members.forEach(m=>out.push(mfgAsmRowHtml(m,true)));
+    const inList=list.filter(x=>x.batchId===a.batchId);
+    const shown=inList.filter(mfgAsmMatchesStatus);
+    if(!shown.length) return;
+    const all=mfgAssemblies.filter(x=>x.batchId===a.batchId);
+    const open=mfgAsmBatchIsOpen(a.batchId);
+    out.push(mfgAsmBatchRowHtml(a.batchId,all,open));
+    if(open){
+      shown.forEach(m=>out.push(mfgAsmRowHtml(m,all)));
+      const hidden=all.length-shown.length;
+      if(hidden>0) out.push(`<tr class="mfg-child mfg-child-note"><td colspan="7">${hidden} other assembl${hidden===1?'y':'ies'} in this batch hidden by ${mfgAsmFilterActive()?'filter':searching?'search':'filter'}</td></tr>`);
+    }
   });
+  if(!out.length) return `<tr><td colspan="7" class="empty-state">${mfgAssemblies.length?'No assemblies match your search or filter.':'No assemblies yet.'}</td></tr>`;
   return out.join('');
 }
-function mfgAsmBatchStatusText(all){
+function mfgAsmBatchCounts(all){
   const c={completed:0,on_hold:0,ready:0};
   all.forEach(a=>{ c[mfgAsmStatusKey(a)]++; });
+  return c;
+}
+function mfgAsmBatchStCls(all){
+  const c=mfgAsmBatchCounts(all), n=all.length;
+  if(c.completed===n) return 'done';
+  if(c.completed===0) return c.ready===n?'ready':'hold';
+  return 'partial';
+}
+function mfgAsmBatchStatusText(all){
+  const c=mfgAsmBatchCounts(all);
   return [c.completed?`${c.completed} completed`:'',c.on_hold?`${c.on_hold} on hold`:'',c.ready?`${c.ready} ready to build`:''].filter(Boolean).join(' · ');
 }
-function mfgAsmBatchRowHtml(batchId,members){
-  const all=mfgAssemblies.filter(a=>a.batchId===batchId);
-  const first=all[0]||members[0];
-  const isOpen=mfgExpandedBatches.has(batchId);
-  const qty=all.reduce((n,a)=>n+Number(a.quantityBuilt||0),0);
+function mfgAsmBatchShortages(all){
+  const by={};
+  all.filter(a=>mfgAsmIsOnHold(a)&&!mfgAsmIsReady(a)).forEach(a=>(a.shortages||[]).forEach(s=>{
+    if(!(Number(s.missing)>0)) return;
+    const k=s.componentItemId;
+    if(!by[k]) by[k]={itemId:k,qty:0,name:s.componentName};
+    by[k].qty+=Number(s.missing);
+  }));
+  return Object.values(by);
+}
+function mfgAsmBatchRowHtml(batchId,all,open){
+  const first=all[0];
   const id=esc(String(batchId));
-  return `<tr class="mfg-batch-row" data-batch-id="${id}">
+  const cls=mfgAsmBatchStCls(all);
+  const c=mfgAsmBatchCounts(all);
+  const total=all.reduce((n,a)=>n+Number(a.quantityBuilt||0),0);
+  const built=all.filter(a=>!mfgAsmIsOnHold(a)).reduce((n,a)=>n+Number(a.quantityBuilt||0),0);
+  const pct=total>0?Math.round(built/total*100):0;
+  const fgs=[...new Set(all.map(a=>invItemName(a.productItemId)))];
+  const fgText=fgs.length<=2?fgs.join(', '):`${fgs.length} products`;
+  const chips=[c.completed?`<span class="mfg-chip done"><i></i>${c.completed} completed</span>`:'',c.on_hold?`<span class="mfg-chip hold"><i></i>${c.on_hold} on hold</span>`:'',c.ready?`<span class="mfg-chip ready"><i></i>${c.ready} ready</span>`:''].join('');
+  const short=mfgAsmBatchShortages(all).length>0;
+  return `<tr class="mfg-batch-row mfg-st-${cls}" data-batch-id="${id}">
     <td>
-      <div style="display:flex;align-items:center;gap:4px;margin-left:-6px">
-        <button onclick="toggleMfgBatchExpand('${id}')" title="${isOpen?'Collapse':'Expand'} batch" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
-          ${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}
-        </button>
+      <div style="display:flex;align-items:center;gap:6px;margin-left:-6px">
+        <button class="mfg-chev-batch" onclick="toggleMfgBatchExpand('${id}')" title="${open?'Collapse':'Expand'} batch" aria-expanded="${open}">${open?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}</button>
         <span>${mfgAsmDateText(first)}</span>
       </div>
     </td>
-    <td><strong>Batch: ${esc(first.batchName||'—')}</strong><div class="mfg-batch-status">${esc(mfgAsmBatchStatusText(all))}</div></td>
-    <td>${all.length} BOM${all.length===1?'':'s'}</td>
-    <td style="text-align:center">${mfgFmtQty(qty)}</td>
-    <td>${esc(mfgCreatedByName(first.createdBy))}</td>
-    <td>${mfgIconBtn('delete','Delete batch',`deleteMfgAssemblyBatch('${id}')`,'color:var(--red)')}</td>
+    <td>
+      <div class="mfg-batch-title">${MFG_LAYERS_ICON}<strong>Batch: ${esc(first.batchName||'—')}</strong></div>
+      <div class="mfg-st-line">${mfgAsmBadgeHtml(cls,cls==='hold'?'On Hold':undefined)}</div>
+      <div class="mfg-chips">${chips}</div>
+      <div class="mfg-progress" title="${mfgFmtQty(built)} of ${mfgFmtQty(total)} units built"><span class="${cls}" style="width:${pct}%"></span></div>
+    </td>
+    <td title="${esc(fgs.join('\n'))}">${esc(fgText)}</td>
+    <td style="text-align:center">${mfgFmtQty(total)} unit${total===1?'':'s'}</td>
+    <td>${esc(mfgCreatedByName(first.createdBy,first))}</td>
+    <td>
+      ${short?mfgIconBtn('cart','Order all missing items for this batch',`mfgOrderMissingForBatch('${id}')`,'color:#C0392B'):''}
+      ${c.ready?mfgIconBtn('build',`Build ready assemblies (${c.ready})`,`mfgBuildBatchReady('${id}')`,'color:var(--st-ready)'):''}
+      ${mfgIconBtn('delete','Delete batch',`deleteMfgAssemblyBatch('${id}')`,'color:var(--red)')}
+    </td>
   </tr>`;
 }
 function toggleMfgBatchExpand(batchId){
-  if(mfgExpandedBatches.has(batchId)) mfgExpandedBatches.delete(batchId); else mfgExpandedBatches.add(batchId);
+  if(mfgAsmFilterActive()||(mfgAssemblySearch||'').trim()){
+    if(mfgFilterCollapsedBatches.has(batchId)) mfgFilterCollapsedBatches.delete(batchId); else mfgFilterCollapsedBatches.add(batchId);
+  }else if(mfgExpandedBatches.has(batchId)) mfgExpandedBatches.delete(batchId); else mfgExpandedBatches.add(batchId);
   mfgAssemblyRerenderTableOnly();
+}
+function mfgAsmExpandAll(open){
+  const ids=new Set(mfgAssemblies.filter(a=>a.batchId).map(a=>a.batchId));
+  if(open){ ids.forEach(id=>mfgExpandedBatches.add(id)); mfgFilterCollapsedBatches=new Set(); }
+  else{ mfgExpandedBatches=new Set(); ids.forEach(id=>mfgFilterCollapsedBatches.add(id)); mfgExpandedAssemblies.clear(); }
+  mfgAssemblyRerenderTableOnly();
+}
+function mfgOrderMissingForBatch(batchId){
+  const all=mfgAssemblies.filter(a=>a.batchId===batchId);
+  const lines=mfgAsmBatchShortages(all);
+  if(!lines.length){ showToast('Nothing is missing','info'); return; }
+  mfgOpenPurchaseForShortages(lines.map(l=>({itemId:l.itemId,qty:l.qty})),{});
+}
+// "Build ready": one build date for every ready assembly in the batch.
+let mfgBuildBatchIds=null;
+function mfgBuildBatchReady(batchId){
+  const ids=mfgAssemblies.filter(a=>a.batchId===batchId&&mfgAsmIsReady(a)).map(a=>a.id);
+  if(!ids.length){ showToast('No assemblies in this batch are ready to build','info'); return; }
+  buildMfgAssembly(ids[0]);
+  mfgBuildBatchIds=ids;
+}
+async function mfgRunBuildBatch(ids,assemblyDate){
+  let ok=0; const errs=[];
+  for(const id of ids){
+    const a=mfgAssemblies.find(x=>x.id===id);
+    try{
+      const r=await fetch(`/api/manufacturing/assemblies/${id}/build`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assemblyDate})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){
+        const txt=Array.isArray(d.shortages)?mfgShortagesText(d.shortages):'';
+        throw new Error(txt?`missing ${txt}`:(d.error||`HTTP ${r.status}`));
+      }
+      ok++;
+    }catch(e){ errs.push(`${(a&&(a.assemblyNumber||a.name))||id}: ${e.message}`); }
+  }
+  if(ok) showToast(`${ok} assembl${ok===1?'y':'ies'} built ✓`,'success');
+  if(errs.length) showToast(`Could not build ${errs.length}: ${errs.join('; ')}`,'error');
+  mfgAssemblyDetailCache={};
+  await Promise.all([loadMfgData(),loadInvData()]);
+  mfgAsmStatusFetchedAt=Date.now();
+  if(currentView==='mfg_assembly') renderView();
 }
 async function deleteMfgAssemblyBatch(batchId){
   const all=mfgAssemblies.filter(a=>a.batchId===batchId);
@@ -18396,32 +18594,40 @@ async function deleteMfgAssemblyBatch(batchId){
     renderView();
   }catch(e){ showToast(e.message,'error'); }
 }
-function mfgAsmRowHtml(a,member){
-        const isOpen=mfgExpandedAssemblies.has(a.id);
-        const onHold=mfgAsmIsOnHold(a), ready=mfgAsmIsReady(a);
-        const mainRow=`<tr class="${ready?'mfg-asm-ready':onHold?'mfg-asm-onhold':''}${member?' mfg-batch-member':''}">
-          <td>
-            <div style="display:flex;align-items:center;gap:4px;margin-left:-6px">
-              <button onclick="toggleMfgAssemblyExpand('${a.id}')" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;appearance:none;-webkit-appearance:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
-                ${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}
-              </button>
-              <span>${mfgAsmDateText(a)}</span>
-            </div>
-          </td>
-          <td><strong>${esc(a.name||a.assemblyNumber)}</strong>${mfgAssemblyStatusCellHtml(a)}</td>
-          <td>${esc(mfgBomName(a.bomId))}</td>
-          <td style="text-align:center">${a.quantityBuilt}</td>
-          <td>${esc(mfgCreatedByName(a.createdBy))}</td>
-          <td>
-            ${onHold&&!ready&&(a.shortages||[]).some(s=>Number(s.missing)>0)?mfgIconBtn('cart','Order missing stock',`mfgOrderMissingForAssembly('${a.id}')`,'color:#C0392B'):''}
-            ${mfgIconBtn('copy','Copy Assembly #',`navigator.clipboard.writeText('${esc(a.assemblyNumber)}');showToast('Copied ✓','success')`,'color:#2980B9')}
-            ${mfgIconBtn('check','Trace / Assign Serial',`showView('mfg_traceability');setTimeout(()=>mfgSelectAssemblyForTrace('${a.id}'),50)`,'color:#8E44AD')}
-            ${mfgIconBtn('edit','Edit',`openMfgAssemblyEditModal('${a.id}')`)}
-            ${mfgIconBtn('delete','Delete',`deleteMfgAssembly('${a.id}')`,'color:var(--red)')}
-          </td>
-        </tr>`;
-        const detailRow=isOpen?`<tr><td colspan="7" style="background:var(--g5);padding:16px" id="mfg-assembly-detail-${a.id}">${mfgAssemblyDetailHtml(a)}</td></tr>`:'';
-        return mainRow+detailRow;
+// batchAll: the batch's assemblies when this is a child row, else null.
+function mfgAsmRowHtml(a,batchAll){
+  const child=!!batchAll;
+  const isOpen=mfgExpandedAssemblies.has(a.id);
+  const onHold=mfgAsmIsOnHold(a), ready=mfgAsmIsReady(a);
+  const cls=mfgAsmStCls(a);
+  const batchDate=child?mfgAsmDateYmd(batchAll[0]):null;
+  const showDate=!child||mfgAsmDateYmd(a)!==batchDate;
+  const fg=invItemName(a.productItemId);
+  const title=child
+    ?`<strong>${esc(fg)}</strong><span class="mfg-asm-num">${esc(a.assemblyNumber||'')}</span>`
+    :`<strong>${esc(a.name||a.assemblyNumber)}</strong>`;
+  const bom=child?`${esc(mfgBomName(a.bomId))}<div class="mfg-asm-num" style="margin:0">→ ${esc(fg)}</div>`:esc(mfgBomName(a.bomId));
+  const mainRow=`<tr class="mfg-st-${cls}${child?' mfg-child':''}">
+    <td>
+      <div style="display:flex;align-items:center;gap:4px;margin-left:-6px">
+        <button class="mfg-chev" onclick="toggleMfgAssemblyExpand('${a.id}')" title="${isOpen?'Hide':'Show'} details" aria-expanded="${isOpen}">${isOpen?MFG_ICONS.chevronDown:MFG_ICONS.chevronRight}</button>
+        <span>${showDate?mfgAsmDateText(a):''}</span>
+      </div>
+    </td>
+    <td>${title}${mfgAssemblyStatusCellHtml(a)}</td>
+    <td>${bom}</td>
+    <td style="text-align:center">${a.quantityBuilt}</td>
+    <td>${esc(mfgCreatedByName(a.createdBy,a))}</td>
+    <td>
+      ${onHold&&!ready&&(a.shortages||[]).some(s=>Number(s.missing)>0)?mfgIconBtn('cart','Order missing stock',`mfgOrderMissingForAssembly('${a.id}')`,'color:#C0392B'):''}
+      ${mfgIconBtn('copy','Copy Assembly #',`navigator.clipboard.writeText('${esc(a.assemblyNumber)}');showToast('Copied ✓','success')`,'color:#2980B9')}
+      ${mfgIconBtn('check','Trace / Assign Serial',`showView('mfg_traceability');setTimeout(()=>mfgSelectAssemblyForTrace('${a.id}'),50)`,'color:#8E44AD')}
+      ${mfgIconBtn('edit','Edit',`openMfgAssemblyEditModal('${a.id}')`)}
+      ${mfgIconBtn('delete','Delete',`deleteMfgAssembly('${a.id}')`,'color:var(--red)')}
+    </td>
+  </tr>`;
+  const detailRow=isOpen?`<tr class="${child?'mfg-child':''}"><td colspan="7" style="background:var(--g5);padding:16px" id="mfg-assembly-detail-${a.id}">${mfgAssemblyDetailHtml(a)}</td></tr>`:'';
+  return mainRow+detailRow;
 }
 function renderMfgAssembly(){
   const ca=document.getElementById('content-area');
@@ -18447,6 +18653,7 @@ function renderMfgAssembly(){
         </span>
       </div>
       <div class="mfg-asm-filters" id="mfg-assembly-filters">${mfgAssemblyFiltersHtml()}</div>
+      <div class="mfg-asm-tools"><a onclick="mfgAsmExpandAll(true)">Expand all</a><a onclick="mfgAsmExpandAll(false)">Collapse all</a></div>
       <div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Assembly Name</th><th>BOM</th><th>Quantity</th><th>Created By</th><th>Actions</th></tr></thead>
         <tbody id="mfg-assembly-tbody">${mfgAssemblyTableHtml()}</tbody>
@@ -18491,6 +18698,7 @@ function mfgScheduleAssemblyStatusRefresh(){
 // "Build Assembly" first asks for the build date (default today).
 let mfgBuildAssemblyId=null;
 function buildMfgAssembly(id){
+  mfgBuildBatchIds=null;
   mfgBuildAssemblyId=id;
   const inp=document.getElementById('mfg-build-date');
   const today=mfgTodayYmd();
@@ -18503,6 +18711,7 @@ function mfgConfirmBuildAssembly(){
   const err=v?mfgCheckDateNotFuture(v):'Pick the build date';
   if(err){ mfgShowFormError('mfg-build-date-error',err); return; }
   closeModal('mfg-build-date-modal');
+  if(mfgBuildBatchIds){ const ids=mfgBuildBatchIds; mfgBuildBatchIds=null; return mfgRunBuildBatch(ids,v); }
   return mfgRunBuildAssembly(mfgBuildAssemblyId,v);
 }
 async function mfgRunBuildAssembly(id,assemblyDate){
@@ -20232,7 +20441,9 @@ function renderMfgTraceability(){
     ]).then(()=>{ if(currentView==='mfg_traceability') renderView(); });
     return;
   }
-  const assemblyRows = mfgAssemblies.map(a=>{
+  // Newest assembly date first (same date → most recently entered first).
+  const tsOf=a=>{ const t=a&&a.createdAt?Date.parse(a.createdAt):NaN; return isNaN(t)?0:t; };
+  const assemblyRows = [...mfgAssemblies].sort((a,b)=>{ const da=mfgAsmDateYmd(a), db=mfgAsmDateYmd(b); if(da!==db) return da<db?1:-1; return tsOf(b)-tsOf(a); }).map(a=>{
     const isOpen=mfgTraceSelectedAssemblyId===a.id;
     return `<div style="border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden">
       <div onclick="mfgSelectAssemblyForTrace('${a.id}')" style="padding:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
@@ -20245,7 +20456,7 @@ function renderMfgTraceability(){
         </div>
         <div style="text-align:right">
           <div style="font-weight:600">${a.quantityBuilt} units</div>
-          <div style="font-size:12px;color:var(--g3)">${a.createdAt?new Date(a.createdAt).toLocaleDateString('en-GB'):'—'}</div>
+          <div style="font-size:12px;color:var(--g3)">${mfgTraceDateHtml(a)}</div>
         </div>
       </div>
       ${isOpen?`<div id="mfg-trace-units-panel" style="padding:0 14px 14px;background:var(--g5)">${mfgTraceUnitsHtml()}</div>`:''}
@@ -20300,6 +20511,63 @@ function invJumpToTraceableItem(itemId){
 function invCloseTracePanel(){
   invTraceSelectedItemId=null;
   renderMfgTraceability();
+}
+// ── Inline "Edit date" on each assembly row (PATCH /assemblies/:id {assemblyDate}) ──
+// Display DD/MM/YYYY, save YYYY-MM-DD straight from the date input — no Date/ISO conversion.
+let mfgTraceDateEditId=null, mfgTraceDateSaving=false;
+const MFG_PENCIL_SM='<svg width="13" height="13" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M11 2.5l4.5 4.5L6 16.5H1.5V12L11 2.5z"/></svg>';
+function mfgTraceDateHtml(a){
+  const id=esc(String(a.id));
+  if(mfgTraceDateEditId===a.id){
+    const dis=mfgTraceDateSaving?'disabled':'';
+    return `<span class="mfg-dt" onclick="event.stopPropagation()">
+      <input type="date" id="mfg-trace-date-input" value="${esc(mfgAsmDateYmd(a))}" max="${mfgTodayYmd()}" ${dis} onkeydown="mfgTraceDateKey(event,'${id}')" aria-label="Assembly date">
+      <button type="button" class="mfg-dt-btn ok" title="Save date" ${dis} onclick="event.stopPropagation();mfgTraceDateSave('${id}')">✓</button>
+      <button type="button" class="mfg-dt-btn no" title="Cancel" ${dis} onclick="event.stopPropagation();mfgTraceDateCancel()">×</button>
+    </span>`;
+  }
+  return `<span class="mfg-dt"><span>${mfgAsmDateText(a)}</span><button type="button" class="mfg-dt-btn" title="Edit date" onclick="event.stopPropagation();mfgTraceDateEdit('${id}')">${MFG_PENCIL_SM}</button></span>`;
+}
+function mfgTraceDateEdit(id){
+  if(mfgTraceDateSaving) return;
+  mfgTraceDateEditId=id;
+  renderMfgTraceability();
+  const inp=document.getElementById('mfg-trace-date-input'); if(inp) inp.focus();
+}
+function mfgTraceDateCancel(){
+  if(mfgTraceDateSaving) return;
+  mfgTraceDateEditId=null;
+  renderMfgTraceability();
+}
+function mfgTraceDateKey(e,id){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); mfgTraceDateSave(id); }
+  else if(e.key==='Escape'){ e.preventDefault(); mfgTraceDateCancel(); }
+}
+async function mfgTraceDateSave(id){
+  if(mfgTraceDateSaving) return;
+  const a=mfgAssemblies.find(x=>String(x.id)===String(id)); if(!a) return;
+  const v=(document.getElementById('mfg-trace-date-input')||{}).value||'';
+  const err=v?mfgCheckDateNotFuture(v):'Pick a date';
+  if(err){ showToast(err,'error'); return; }
+  if(v===mfgAsmDateYmd(a)){ mfgTraceDateCancel(); return; }
+  mfgTraceDateSaving=true; renderMfgTraceability();
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(a.id)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({assemblyDate:v})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not change the date (HTTP ${r.status})`);
+    a.assemblyDate=v;
+    if(mfgAssemblyDetailCache[a.id]) mfgAssemblyDetailCache[a.id].assemblyDate=v;
+    showToast('Date updated ✓','success');
+    mfgTraceDateSaving=false; mfgTraceDateEditId=null;
+    if(currentView==='mfg_traceability') renderMfgTraceability();
+    // Assembly page (and anything else) picks up the new date from fresh data.
+    loadMfgData().then(()=>{ mfgAsmStatusFetchedAt=Date.now(); if(currentView==='mfg_traceability'&&!mfgTraceDateEditId) renderMfgTraceability(); }).catch(()=>{});
+  }catch(e){
+    mfgTraceDateSaving=false; mfgTraceDateEditId=null;
+    showToast(e.message,'error');
+    if(currentView==='mfg_traceability') renderMfgTraceability();
+  }
 }
 async function mfgSelectAssemblyForTrace(assemblyId){
   const opening = mfgTraceSelectedAssemblyId!==assemblyId;
@@ -20942,6 +21210,7 @@ async function salesOnPoChange(){
   if(seq!==salesPoLoadSeq) return; // a newer PO was picked meanwhile
   salesSelectedPo=po;
   salesApplyPoPrices();
+  salesAsmRender();
 }
 // Price for a BOM from the selected PO: {price, poNumber, others[]} or null.
 // With several lines for the same BOM, the first one with unfulfilled quantity wins.
@@ -20977,11 +21246,147 @@ function salesPriceNoteHtml(li){
   return '<span class="sale-price-note warn">No price on PO — enter manually</span>';
 }
 
+// ── Searchable assembly picker (completed assemblies with unsold units) ──
+// The assemblies list has no unit data, so unsold counts / unit serials come
+// from GET /assemblies/:id — loaded 6 at a time (newest first, at most
+// SALES_ASM_MAX_LOAD), cached until a sale is saved. If the list response
+// already carries unsoldCount / units, that is used instead (no extra calls).
+const SALES_ASM_MAX_LOAD=150;
+let salesAsmUnitCache={};   // assemblyId -> units[] (from the detail endpoint)
+let salesAsmLoading=null, salesAsmLoadDone=0, salesAsmLoadTotal=0, salesAsmActive=-1, salesAsmShown=[], salesAsmSerialHint=null;
+function salesAsmCandidates(){
+  return (mfgAssemblies||[]).filter(a=>a&&!mfgAsmIsOnHold(a)&&a.status!=='reversed'&&Number(a.quantityBuilt||0)>0);
+}
+function salesAsmUnits(a){
+  if(Array.isArray(a.units)) return a.units;
+  return salesAsmUnitCache[a.id]||null;
+}
+// Unsold units still free to pick in this sale (units already added are excluded); null = not known yet.
+function salesAsmUnsold(a){
+  const units=salesAsmUnits(a);
+  if(units) return units.filter(u=>!u.sold&&!salesLineItems.some(li=>li.assemblyUnitId===u.id)).length;
+  const n=a.unsoldCount!=null?a.unsoldCount:a.unitsUnsold;
+  if(n==null) return null;
+  return Math.max(0,Number(n)-salesLineItems.filter(li=>li.assemblyId===a.id).length);
+}
+function salesAsmLabel(a){ return a?(a.name||a.assemblyNumber||'—'):'—'; }
+function salesSelectedPoNumber(){
+  const id=document.getElementById('sale-po')?.value; if(!id) return '';
+  const po=(typeof crmPOs!=='undefined'?crmPOs:[]).find(p=>String(p.id)===String(id));
+  return (po&&po.poNumber)||(salesSelectedPo&&salesSelectedPo.poNumber)||'';
+}
+function salesAsmSortKey(a){ return [mfgAsmDateYmd(a)||'',String(a.createdAt||'')]; }
+function salesAsmList(q){
+  const poNum=salesSelectedPoNumber();
+  q=String(q||'').trim().toLowerCase();
+  const out=[];
+  salesAsmCandidates().forEach(a=>{
+    const unsold=salesAsmUnsold(a);
+    if(unsold===0) return;
+    const it=invItemRecord(a.productItemId)||{};
+    let serialHit=null;
+    if(q){
+      const hay=[a.name,a.assemblyNumber,a.batchName,it.name,it.displayName,it.itemCode,mfgBomName(a.bomId)].filter(Boolean).join(' ').toLowerCase();
+      if(!hay.includes(q)){
+        const u=(salesAsmUnits(a)||[]).find(u=>!u.sold&&u.serialNumber&&String(u.serialNumber).toLowerCase().includes(q));
+        if(!u) return;
+        serialHit=u;
+      }
+    }
+    out.push({a,unsold,forPo:!!poNum&&String(a.customerPoNumber||'')===poNum,serialHit});
+  });
+  out.sort((x,y)=>{
+    if(x.forPo!==y.forPo) return x.forPo?-1:1;
+    const kx=salesAsmSortKey(x.a), ky=salesAsmSortKey(y.a);
+    if(kx[0]!==ky[0]) return kx[0]<ky[0]?1:-1;
+    return kx[1]<ky[1]?1:kx[1]>ky[1]?-1:0;
+  });
+  return out;
+}
+function salesAsmOptionHtml(o,i){
+  const a=o.a, fg=invItemName(a.productItemId);
+  const hasName=!!a.name;
+  const meta=[
+    hasName&&a.assemblyNumber?`<span>(${esc(a.assemblyNumber)})</span>`:'',
+    a.batchName?`<span>Batch: ${esc(a.batchName)}</span>`:'',
+    o.unsold==null?'<span>checking units…</span>':`<span class="cnt">${o.unsold} unsold</span>`,
+    o.forPo?'<span class="po">For this PO</span>':'',
+    o.serialHit?`<span>Serial: ${esc(o.serialHit.serialNumber)}</span>`:'',
+  ].filter(Boolean).join('');
+  return `<div class="og-dd-opt${i===salesAsmActive?' active':''}" data-id="${esc(String(a.id))}" onmousedown="event.preventDefault();salesAsmPick(${i})">
+    <div class="t">${esc(salesAsmLabel(a))} — ${esc(fg)}</div><div class="m">${meta}</div></div>`;
+}
+function salesAsmRender(){
+  const el=document.getElementById('sale-asm-opts'); if(!el||el.style.display==='none') return;
+  const q=document.getElementById('sale-asm-search').value;
+  salesAsmShown=salesAsmList(q);
+  if(salesAsmActive>=salesAsmShown.length) salesAsmActive=salesAsmShown.length-1;
+  const loading=salesAsmLoading?`<div class="note">Checking unsold units… ${salesAsmLoadDone}/${salesAsmLoadTotal}</div>`:'';
+  el.innerHTML=(salesAsmShown.length?salesAsmShown.map(salesAsmOptionHtml).join('')
+    :`<div class="note">${q.trim()?'No assemblies with unsold units match your search.':(salesAsmLoading?'':'No completed assemblies with unsold units.')}</div>`)+loading;
+}
+function salesAsmOpen(){
+  const el=document.getElementById('sale-asm-opts'); if(!el) return;
+  el.style.display='';
+  salesAsmActive=0;
+  salesAsmRender();
+}
+function salesAsmClose(){ const el=document.getElementById('sale-asm-opts'); if(el){ el.style.display='none'; el.classList.remove('open'); } }
+function salesAsmKey(e){
+  const el=document.getElementById('sale-asm-opts');
+  if(e.key==='Escape'){ if(el.style.display!=='none'){ e.preventDefault(); e.stopPropagation(); salesAsmClose(); } return; }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    if(el.style.display==='none') salesAsmOpen();
+    if(!salesAsmShown.length) return;
+    salesAsmActive=(salesAsmActive+(e.key==='ArrowDown'?1:-1)+salesAsmShown.length)%salesAsmShown.length;
+    salesAsmRender();
+    el.querySelector('.og-dd-opt.active')?.scrollIntoView({block:'nearest'});
+  }else if(e.key==='Enter'){
+    e.preventDefault();
+    if(salesAsmActive>=0&&salesAsmShown[salesAsmActive]) salesAsmPick(salesAsmActive);
+  }
+}
+document.addEventListener('click',e=>{ if(!e.target.closest||!e.target.closest('.sale-asm-pick')) salesAsmClose(); });
+function salesAsmPick(i){
+  const o=salesAsmShown[i]; if(!o) return;
+  document.getElementById('sale-assembly-picker').value=o.a.id;
+  document.getElementById('sale-asm-search').value=`${salesAsmLabel(o.a)} — ${invItemName(o.a.productItemId)}`;
+  salesAsmSerialHint=o.serialHit?o.serialHit.id:null;
+  salesAsmClose();
+  document.getElementById('sale-asm-search').blur();
+  loadUnitsForSalePicker();
+}
+// Background load of unit data for assemblies whose unsold count isn't known.
+function salesAsmLoadUnits(){
+  if(salesAsmLoading) return salesAsmLoading;
+  const ts=a=>salesAsmSortKey(a).join('|');
+  const need=salesAsmCandidates().filter(a=>salesAsmUnsold(a)===null).sort((x,y)=>ts(x)<ts(y)?1:-1).slice(0,SALES_ASM_MAX_LOAD);
+  if(!need.length) return Promise.resolve();
+  salesAsmLoadDone=0; salesAsmLoadTotal=need.length;
+  let next=0;
+  const worker=async()=>{
+    while(next<need.length){
+      const a=need[next++];
+      try{
+        const r=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(a.id)}`);
+        const d=r.ok?await r.json():null;
+        if(d&&Array.isArray(d.units)) salesAsmUnitCache[a.id]=d.units;
+      }catch(e){}
+      salesAsmLoadDone++;
+      salesAsmRender();
+    }
+  };
+  salesAsmLoading=Promise.all(Array.from({length:Math.min(6,need.length)},worker)).finally(()=>{ salesAsmLoading=null; salesAsmRender(); });
+  return salesAsmLoading;
+}
 async function populateSaleAssemblyPicker(){
-  const sel=document.getElementById('sale-assembly-picker');
-  const options=buildSalesUnsoldUnitsList();
-  sel.innerHTML='<option value="">— Choose an assembly to pick units from —</option>' +
-    options.map(o=>`<option value="${o.assemblyId}">${esc(o.assemblyNumber)} — ${esc(o.productName)}</option>`).join('');
+  document.getElementById('sale-assembly-picker').value='';
+  const s=document.getElementById('sale-asm-search'); if(s) s.value='';
+  salesAsmSerialHint=null; salesAsmClose();
+  const unitSel=document.getElementById('sale-unit-picker');
+  if(unitSel) unitSel.innerHTML='<option value="">— Select an assembly first —</option>';
+  salesAsmLoadUnits();
 }
 
 async function loadUnitsForSalePicker(){
@@ -20991,6 +21396,7 @@ async function loadUnitsForSalePicker(){
   unitSel.innerHTML='<option value="">Loading units…</option>';
   try{
     const full=await fetch(`/api/manufacturing/assemblies/${assemblyId}`).then(r=>r.json());
+    if(Array.isArray(full.units)) salesAsmUnitCache[assemblyId]=full.units;
     const available=(full.units||[]).filter(u=>!u.sold && !salesLineItems.some(li=>li.assemblyUnitId===u.id));
     unitSel.innerHTML = available.length
       ? available.map(u=>`<option value="${u.id}">Unit ${u.unitNumber}${u.serialNumber?' — '+esc(u.serialNumber):' (no serial)'}</option>`).join('')
@@ -20998,6 +21404,8 @@ async function loadUnitsForSalePicker(){
     unitSel.dataset.assemblyId=assemblyId;
     unitSel.dataset.productItemId=full.productItemId;
     unitSel.dataset.bomId=full.bomId||(mfgAssemblies.find(a=>a.id===assemblyId)||{}).bomId||'';
+    if(salesAsmSerialHint&&available.some(u=>u.id===salesAsmSerialHint)) unitSel.value=salesAsmSerialHint;
+    salesAsmSerialHint=null;
   }catch(e){ unitSel.innerHTML='<option value="">Could not load units.</option>'; }
 }
 
@@ -21012,6 +21420,7 @@ function addSaleLineItem(){
     serialNumber: serialMatch ? serialMatch[1] : null,
     productItemId: unitSel.dataset.productItemId,
     bomId: unitSel.dataset.bomId||null,
+    assemblyId: unitSel.dataset.assemblyId||null,
     unitPrice: 0,
     priceSource:'none', priceEdited:false, poNumber:null, priceHint:[],
   });
@@ -21041,7 +21450,7 @@ function renderSaleLineItems(skipRebuildInputs){
           <colgroup><col><col><col style="width:150px"><col style="width:48px"></colgroup>
           <thead><tr><th>Product</th><th>Serial</th><th>Unit Price</th><th></th></tr></thead>
           <tbody>${salesLineItems.map((li,idx)=>`<tr>
-            <td>${esc(invItemName(li.productItemId))}</td>
+            <td>${esc(invItemName(li.productItemId))}${li.assemblyId?`<span class="sale-asm-sub">${esc(salesAsmLabel((mfgAssemblies||[]).find(a=>a.id===li.assemblyId)))}</span>`:''}</td>
             <td>${esc(li.serialNumber||'—')}</td>
             <td><input type="text" inputmode="decimal" autocomplete="off" value="${li.unitPrice}" class="sale-price-input money-input" oninput="updateSaleLinePrice(${idx},this.value)"><div id="sale-price-note-${idx}">${salesPriceNoteHtml(li)}</div></td>
             <td><button class="btn-sm btn-ghost" onclick="removeSaleLineItem(${idx})">✕</button></td>
@@ -21072,6 +21481,7 @@ async function saveSale(){
     if(!r.ok){ const d=await r.json(); throw new Error(d.error); }
     closeModal('sale-modal');
     showToast('Sale recorded ✓','success');
+    salesAsmUnitCache={}; // sold units changed
     await Promise.all([loadSalesData(),loadMfgData()]);
     renderView();
   }catch(e){ showToast(e.message,'error'); }
