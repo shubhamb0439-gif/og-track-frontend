@@ -14539,7 +14539,7 @@ function invItemsTableHtml(){
   });
   const alertLabel={critical:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px;margin-right:2px"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Below Min',reorder:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px;margin-right:2px"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Reorder'};
   return !list.length
-    ? `<tr><td colspan="8" class="empty-state">${invItems.length?'No items match your filters.':'No items yet.'}</td></tr>`
+    ? `<tr><td colspan="9" class="empty-state">${invItems.length?'No items match your filters.':'No items yet.'}</td></tr>`
     : list.map(i=>{
         const isOpen=invExpandedItems.has(i.id);
         const mainRow=`<tr data-item-id="${esc(String(i.id))}">
@@ -14555,7 +14555,8 @@ function invItemsTableHtml(){
           <td style="text-transform:capitalize">${esc(i.itemGroup||'—')}</td>
           <td style="text-transform:capitalize">${esc(i.itemClass||'—')}</td>
           <td>${i.stock}${i.alert?`<div style="font-size:11px;color:var(--red);font-weight:600">${alertLabel[i.alert]||''}</div>`:''}</td>
-          <td>${i.stockSold}</td>
+          <td>${invItemSold(i)}</td>
+          <td>${invItemUsed(i)}</td>
           <td>${i.unit||'pcs'}</td>
           <td>
             ${invIconBtn('cart','New Purchase',`openInvPoModal('${i.id}')`,'color:#27AE60')}
@@ -14564,7 +14565,7 @@ function invItemsTableHtml(){
             ${invIconBtn('delete','Delete',`deleteInvItem('${i.id}')`,'color:var(--red)')}
           </td>
         </tr>`;
-        const detailRow=isOpen?`<tr><td colspan="8" style="background:var(--g5);padding:16px" id="inv-item-detail-${i.id}">${invItemHistoryHtml(i)}</td></tr>`:'';
+        const detailRow=isOpen?`<tr><td colspan="9" style="background:var(--g5);padding:16px" id="inv-item-detail-${i.id}">${invItemHistoryHtml(i)}</td></tr>`:'';
         return mainRow+detailRow;
       }).join('');
 }
@@ -14616,7 +14617,7 @@ function renderInvItems(){
       </select>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Item Code</th><th>Name</th><th>Group</th><th>Class</th><th>Stock</th><th>Sold</th><th>Unit</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Item Code</th><th>Name</th><th>Group</th><th>Class</th><th>Stock</th><th>Sold</th><th title="Used as a component in completed assemblies">Used</th><th>Unit</th><th>Actions</th></tr></thead>
       <tbody id="inv-items-tbody">${invItemsTableHtml()}</tbody>
     </table></div>`;
   invExpandedItems.forEach(id=>loadInvItemHistory(id));
@@ -14635,6 +14636,22 @@ function toggleInvItemExpand(id){
   else invExpandedItems.add(id);
   renderInvItems();
 }
+// "sold" = sold to customers (sales + outward); "usedInAssemblies" = consumed as a
+// component in completed assemblies. Older responses only had stockSold (= sold).
+function invItemSold(i){ const v=i?(i.sold!=null?i.sold:i.stockSold):0; return Number(v)||0; }
+function invItemUsed(i){ return Number(i&&i.usedInAssemblies)||0; }
+function invItemSoldUsedHtml(item){
+  const unit=esc(item.unit||'pcs');
+  const box=(label,n,expl)=>`<div style="flex:1 1 220px;background:var(--white);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+    <div style="font-size:12px;color:var(--g3)">${label}</div>
+    <div style="font-size:18px;font-weight:700;margin:2px 0">${n} <span style="font-size:12px;font-weight:400;color:var(--g3)">${unit}</span></div>
+    <div style="font-size:12px;color:var(--g3)">${expl}</div>
+  </div>`;
+  return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    ${box('Sold',invItemSold(item),'Sold to customers through sales and outward entries.')}
+    ${box('Used',invItemUsed(item),'Used as a component in completed assemblies.')}
+  </div>`;
+}
 function invItemHistoryHtml(item){
   const cached=invItemHistoryCache[item.id];
   const section=(title,rowsHtml)=>`<div style="margin-bottom:14px">
@@ -14642,7 +14659,7 @@ function invItemHistoryHtml(item){
     ${rowsHtml}
   </div>`;
   if(!cached){
-    return [
+    return invItemSoldUsedHtml(item)+[
       section('Purchase History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
       section('Assembled History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
       section('Used History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
@@ -14674,7 +14691,7 @@ function invItemHistoryHtml(item){
   const deliveryRows = cached.deliveries.length
     ? `<table style="width:100%;font-size:13px"><tbody>${cached.deliveries.map(d=>`<tr><td>${esc(d.saleNumber)}</td><td>${d.deliveredDate?new Date(d.deliveredDate).toLocaleDateString('en-GB'):'—'}</td></tr>`).join('')}</tbody></table>`
     : '<div style="font-size:13px;color:var(--g3)">No delivery history.</div>';
-  return [
+  return invItemSoldUsedHtml(item)+[
     section('Purchase History',purchaseRows),
     section('Assembled History',assemblyRows),
     section('Used History',usageRows),
@@ -15026,7 +15043,8 @@ function invMergePreviewHtml(d){
   const s=d.source||{}, t=d.target||{};
   const yn=v=>v?'Yes':'No';
   const rows=[['Code',s.itemCode,t.itemCode],['Name',s.name,t.name],['Group',s.itemGroup,t.itemGroup],['Class',s.itemClass,t.itemClass],['Unit',s.unit,t.unit],
-    ['Stock',s.stock,t.stock],['Sold',s.stockSold,t.stockSold],['Avg cost',invMergeMoney(s.avgCost),invMergeMoney(t.avgCost)],['Serial-tracked',yn(s.serialTracked),yn(t.serialTracked)]];
+    ['Stock',s.stock,t.stock],['Sold',s.sold!=null?s.sold:s.stockSold,t.sold!=null?t.sold:t.stockSold],
+    ...((s.usedInAssemblies!=null||t.usedInAssemblies!=null)?[['Used',s.usedInAssemblies,t.usedInAssemblies]]:[]),['Avg cost',invMergeMoney(s.avgCost),invMergeMoney(t.avgCost)],['Serial-tracked',yn(s.serialTracked),yn(t.serialTracked)]];
   const val=v=>v==null||v===''?'—':String(v);
   const after=d.after||{};
   const aStock=after.stock!=null?after.stock:d.stockAfterMerge;
@@ -15041,7 +15059,8 @@ function invMergePreviewHtml(d){
     </table>
     <div class="inv-mg-after">
       <div><span style="color:var(--g3)">After merge — Stock:</span> <strong>${esc(val(aStock))}</strong>${t.unit?' '+esc(t.unit):''}</div>
-      <div><span style="color:var(--g3)">Sold:</span> ${esc(val(after.stockSold))}</div>
+      <div><span style="color:var(--g3)">Sold:</span> ${esc(val(after.sold!=null?after.sold:after.stockSold))}</div>
+      ${after.usedInAssemblies!=null?`<div><span style="color:var(--g3)">Used:</span> ${esc(val(after.usedInAssemblies))}</div>`:''}
       <div><span style="color:var(--g3)">Avg cost:</span> ${esc(invMergeMoney(aAvg))}</div>
     </div>
     <div class="inv-mg-sec">What will be moved</div>
