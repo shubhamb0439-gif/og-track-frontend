@@ -20453,11 +20453,21 @@ function mfgAsmUpdateEditNotes(){
 }
 // The assembly's own per-unit component quantities: componentsUsed (built),
 // else componentOverrides, else null (= the BOM).
+// The per-build component list saved via componentOverrides. The backend
+// returns it inside pendingDetails (pending_details), not at the top level.
+function mfgAsmSavedOverrides(d){
+  if(!d) return null;
+  const pd=d.pendingDetails||d.pending_details||{};
+  const list=[d.componentOverrides,pd.componentOverrides,pd.component_overrides].find(x=>Array.isArray(x)&&x.length);
+  return list||null;
+}
 function mfgAsmEditUsedLines(detail){
-  // The saved per-build list (componentOverrides) wins: componentsUsed can be
-  // derived from the BOM for on-hold assemblies, which would hide a swap.
-  const src=Array.isArray(detail.componentOverrides)&&detail.componentOverrides.length?detail.componentOverrides
-    :Array.isArray(detail.componentsUsed)&&detail.componentsUsed.length?detail.componentsUsed:null;
+  // On hold: the saved override list is the truth (componentsUsed there is
+  // only BOM-derived, so it would hide a swap). Built: what was actually
+  // consumed (componentsUsed) comes first.
+  const used=Array.isArray(detail.componentsUsed)&&detail.componentsUsed.length?detail.componentsUsed:null;
+  const saved=mfgAsmSavedOverrides(detail);
+  const src=mfgAsmIsOnHold(detail)?(saved||used):(used||saved);
   if(!src) return null;
   const seen={}, out=[];
   src.forEach(c=>{
@@ -20604,8 +20614,7 @@ async function saveMfgAssemblyEdit(){
     // The server answered OK — check it actually kept the component list.
     let lost=[];
     if(Array.isArray(payload.componentOverrides)&&payload.componentOverrides.length){
-      const kept=Array.isArray(d.componentOverrides)&&d.componentOverrides.length?d.componentOverrides
-        :Array.isArray(d.componentsUsed)&&d.componentsUsed.length?d.componentsUsed:null;
+      const kept=mfgAsmSavedOverrides(d)||(Array.isArray(d.componentsUsed)&&d.componentsUsed.length?d.componentsUsed:null);
       if(kept){
         const got=new Set(kept.map(l=>l.componentItemId));
         lost=payload.componentOverrides.map(l=>l.componentItemId).filter(x=>!got.has(x));
