@@ -17699,13 +17699,27 @@ let mfgAssemblySearch='';
 // afterward, would still show "Total: 0" forever because the first (empty)
 // result never got invalidated. Always fetch fresh.
 
+// Last load error per list ('' = ok) — shown on the page instead of the
+// page crashing when the server answers with {error} instead of a list.
+let mfgLoadError='';
 async function loadMfgData(){
-  try{
-    [mfgBoms,mfgAssemblies] = await Promise.all([
-      fetch('/api/manufacturing/boms').then(r=>r.json()),
-      fetch('/api/manufacturing/assemblies').then(r=>r.json()),
-    ]);
-  }catch(e){ mfgBoms=[]; mfgAssemblies=[]; }
+  const getList=async(url,label)=>{
+    try{
+      const r=await fetch(url);
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&Array.isArray(d)) return d;
+      throw new Error((d&&d.error)||`HTTP ${r.status}`);
+    }catch(e){
+      console.error(`Manufacturing: could not load ${label}`,e);
+      mfgLoadError+=(mfgLoadError?' · ':'')+`Could not load ${label}: ${e.message}`;
+      return [];
+    }
+  };
+  mfgLoadError='';
+  [mfgBoms,mfgAssemblies]=await Promise.all([
+    getList('/api/manufacturing/boms','BOMs'),
+    getList('/api/manufacturing/assemblies','assemblies'),
+  ]);
   mfgLoaded=true;
   if(!invLoaded) await loadInvData();
 }
@@ -18698,6 +18712,7 @@ function renderMfgAssembly(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
       <h1 style="font-size:22px;font-weight:700">Assembly</h1>
     </div>
+    ${mfgLoadError?`<div style="background:#FDECEA;color:#C0392B;border:1px solid #F5C6CB;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(mfgLoadError)}</span><button class="btn-sm" onclick="mfgLoaded=false;renderView()">Retry</button></div>`:''}
     <div style="background:var(--g5);border-radius:12px;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <h2 style="font-size:16px;font-weight:700">Assemblies</h2>
