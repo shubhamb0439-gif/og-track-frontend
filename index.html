@@ -814,6 +814,10 @@ tr.inv-row-flash td{animation:invRowFlash 2.4s ease;}
 .inv-po-mfg-toggle{flex:0 0 auto;border:1px solid var(--border);background:transparent;color:var(--dark);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit;}
 .inv-po-mfg-toggle.active{border-color:#8E44AD;background:rgba(142,68,173,.12);color:#7D3C98;font-weight:600;}
 .mfg-link-section{margin-top:16px;}
+.mfg-doc-btn{position:relative;}
+.mfg-doc-count{position:absolute;top:-2px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2980B9;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;pointer-events:none}
+.mfg-doc-row td{padding:6px 8px;vertical-align:middle}
+.mfg-doc-row a{word-break:break-all}
 .mfg-link-section table td,.mfg-link-section table th{padding:6px 8px;}
 .mfg-lp-row{padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center;}
 .mfg-lp-row:last-child{border-bottom:none;}
@@ -5066,6 +5070,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 </div>
 
 <div class="toast-container" id="toasts"></div>
+<input type="file" id="mfg-doc-file-input" multiple style="display:none" onchange="mfgAsmDocFilesChosen(this)">
 
 <script>
 // ── Tenant theming (applies immediately if this is a company white-label URL) ──
@@ -18399,6 +18404,7 @@ async function removeMfgBomLine(bomId,lineId){
 // once every shortage is covered. "completed" (or anything else) = normal.
 let mfgAssemblyStatusFilter='all'; // all | completed | on_hold | ready
 MFG_ICONS.build=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>`;
+MFG_ICONS.clip=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>`;
 MFG_ICONS.cart=`<svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 3h2l2 9h8l2-6H5"/><circle cx="7" cy="15" r="1"/><circle cx="13" cy="15" r="1"/></svg>`;
 function mfgAsmIsOnHold(a){ return a&&a.status==='on_hold'; }
 function mfgAsmIsReady(a){ return mfgAsmIsOnHold(a)&&a.readyToBuild===true; }
@@ -18673,6 +18679,7 @@ function mfgAsmRowHtml(a,batchAll){
       ${onHold&&!ready&&(a.shortages||[]).some(s=>Number(s.missing)>0)?mfgIconBtn('cart','Order missing stock',`mfgOrderMissingForAssembly('${a.id}')`,'color:#C0392B'):''}
       ${mfgIconBtn('copy','Copy Assembly #',`navigator.clipboard.writeText('${esc(a.assemblyNumber)}');showToast('Copied ✓','success')`,'color:#2980B9')}
       ${mfgIconBtn('check','Trace / Assign Serial',`showView('mfg_traceability');setTimeout(()=>mfgSelectAssemblyForTrace('${a.id}'),50)`,'color:#8E44AD')}
+      ${mfgAsmDocBtnHtml(a)}
       ${mfgIconBtn('edit','Edit',`openMfgAssemblyEditModal('${a.id}')`)}
       ${mfgIconBtn('delete','Delete',`deleteMfgAssembly('${a.id}')`,'color:var(--red)')}
     </td>
@@ -18736,6 +18743,8 @@ function mfgRefreshAssemblyStatus(){
       if(!Array.isArray(list)) return;
       mfgAssemblies=list;
       mfgAsmStatusFetchedAt=Date.now();
+      // Also refetches open detail panels, so documents / links changed by
+      // another user show up there too (list rows only carry documentCount).
       if(currentView==='mfg_assembly') mfgAssemblyRerenderTableOnly();
     }catch(e){}
     finally{ mfgAsmStatusInFlight=null; }
@@ -18902,7 +18911,115 @@ function mfgAssemblyDetailHtml(assembly){
           <td>${esc(c.source||'Not tracked')}</td>
         </tr>`).join('')}</tbody>
       </table>`}
-    ${mfgAsmLinkedPurchasesHtml(assembly,cached)}`;
+    ${mfgAsmLinkedPurchasesHtml(assembly,cached)}
+    ${mfgAsmDocumentsHtml(assembly,cached)}`;
+}
+// ── Assembly documents (test reports, QC certs, challans, photos) ──
+// Paperwork only — never touches stock/cost, so allowed on every status.
+let mfgAsmDocTargetId=null;
+const mfgAsmDocUploading={}; // assemblyId -> files still uploading
+function mfgAsmDocCount(a){
+  const d=mfgAssemblyDetailCache[a.id];
+  if(d&&Array.isArray(d.documents)) return d.documents.length;
+  return Number(a.documentCount)||0;
+}
+function mfgAsmDocBtnHtml(a){
+  const n=mfgAsmDocCount(a), busy=mfgAsmDocUploading[a.id]>0;
+  return `<button class="mfg-doc-btn" title="${busy?'Uploading…':`Add Document${n?` (${n} attached)`:''}`}" onclick="mfgAsmAddDocument('${a.id}')" ${busy?'disabled':''} style="background:none;border:none;cursor:pointer;padding:5px;border-radius:6px;color:${n?'#2980B9':'var(--g3)'};display:inline-flex;align-items:center;justify-content:center;${busy?'opacity:.5;cursor:wait':''}" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='none'">${MFG_ICONS.clip}${n?`<span class="mfg-doc-count">${n}</span>`:''}</button>`;
+}
+function mfgFmtFileSize(b){
+  b=Number(b); if(!(b>0)) return '';
+  if(b<1024) return b+' B';
+  if(b<1048576) return (b/1024).toFixed(b<10240?1:0)+' KB';
+  return (b/1048576).toFixed(1)+' MB';
+}
+function mfgFmtFileType(t,name){
+  const ext=(String(name||'').match(/\.([a-z0-9]{1,5})$/i)||[])[1];
+  if(ext) return ext.toUpperCase();
+  return t?String(t).split('/').pop().toUpperCase():'';
+}
+function mfgAsmDocumentsHtml(assembly,detail){
+  const docs=Array.isArray(detail.documents)?detail.documents:[];
+  const busy=mfgAsmDocUploading[assembly.id]>0;
+  return `
+    <div class="mfg-link-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="font-weight:600;display:flex;align-items:center;gap:6px">${MFG_ICONS.clip} Documents <span style="font-weight:500;color:var(--g3)">(${docs.length})</span></div>
+        <button type="button" class="btn-sm btn-primary" onclick="mfgAsmAddDocument('${assembly.id}')" ${busy?'disabled':''}>${busy?'Uploading…':'+ Add Document'}</button>
+      </div>
+      ${!docs.length?'<div style="font-size:13px;color:var(--g3)">No documents yet. Attach test reports, QC certificates, delivery challans or photos.</div>':`
+      <table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">File</th><th style="text-align:left">Type</th><th style="text-align:left">Size</th><th style="text-align:left">Uploaded By</th><th style="text-align:left">Date</th><th></th></tr></thead>
+        <tbody>${docs.map(d=>`<tr class="mfg-doc-row">
+          <td><a href="${esc(d.fileUrl||'#')}" target="_blank" rel="noopener">${esc(d.fileName||'Document')}</a></td>
+          <td>${esc(mfgFmtFileType(d.fileType,d.fileName))}</td>
+          <td>${esc(mfgFmtFileSize(d.fileSize))}</td>
+          <td>${esc(d.createdBy?mfgCreatedByName(d.createdBy,d):'—')}</td>
+          <td>${esc(mfgFmtDateTime(d.createdAt))}</td>
+          <td style="text-align:right">${mfgIconBtn('delete','Remove document',`mfgAsmRemoveDocument('${assembly.id}','${esc(d.id)}')`,'color:var(--red)')}</td>
+        </tr>`).join('')}</tbody>
+      </table>`}
+    </div>`;
+}
+function mfgAsmAddDocument(id){
+  if(mfgAsmDocUploading[id]>0) return;
+  mfgAsmDocTargetId=id;
+  const inp=document.getElementById('mfg-doc-file-input');
+  inp.value='';
+  inp.click();
+}
+// Applies a documents response ({...assembly, documents}) to local state.
+function mfgApplyAssemblyDocResponse(id,d){
+  if(d&&typeof d==='object'){
+    mfgAssemblyDetailCache[id]={...(mfgAssemblyDetailCache[id]||{}),...d};
+    const a=mfgAssemblies.find(x=>x.id===id);
+    if(a&&Array.isArray(d.documents)) a.documentCount=d.documents.length;
+  }
+  mfgAsmDocRerender(id);
+}
+function mfgAsmDocRerender(id){
+  if(currentView!=='mfg_assembly') return;
+  const ae=document.activeElement;
+  if(ae&&ae.tagName==='INPUT'&&ae.closest&&ae.closest('#mfg-assembly-tbody')) return; // don't steal focus
+  const tbody=document.getElementById('mfg-assembly-tbody');
+  if(tbody) tbody.innerHTML=mfgAssemblyTableHtml();
+}
+async function mfgAsmDocFilesChosen(inp){
+  const id=mfgAsmDocTargetId; mfgAsmDocTargetId=null;
+  const files=[...(inp.files||[])]; inp.value='';
+  if(!id||!files.length) return;
+  mfgAsmDocUploading[id]=(mfgAsmDocUploading[id]||0)+files.length;
+  mfgAsmDocRerender(id);
+  let ok=0;
+  for(const f of files){
+    try{
+      const form=new FormData();
+      form.append('file',f);
+      const up=await fetch('/api/upload',{method:'POST',body:form});
+      const u=await up.json().catch(()=>({}));
+      if(!up.ok||!u.url) throw new Error(u.error||`upload failed (HTTP ${up.status})`);
+      const r=await fetch(`/api/manufacturing/assemblies/${id}/documents`,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fileUrl:u.url,fileName:u.name||f.name,fileType:u.type||f.type||null,fileSize:u.size!=null?u.size:f.size})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||`could not attach (HTTP ${r.status})`);
+      mfgApplyAssemblyDocResponse(id,d);
+      ok++;
+    }catch(e){ showToast(`${f.name}: ${e.message}`,'error'); }
+    finally{ mfgAsmDocUploading[id]=Math.max(0,(mfgAsmDocUploading[id]||1)-1); }
+  }
+  mfgAsmDocRerender(id);
+  if(ok) showToast(ok===1?'Document added ✓':`${ok} documents added ✓`,'success');
+}
+async function mfgAsmRemoveDocument(assemblyId,docId){
+  const doc=((mfgAssemblyDetailCache[assemblyId]||{}).documents||[]).find(x=>x.id===docId);
+  if(!confirm(`Remove ${doc&&doc.fileName?`"${doc.fileName}"`:'this document'} from the assembly?`)) return;
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${assemblyId}/documents/${encodeURIComponent(docId)}`,{method:'DELETE'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not remove the document (HTTP ${r.status})`);
+    mfgApplyAssemblyDocResponse(assemblyId,d);
+    showToast('Document removed','success');
+  }catch(e){ showToast(e.message,'error'); }
 }
 // ── Linked Purchases (assembly ↔ purchase links) ──
 // Pure bookkeeping: "Ready to build" still comes only from real stock.
