@@ -20454,8 +20454,10 @@ function mfgAsmUpdateEditNotes(){
 // The assembly's own per-unit component quantities: componentsUsed (built),
 // else componentOverrides, else null (= the BOM).
 function mfgAsmEditUsedLines(detail){
-  const src=Array.isArray(detail.componentsUsed)&&detail.componentsUsed.length?detail.componentsUsed
-    :Array.isArray(detail.componentOverrides)&&detail.componentOverrides.length?detail.componentOverrides:null;
+  // The saved per-build list (componentOverrides) wins: componentsUsed can be
+  // derived from the BOM for on-hold assemblies, which would hide a swap.
+  const src=Array.isArray(detail.componentOverrides)&&detail.componentOverrides.length?detail.componentOverrides
+    :Array.isArray(detail.componentsUsed)&&detail.componentsUsed.length?detail.componentsUsed:null;
   if(!src) return null;
   const seen={}, out=[];
   src.forEach(c=>{
@@ -20599,9 +20601,21 @@ async function saveMfgAssemblyEdit(){
       if(/\bsold\b/i.test(msg)) mfgAsmLockAfterSoldError();
       throw new Error(msg);
     }
+    // The server answered OK — check it actually kept the component list.
+    let lost=[];
+    if(Array.isArray(payload.componentOverrides)&&payload.componentOverrides.length){
+      const kept=Array.isArray(d.componentOverrides)&&d.componentOverrides.length?d.componentOverrides
+        :Array.isArray(d.componentsUsed)&&d.componentsUsed.length?d.componentsUsed:null;
+      if(kept){
+        const got=new Set(kept.map(l=>l.componentItemId));
+        lost=payload.componentOverrides.map(l=>l.componentItemId).filter(x=>!got.has(x));
+        if(lost.length) console.warn('Assembly edit: server did not keep componentOverrides',{sent:payload.componentOverrides,got:kept});
+      }
+    }
     closeModal('mfg-assembly-modal');
     mfgAsmEdit=null;
-    showToast('Assembly updated ✓','success');
+    if(lost.length) showToast(`Saved, but the server did not keep the component change (${lost.map(invItemName).join(', ')}). The backend needs to check componentOverrides on PATCH.`,'error');
+    else showToast('Assembly updated ✓','success');
     mfgAssemblyDetailCache={};
     await Promise.all([loadMfgData(),loadInvData()]);
     mfgAsmStatusFetchedAt=Date.now();
