@@ -38,6 +38,11 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
     return fs.createReadStream(MASTERADMIN).pipe(res);
   }
+  // /cajo-roi loads the Cajo ROI calculator, mirroring staticwebapp.config.json.
+  if (urlPath === '/cajo-roi' || urlPath === '/cajo-roi/') {
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
+    return fs.createReadStream(path.join(__dirname, 'cajo-roi.html')).pipe(res);
+  }
   res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
   fs.createReadStream(INDEX).pipe(res);
 }).listen(PORT, () => {

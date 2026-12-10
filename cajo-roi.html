@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<!-- Cajo UV Laser ROI Calculator — served at /cajo-roi (see staticwebapp.config.json).
+     Backend: OG Track src/routes/roi.js. Libraries: js/vendor/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cajo UV Laser ROI Calculator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2350BA5A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400..800&family=Noto+Sans+Thai:wght@400..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F3;--surface:#FFFFFF;--tint:#DCEEDD;--tint2:#F3F9F3;--text:#2D2E30;--muted:#636466;--line:#DADEDC;
+  --brand:#50BA5A;--brandText:#2E8B39;--grey:#636466;--onbrand:#FFFFFF;--logoGrey:#646567;--logoGreen:#58B25B;
+  --bad:#B8342B;--badbg:#FBE8E6;--warn:#94600A;--warnbg:#FFF3D8;--goodbg:#E4F3E5;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141816;--surface:#1D2220;--tint:#22382A;--tint2:#1A2A20;--text:#E6EBE7;--muted:#A6ADA9;--line:#323935;
+  --brand:#56C462;--brandText:#79D482;--grey:#9B9C9F;--onbrand:#0F1A11;--logoGrey:#D2D3D5;--logoGreen:#62C766;
+  --bad:#F0827A;--badbg:#3A1F1D;--warn:#E8B451;--warnbg:#382C13;--goodbg:#1C3324;color-scheme:dark;}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Avenir Next",Avenir,"Nunito Sans","Noto Sans Thai","Leelawadee UI",Thonburi,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45}
+:lang(th) body,html[lang="th"] body{line-height:1.6}
+.wrap{max-width:1240px;margin:0 auto;padding:16px 20px 40px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+[hidden]{display:none!important}
+.logo .lk{fill:var(--logoGrey)}.logo .lg{fill:var(--logoGreen)}
+
+/* splash: blank page, logo centred */
+#splash{position:fixed;inset:0;background:#fff;color:#2D2E30;display:grid;place-items:center;padding:24px;z-index:50;color-scheme:light}
+#splash .logo .lk{fill:#646567}#splash .logo .lg{fill:#58B25B}
+.sp-in{width:min(440px,100%);display:flex;flex-direction:column;align-items:center;text-align:center}
+.sp-logo svg{width:min(300px,70vw);height:auto;display:block}
+.sp-form{margin-top:clamp(40px,8vh,80px);width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
+.sp-form label{font-size:14px;color:#636466}
+#creator{font:inherit;font-size:18px;width:100%;max-width:340px;text-align:center;padding:12px 14px;border:1px solid #DADEDC;border-radius:10px;background:#fff;color:#2D2E30}
+#creator,#pw{font:inherit;font-size:18px;width:100%;max-width:340px;text-align:center;padding:12px 14px;border:1px solid #DADEDC;border-radius:10px;background:#fff;color:#2D2E30}
+#pw:focus{outline:2px solid #50BA5A;outline-offset:1px;border-color:#50BA5A}
+#pw.err{border-color:#B8342B}
+.sp-pw{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:10px}
+.flagbtn[disabled]{opacity:.5;cursor:progress}
+#creator:focus{outline:2px solid #50BA5A;outline-offset:1px;border-color:#50BA5A}
+#creator.err{border-color:#B8342B}
+.sp-err{font-size:13px;color:#B8342B}
+.flags{display:flex;gap:22px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.flagbtn{border:0;background:none;padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;border-radius:12px;font:inherit;color:#2D2E30;font-size:14px;font-weight:600}
+.flagbtn svg{width:84px;height:56px;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.08);transition:transform .15s}
+.flagbtn:hover svg,.flagbtn:focus-visible svg{transform:translateY(-3px)}
+.flagbtn:focus-visible{outline:2px solid #50BA5A}
+
+/* top toolbar */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.who{font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit}
+.who b{color:var(--text)}
+.tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+.mini-flags{display:flex;gap:6px;padding-right:8px;margin-right:2px;border-right:1px solid var(--line)}
+.mini-flags button{border:0;background:none;padding:3px;border-radius:5px;cursor:pointer;opacity:.45;line-height:0}
+.mini-flags button[aria-pressed="true"]{opacity:1;outline:2px solid var(--brand)}
+.mini-flags svg{width:30px;height:20px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.ibtn{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;min-height:44px}
+.ibtn:hover{border-color:var(--brand);color:var(--brandText)}
+.ibtn svg{width:20px;height:20px;flex:none}
+.ibtn.primary{background:var(--brand);border-color:var(--brand);color:var(--onbrand)}
+.ibtn.primary:hover{filter:brightness(.95);color:var(--onbrand)}
+.outbox{font-size:12px;color:var(--warn);background:var(--warnbg);border-radius:999px;padding:4px 10px}
+
+/* header */
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:18px}
+h1{color:var(--brandText);text-transform:uppercase;font-weight:700;font-size:clamp(22px,3vw,32px);line-height:1.12;margin:0 0 6px;letter-spacing:.01em}
+.sub{margin:0;color:var(--muted);max-width:62ch}
+.brand{flex:none;text-align:right}
+.brand svg{width:132px;height:auto;display:block}
+.aida{display:block;font-size:10px;color:var(--muted);opacity:.7;margin-top:4px;letter-spacing:.02em}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-bottom:18px}
+.tabs{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{font:inherit;border:0;background:transparent;color:var(--muted);padding:7px 18px;border-radius:999px;cursor:pointer;font-weight:700;letter-spacing:.04em;font-size:13px}
+.tabs button[aria-selected="true"]{background:var(--brand);color:var(--onbrand)}
+.tabs.main button{text-transform:uppercase;font-size:14px;padding:9px 26px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--text);padding:7px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--grey);color:#fff;font-weight:700}
+.ctl-label{font-size:12px;color:var(--muted);margin-right:6px}
+.conpick{grid-column:1/-1;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.conpick .ctl-label{font-size:13.5px;font-weight:600;color:var(--text)}
+.spacer{flex:1}
+select,.btn{font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.btn:hover,select:hover{border-color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:20px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ghead{background:var(--grey);color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none}
+.ghead::-webkit-details-marker{display:none}
+.ghead h2{margin:0;font-size:13.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.ghead.lz{background:var(--brand);color:var(--onbrand)}
+.ghead svg{transition:transform .2s;flex:none}
+details[open]>.ghead svg{transform:rotate(90deg)}
+.simple .ghead svg{display:none}
+.simple .ghead{cursor:default}
+.fields{padding:16px 18px 18px;display:grid;grid-template-columns:1fr 1fr;gap:15px 22px}
+.field{min-width:0}
+.frow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.field label{font-size:13.5px;font-weight:600}
+.num{display:flex;align-items:baseline;gap:4px;flex:none}
+.num input{width:92px;text-align:right;font:inherit;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);background:var(--tint2);border:1px solid transparent;border-radius:6px;padding:2px 6px}
+.num input:hover{border-color:var(--line)}
+.num span{font-size:12px;color:var(--muted);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--grey);height:18px}
+.g-laser input[type=range]{accent-color:var(--brand)}
+.hint{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* results */
+.results{position:sticky;top:calc(14px + env(safe-area-inset-top,0px))}
+.rhead{background:var(--brand);color:var(--onbrand);padding:10px 18px}
+.rhead h2{margin:0;font-size:13.5px;text-transform:uppercase;letter-spacing:.05em}
+.rbody{padding:18px}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:end;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.vl{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.big{font-size:clamp(38px,5vw,58px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--brandText)}
+.big.bad{color:var(--bad)}
+.say{font-weight:600;padding-bottom:6px}
+.formula{font-size:12.5px;color:var(--muted);grid-column:1/-1;margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid var(--line)}
+.kpi{padding:12px 10px 12px 0}
+.kpi+.kpi{padding-left:12px;border-left:1px solid var(--line)}
+.kpi .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:12px;color:var(--muted)}
+.alerts{display:grid;gap:8px;margin-top:14px}
+.alert{border-radius:8px;padding:10px 12px;font-size:13.5px;border-left:4px solid}
+.alert b{display:block;margin-bottom:2px}
+.alert.bad{background:var(--badbg);border-color:var(--bad)}
+.alert.warn{background:var(--warnbg);border-color:var(--warn)}
+.alert.good{background:var(--goodbg);border-color:var(--brand)}
+h3{font-size:12.5px;margin:20px 0 8px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--brandText)}
+.chartbox{position:relative;height:240px}
+.meter{height:10px;background:var(--tint2);border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--brand);transition:width .25s}
+.meter.warn i{background:var(--warn)}.meter.bad i{background:var(--bad)}
+.mtxt{font-size:12.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;gap:8px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap}
+th{background:var(--grey);color:#fff;font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+th.lz{background:var(--brand);color:var(--onbrand)}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tbody tr:nth-child(odd) td{background:var(--tint2)}
+td{border-bottom:1px solid var(--line)}
+tfoot td{font-weight:800;background:var(--tint);border-bottom:0}
+.pos{color:var(--brandText)}.neg{color:var(--bad)}
+.eco{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.eco div{background:var(--tint);border-radius:8px;padding:10px 12px}
+.eco b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.eco span{font-size:12px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:12px}
+.facts b{color:var(--text);font-weight:700}
+.note{font-size:12px;color:var(--muted);margin:14px 0 0}
+.simple .detail-only{display:none}
+
+footer{margin-top:26px;background:var(--brand);color:var(--onbrand);border-radius:28px 0 0 0;padding:12px 22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}
+footer b{letter-spacing:.08em}
+
+/* dialog */
+dialog{border:0;border-radius:14px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--surface);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,24,22,.55)}
+.dlg-h{background:var(--brand);color:var(--onbrand);padding:14px 20px;display:flex;align-items:center;gap:10px}
+.dlg-h h2{margin:0;font-size:16px}
+.dlg-h svg{width:22px;height:22px}
+.dlg-b{padding:16px 20px 8px}
+.dlg-b p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.ff{margin-bottom:12px}
+.ff label{display:block;font-size:13.5px;font-weight:600;margin-bottom:4px}
+.ff label i{color:var(--bad);font-style:normal}
+.ff input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.ff input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+.ff input[aria-invalid="true"]{border-color:var(--bad)}
+.ff .em{font-size:12px;color:var(--bad);margin-top:3px;min-height:0}
+.dlg-f{display:flex;justify-content:flex-end;gap:10px;padding:8px 20px 18px;align-items:center}
+.dlg-status{flex:1;font-size:13px;color:var(--muted)}
+.refbox{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--brandText);background:var(--tint2);border:1px dashed var(--brand);border-radius:8px;padding:12px;text-align:center;margin-bottom:12px;user-select:all;word-break:break-all}
+#ratesNote{margin:0}
+.ibtn[disabled]{opacity:.6;cursor:progress}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));background:#2D2E30;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#toast.good{background:#2E8B39}#toast.warn{background:#94600A}#toast.bad{background:#B8342B}
+
+/* report (print + PDF) – always light */
+#printArea{display:none}
+.rep{background:#fff;color:#2D2E30;font-family:"Nunito Sans","Noto Sans Thai","Leelawadee UI",Thonburi,"Segoe UI",Arial,sans-serif;font-size:11.5px;line-height:1.45;width:100%}
+.rep .logo .lk{fill:#646567}.rep .logo .lg{fill:#58B25B}
+.rep-top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #50BA5A;padding-bottom:10px;margin-bottom:12px}
+.rep-top h1{font-size:20px;margin:0 0 4px;color:#2E8B39;text-transform:uppercase}
+.rep-top .meta{font-size:11px;color:#636466}
+.rep-top .meta b{color:#2D2E30}
+.rep-top svg{width:110px;height:auto}
+.rep h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#fff;background:#636466;padding:5px 9px;margin:14px 0 6px}
+.rep h2.g{background:#50BA5A}
+.rep table{width:100%;border-collapse:collapse;font-size:11px}
+.rep th,.rep td{padding:4px 7px;text-align:right;white-space:nowrap;border-bottom:1px solid #DADEDC}
+.rep th{background:#EEF0EF;color:#2D2E30;font-size:10px;text-transform:uppercase;letter-spacing:.03em}
+.rep th:first-child,.rep td:first-child{text-align:left;white-space:normal}
+.rep tbody tr:nth-child(odd) td{background:#F6F9F6}
+.rep tfoot td{font-weight:800;background:#DCEEDD}
+.rep .kv{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.rep .kv table td:first-child{color:#636466;width:45%}
+.rep .kv table td{text-align:left;white-space:normal}
+.rep .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}
+.rep .kp div{background:#DCEEDD;border-radius:6px;padding:8px 10px}
+.rep .kp b{display:block;font-size:17px;color:#2E8B39}
+.rep .kp b.neg{color:#B8342B}
+.rep .kp span{font-size:10px;color:#636466}
+.rep .ra{border-left:3px solid #50BA5A;background:#E4F3E5;padding:6px 9px;margin:4px 0;border-radius:4px}
+.rep .ra.bad{border-color:#B8342B;background:#FBE8E6}.rep .ra.warn{border-color:#94600A;background:#FFF3D8}
+.rep .ra b{display:block}
+.rep img.chart{width:100%;height:auto;display:block;margin:4px 0}
+.rep .pos{color:#2E8B39}.rep .neg{color:#B8342B}
+.rep .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.rep .grp td{background:#DCEEDD!important;font-weight:700}
+.rep .fine{font-size:10px;color:#636466;margin-top:10px}
+.rep .rfoot{margin-top:12px;border-top:1px solid #DADEDC;padding-top:6px;display:flex;justify-content:space-between;font-size:9.5px;color:#636466}
+.rep .avoid{break-inside:avoid;page-break-inside:avoid}
+.rep.th,.rep.th *{letter-spacing:0!important;text-transform:none!important}
+.pb{break-before:page;page-break-before:always}
+#pdfStage{position:fixed;left:-12000px;top:0;width:718px;background:#fff}
+
+.mobilebar{display:none}
+@media (max-width:900px){
+  header{flex-direction:column-reverse}
+  .brand{text-align:left}
+  .grid{grid-template-columns:1fr}
+  .results{position:static}
+  .wrap{padding-bottom:80px}
+  .mobilebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;justify-content:space-between;align-items:center;gap:10px;
+    background:var(--surface);border-top:3px solid var(--brand);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));font-size:14px}
+  .mobilebar b{font-size:17px}
+  .mobilebar a{color:var(--brandText);font-weight:700;text-decoration:none}
+}
+@media (max-width:560px){
+  .fields{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr}
+  .kpi+.kpi{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+  .eco{grid-template-columns:1fr}
+  .wrap{padding:14px 12px 80px}
+  .tabs.main button{padding:8px 18px}
+  .ibtn span{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+@page{size:A4;margin:12mm}
+@media print{
+  body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<!-- 1. Opening page: blank, logo centred, name + language -->
+<section id="splash" aria-label="Start">
+  <div class="sp-in">
+    <div class="sp-logo logo" data-logo></div>
+    <form class="sp-form" id="spForm" novalidate>
+      <div id="pwWrap" class="sp-pw" hidden>
+        <label for="pw">Password · Salasana · รหัสผ่าน</label>
+        <input id="pw" name="pw" type="password" autocomplete="current-password" maxlength="100">
+        <div class="sp-err" id="pwErr" hidden></div>
+      </div>
+      <label for="creator">Your name · Nimesi · ชื่อของคุณ</label>
+      <input id="creator" name="creator" autocomplete="off" maxlength="80" required>
+      <div class="sp-err" id="spErr" hidden>Please enter your name · Kirjoita nimesi · กรุณากรอกชื่อของคุณ</div>
+      <div class="flags" role="group" aria-label="Language">
+        <button type="button" class="flagbtn" data-lang="en"><span data-flag="en"></span>English</button>
+        <button type="button" class="flagbtn" data-lang="fi"><span data-flag="fi"></span>Suomi</button>
+        <button type="button" class="flagbtn" data-lang="th"><span data-flag="th"></span>ไทย</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- 2. Calculator -->
+<div class="wrap" id="app" hidden>
+  <div class="topbar">
+    <button type="button" class="who" id="whoBtn"><span data-i18n="preparedBy">Prepared by</span>: <b id="whoName"></b></button>
+    <div class="tools">
+      <span class="outbox" id="outbox" hidden></span>
+      <div class="mini-flags" role="group" aria-label="Language">
+        <button type="button" data-lang="en" title="English"><span data-flag="en"></span></button>
+        <button type="button" data-lang="fi" title="Suomi"><span data-flag="fi"></span></button>
+        <button type="button" data-lang="th" title="ไทย"><span data-flag="th"></span></button>
+      </div>
+      <button type="button" class="ibtn" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><span data-i18n="open">Open</span></button>
+      <button type="button" class="ibtn" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg><span data-i18n="save">Save</span></button>
+      <button type="button" class="ibtn" id="printBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="print">Print</span></button>
+      <button type="button" class="ibtn primary" id="emailBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span data-i18n="email">Email</span></button>
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <h1 id="title"></h1>
+      <p class="sub" data-i18n="sub"></p>
+    </div>
+    <div class="brand"><div class="logo" data-logo></div><span class="aida">Built by AIDA</span></div>
+  </header>
+
+  <div class="controls">
+    <div class="tabs main" role="tablist" aria-label="View">
+      <button role="tab" aria-selected="true" data-mode="simple" data-i18n="simple"></button>
+      <button role="tab" aria-selected="false" data-mode="detailed" data-i18n="detailed"></button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Calculation">
+      <button role="tab" aria-selected="true" data-calc="upg" data-i18n="upg"></button>
+      <button role="tab" aria-selected="false" data-calc="new" data-i18n="new"></button>
+    </div>
+    <span class="spacer"></span>
+    <label><span class="ctl-label" data-i18n="currency"></span>
+      <select id="currency"><option value="EUR">€ EUR</option><option value="THB">฿ THB</option><option value="USD">$ USD</option><option value="GBP">£ GBP</option><option value="INR">₹ INR</option><option value="AED">AED</option></select></label>
+    <span class="ctl-label" id="ratesNote"></span>
+    <button class="btn" id="reset" type="button" data-i18n="reset"></button>
+  </div>
+
+  <div class="grid">
+    <div class="panel" id="inputs"></div>
+    <div class="panel results" id="results">
+      <div class="rhead"><h2 data-i18n="rHead"></h2></div>
+      <div class="rbody">
+        <div class="verdict">
+          <div><div class="vl" data-i18n="payback"></div><div class="big" id="payback">–</div></div>
+          <div class="say" id="say"></div>
+          <div class="formula detail-only" id="formula"></div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="v" id="kSave">–</div><div class="k" data-i18n="savedYr"></div></div>
+          <div class="kpi"><div class="v" id="kNet">–</div><div class="k" id="kNetLab"></div></div>
+          <div class="kpi"><div class="v" id="kRoi">–</div><div class="k" id="kRoiLab"></div></div>
+        </div>
+        <div class="alerts" id="alerts"></div>
+        <h3 data-i18n="cum"></h3>
+        <div class="chartbox"><canvas id="chart" aria-label="Chart"></canvas></div>
+        <h3 data-i18n="eco"></h3>
+        <div class="eco" id="eco"></div>
+        <div class="detail-only">
+          <h3 data-i18n="keepUp"></h3>
+          <div class="meter" id="meter"><i id="meterFill"></i></div>
+          <div class="mtxt"><span id="meterTxt"></span><span id="meterPct"></span></div>
+          <h3 data-i18n="runCost"></h3>
+          <div class="tablewrap"><table>
+            <thead><tr><th data-i18n="costComp"></th><th id="thC">TTO</th><th class="lz">Cajo UV</th><th data-i18n="saving"></th></tr></thead>
+            <tbody id="tbody"></tbody>
+            <tfoot><tr><td data-i18n="totalYr"></td><td id="tC"></td><td id="tL"></td><td id="tS"></td></tr></tfoot>
+          </table></div>
+          <h3 data-i18n="cumYear"></h3>
+          <div class="tablewrap"><table>
+            <thead><tr><th data-i18n="year"></th><th id="thC2">TTO</th><th class="lz">Cajo UV</th><th data-i18n="cumSaving"></th></tr></thead>
+            <tbody id="ybody"></tbody>
+          </table></div>
+          <div class="facts" id="facts"></div>
+        </div>
+        <p class="note" data-i18n="note"></p>
+      </div>
+    </div>
+  </div>
+  <footer><span data-i18n="footer"></span><b>CAJOTECHNOLOGIES.COM</b></footer>
+</div>
+<div class="mobilebar" id="mobilebar" hidden><span><span data-i18n="payback"></span>: <b id="mbPay">–</b></span><a href="#results" data-i18n="seeResults"></a></div>
+
+<!-- 3. Customer details dialog (Print / Email) -->
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="dlgForm" novalidate>
+    <div class="dlg-h"><span id="dlgIcon"></span><h2 id="dlgTitle"></h2></div>
+    <div class="dlg-b">
+      <p data-i18n="mIntro"></p>
+      <div class="ff"><label for="cName"><span data-i18n="fiName"></span> <i>*</i></label><input id="cName" name="name" autocomplete="name" maxlength="100" required><div class="em" id="cName_e"></div></div>
+      <div class="ff"><label for="cCompany"><span data-i18n="fiCompany"></span> <i>*</i></label><input id="cCompany" name="company" autocomplete="organization" maxlength="120" required><div class="em" id="cCompany_e"></div></div>
+      <div class="ff"><label for="cEmail"><span data-i18n="fiEmail"></span> <i>*</i></label><input id="cEmail" name="email" type="email" autocomplete="email" maxlength="160" required><div class="em" id="cEmail_e"></div></div>
+      <div class="ff"><label for="cMobile"><span data-i18n="fiMobile"></span> <i>*</i></label><input id="cMobile" name="mobile" type="tel" autocomplete="tel" maxlength="30" required><div class="em" id="cMobile_e"></div></div>
+      <div class="ff"><label for="cRef"><span data-i18n="fiRef"></span> <i>*</i></label><input id="cRef" name="projectRef" autocomplete="off" maxlength="120" required><div class="em" id="cRef_e"></div></div>
+    </div>
+    <div class="dlg-f">
+      <span class="dlg-status" id="dlgStatus" role="status"></span>
+      <button type="button" class="ibtn" id="dlgCancel" data-i18n="cancel"></button>
+      <button type="submit" class="ibtn primary" id="dlgGo"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Saved confirmation -->
+<dialog id="dlgDone" aria-labelledby="doneTitle">
+  <div class="dlg-h"><h2 id="doneTitle" data-i18n="savedT"></h2></div>
+  <div class="dlg-b"><div class="refbox" id="doneRef"></div><p id="doneMsg"></p></div>
+  <div class="dlg-f"><span class="dlg-status" id="doneStatus" role="status"></span>
+    <button type="button" class="ibtn" id="doneCopy" data-i18n="copy"></button>
+    <button type="button" class="ibtn primary" id="doneClose" data-i18n="close"></button></div>
+</dialog>
+
+<!-- Open a saved calculation -->
+<dialog id="dlgOpen" aria-labelledby="openTitle">
+  <form id="openForm" novalidate>
+    <div class="dlg-h"><h2 id="openTitle" data-i18n="mOpenT"></h2></div>
+    <div class="dlg-b">
+      <p data-i18n="mOpenIntro"></p>
+      <div class="ff"><label for="oRef"><span data-i18n="fiRefNo"></span> <i>*</i></label><input id="oRef" autocomplete="off" maxlength="60" placeholder="CAJO-ROI-…" style="text-transform:uppercase"><div class="em" id="oRef_e"></div></div>
+      <div class="ff"><label for="oEmail"><span data-i18n="fiEmail"></span> <i>*</i></label><input id="oEmail" type="email" autocomplete="off" maxlength="160"><div class="em" id="oEmail_e"></div></div>
+    </div>
+    <div class="dlg-f"><span class="dlg-status" id="openStatus" role="status"></span>
+      <button type="button" class="ibtn" id="openCancel" data-i18n="cancel"></button>
+      <button type="submit" class="ibtn primary" id="openGo" data-i18n="doOpen"></button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<div id="printArea"></div>
+<div id="pdfStage" aria-hidden="true"></div>
+
+<script>
+/* Backend address — same rules as OG Track's index.html (OGTRACK_API_BASE):
+   localhost -> local backend, preview Static Web Apps -> preview backend,
+   everything else -> production backend. The calculator's routes live under
+   /api/<slug>/roi on the OG Track backend (src/routes/roi.js) and only the
+   Cajo tenant is enabled there. Sign-in is the calculator's own stand
+   password, not OG Track login. */
+(function(){
+  var h = location.hostname;
+  var base = (h === '127.0.0.1' || h === 'localhost')
+    ? 'http://localhost:3000'
+    : (h.endsWith('.azurestaticapps.net') && h !== 'polite-ground-0d0cadb00.azurestaticapps.net')
+      ? 'https://og-track-backend-preview-guanf2ggc8ctgmbe.centralindia-01.azurewebsites.net'
+      : 'https://og-track-backend-c9ergsc8fchygmez.centralindia-01.azurewebsites.net';
+  window.CAJO_CONFIG = { apiBase: base + '/api/cajo/roi' };
+})();
+</script>
+<script>
+/* Cajo UV laser ROI calculator – translations (English, Finnish, Thai).
+   Strings may use {placeholders}; a function value receives the params object.
+   Finnish and Thai should be reviewed by a native speaker before the event. */
+window.CAJO_I18N = {
+en: {
+  locale:'en-GB', langName:'English',
+  title:'ROI calculator: {c} vs Cajo UV laser',
+  sub:'Compare the full cost of coding batch numbers and expiry dates with your current printer against a Cajo UV laser marking on the fly.',
+  simple:'Simple', detailed:'Detailed', upg:'Upgrade an existing coder', new:'New line or new coder', currency:'Currency', reset:'Reset values',
+  conLabel:'Your printer uses', conRibbon:'Ribbons / cartridges (TTO)', conInk:'Ink (CIJ)',
+  gLine:'Your line', gCoderRibbon:'Your TTO printer', gCoderInk:'Your CIJ inkjet', gLaser:'Cajo UV laser', gSite:'Site costs',
+  rHead:'Your return on a Cajo UV laser', payback:'Payback', savedYr:'Saved per year',
+  netOver:p=>`Net saving over ${p.n} year${p.n>1?'s':''}`, roi:'ROI', roiOn:'ROI on {x} extra investment', noExtra:'No extra spend',
+  cum:'Cumulative cost', eco:'Sustainability per year', keepUp:'Can the laser keep up with your line?', runCost:'Running cost per year',
+  costComp:'Cost component', saving:'Saving', totalYr:'Total per year', cumYear:'Cumulative cost by year', year:'Year', cumSaving:'Cumulative saving', yearN:'Year {n}',
+  note:'Estimates based on the values entered. Equipment is charged when bought, including replacement at end of life. Laser source renovation is spread by running hours in the yearly figures and charged when due in the chart.',
+  footer:'© Cajo Technologies Oy 2026 · Private and confidential', seeResults:'See results', chartFail:'The chart could not load. All figures are still correct.',
+  payNone:'None', payDay1:'Day one', months:p=>p.m===1?'1 month':p.m+' months', years:p=>p.y+' years',
+  sayNo:p=>`${p.c} stays cheaper over ${p.h} year${p.h>1?'s':''}.`, sayDay1:'The laser is cheaper from the start.', saySave:'Then saves {x} every year.',
+  formula:'Extra investment {a} ÷ annual saving {b} = {y} years',
+  aSlowT:'The laser cannot keep up with this line', aSlow:'The code needs {r} characters a second and the laser is set to {l}. Reduce characters or font size, or check a faster configuration.',
+  aCloseT:'The laser will run close to its limit', aClose:'It needs {p}% of its marking speed. Confirm with a sample run at full line speed.',
+  aNoRoiT:'No ROI: the laser costs more to run', aNoRoi:'With these values the laser costs {x} more per year than the {c}, so it never pays back. Check downtime cost, hours per week and consumable prices.',
+  aNoRoiHT:p=>`No ROI within ${p.h} year${p.h>1?'s':''}`, aNoRoiH:'The laser saves {s} a year against {i} extra investment, so payback takes about {y} years. More production hours, faster lines or a higher downtime cost shorten it.',
+  aLifeT:'Payback comes after the laser’s expected life', aLife:'Check laser life and renovation costs.',
+  aGoodT:'The laser pays for itself', aGood:'Biggest saving: {t} ({x} a year).',
+  ecoRolls:'ribbon rolls avoided per year', ecoPlastic:'non-recyclable plastic waste avoided per year', ecoCo2:p=>`CO₂e avoided per year (${p.t} t over ${p.h} yrs)`,
+  ecoInk:'ink avoided per year', ecoSolv:'solvent (VOC) avoided per year', ecoStops:'fewer coder stops per year', hrs:'hrs',
+  meter:'Needs {r} of {l} chars/sec',
+  fHours:'Production hours per year', fPacks:'Packs coded per year', fCStops:'{c} stops', fLStops:'Laser stops', fCPer:'{c} cost per 1,000 packs', fLPer:'Laser cost per 1,000 packs', hrsYr:'hrs/yr',
+  rowRibbon:'Ribbons / cartridges', rowInk:'Ink', rowMu:'Make-up / solvent', rowSvcR:'Printheads, servicing & spares', rowSvcI:'Service, filters & SLA',
+  rowLsla:'Laser SLA, calibration & lens care', rowSrc:'Laser source renovation (by hours)', rowDt:'Downtime', rowWaste:'Waste handling & disposal',
+  rowElec:'Electricity', rowOp:'Operator time', rowRej:'Misprints & rejects',
+  laserName:'Cajo UV laser', chMonth:'Month {m}', chYM:'Year {y}, month {m}', today:'Today', yrShort:'Yr {n}',
+  save:'Save', open:'Open', mSaveT:'Save this ROI calculation', doSave:'Save', stSaving:'Saving…', savedT:'Calculation saved',
+  savedMsg:'To reopen it later, click Open and enter this reference with the customer’s email address.',
+  copy:'Copy reference', copied:'Copied', close:'Close', mOpenT:'Open a saved calculation', mOpenIntro:'Enter the reference and the customer’s email address. Printed and emailed calculations can be opened too.',
+  fiRefNo:'Calculation reference', doOpen:'Open', stLoading:'Opening…', stNotFound:'No calculation found for this reference and email address.',
+  stLoaded:'Opened {r} – {c}, {d}.', errRef:'Enter a reference like CAJO-ROI-20261209-…', ratesLive:'ECB rates, {d}', ratesFixed:'Built-in exchange rates',
+  stSaveQueued:'No connection. Saved on this laptop as {r}; it will be stored centrally when back online.', sessionExpired:'Please enter the password again.', rRate:'Exchange rate',
+  print:'Print', email:'Email', preparedBy:'Prepared by', changeUser:'New user / language',
+  mPrintT:'Print this ROI calculation', mEmailT:'Email this ROI calculation as a PDF', mIntro:'All fields are required.',
+  fiName:'Name', fiCompany:'Company name', fiEmail:'Email', fiMobile:'Mobile', fiRef:'Project reference',
+  errReq:'Required', errEmail:'Enter a valid email address', errMobile:'Enter a valid mobile number',
+  cancel:'Cancel', doPrint:'Print', doEmail:'Send email',
+  stPdf:'Preparing PDF…', stSending:'Sending…', stSent:'Sent to {e}. A copy has gone to Cajo.',
+  stQueued:'No connection right now. Saved on this laptop and will send automatically when back online.',
+  stFail:'Could not send: {m}', stPrintCopy:'Printed copy sent to Cajo.', outbox:'{n} waiting to send',
+  rTitle:'Cajo UV laser ROI calculation', rDate:'Date and time', rRef:'Reference', rCustomer:'Customer', rSettings:'Settings',
+  rCalcType:'Calculation type', rPrinter:'Current printer', rCurrency:'Currency', rLang:'Language', rInputs:'Inputs', rResults:'Results', rCalc:'Calculations',
+  rSpeed:'Laser speed check',
+  u_perMin:'per min', u_hrs:'hrs', u_weeks:'weeks', u_pct:'%', u_lines:'lines', u_chars:'chars', u_perHr:'/ hr', u_years:'years', u_mm:'mm', u_m:'m',
+  u_perRoll:'/ roll', u_min:'min', u_kg:'kg', u_heads:'heads', u_perYr:'/ yr', u_perL:'/ litre', u_million:'million', u_mlHr:'ml/hr', u_minWk:'min/week',
+  u_kW:'kW', u_hrsWk:'hrs/week', u_pctPacks:'% of packs', u_cps:'chars/sec', u_perKwh:'/ kWh', u_perPack:'/ pack', u_:'',
+  f_ppm:'Products per minute', f_hrsWk:'Production hours per week', h_hrsWk:'168 = running 24/7', f_wks:'Weeks per year',
+  f_run:'Line running time', h_run:'Share of production hours the line is actually moving', f_lines:'Lines of text', f_chars:'Characters per line',
+  f_dtCost:'Cost of downtime', h_dtCost:'Lost margin and idle labour for each hour the line stops', f_horizon:'Compare over',
+  f_cCapexNew:'Price of a new {c}', f_cCapex:'Replacement price at end of life', f_cLifeNew:'Printer life', f_cLife:'Remaining life of current printer',
+  f_markH:'Print height (ribbon used per print)', f_gap:'Ribbon gap between prints', f_ribLen:'Ribbon length per roll', f_ribPrice:'Ribbon / cartridge price',
+  h_ribPrice:'Market prices often run close to double the baseline', f_ribChange:'Line stop per ribbon change', f_ribKg:'Waste weight per used roll',
+  f_rHeads:'Printheads replaced per year', f_rHeadPrice:'Printhead price', f_rService:'Annual servicing & spares', f_rWaste:'Waste handling & disposal',
+  f_inkPrice:'Ink price', f_charsPerL:'Characters per litre of ink', h_charsPerL:'Typical 5×7 font: 25–60 million', f_muPrice:'Make-up / solvent price',
+  f_muRate:'Make-up use while switched on', f_iService:'Annual service, filters & SLA', f_iWaste:'Solvent waste disposal',
+  f_cAvail:'Printer uptime', h_cAvail:'Faults, jams, head cleaning and other unplanned stops', h_cAvailR:' (ribbon changes are counted separately)',
+  f_cClean:'Start-up & cleaning stops', f_cPower:'Power draw', f_cLabour:'Operator time on the printer', f_cReject:'Misprints & rejects',
+  f_lCapex:'Cajo UV laser price', f_lLife:'Laser life', f_lSla:'SLA per year', f_lCal:'Power calibration & lens care', h_lCal:'e.g. one calibration of 1,000 every five years',
+  f_lSrcLife:'Hours between source renovations', f_lSrcCost:'Source / crystal renovation', f_lAvail:'Laser uptime', f_lClean:'Lens cleaning stops',
+  f_lPower:'Power draw incl. extraction', f_lLabour:'Operator time on the laser', f_lReject:'Misprints & rejects', f_lCps:'Marking speed',
+  h_lCps:'From the laser spec for your font size and material',
+  f_wage:'Operator cost', f_tariff:'Electricity tariff', f_rejCost:'Cost of a rejected pack', f_co2:'CO₂e per kg of ribbon waste'
+},
+
+fi: {
+  locale:'fi-FI', langName:'Suomi',
+  title:'ROI-laskuri: {c} vs Cajo UV-laser',
+  sub:'Vertaa eränumeroiden ja viimeisten käyttöpäivien merkinnän kokonaiskustannuksia nykyisellä tulostimellasi ja liikkuvaan tuotteeseen merkitsevällä Cajo UV-laserilla.',
+  simple:'Yksinkertainen', detailed:'Yksityiskohtainen', upg:'Nykyisen merkintälaitteen korvaus', new:'Uusi linja tai uusi merkintälaite', currency:'Valuutta', reset:'Palauta arvot',
+  conLabel:'Tulostimesi käyttää', conRibbon:'Nauhoja / kasetteja (TTO)', conInk:'Mustetta (CIJ)',
+  gLine:'Tuotantolinjasi', gCoderRibbon:'TTO-tulostimesi', gCoderInk:'CIJ-mustesuihkutulostimesi', gLaser:'Cajo UV-laser', gSite:'Tehtaan kustannukset',
+  rHead:'Cajo UV-laserin tuotto', payback:'Takaisinmaksuaika', savedYr:'Säästö vuodessa',
+  netOver:p=>`Nettosäästö ${p.n} vuoden aikana`, roi:'ROI', roiOn:'ROI {x} lisäinvestoinnille', noExtra:'Ei lisäinvestointia',
+  cum:'Kumulatiiviset kustannukset', eco:'Ympäristövaikutus vuodessa', keepUp:'Pysyykö laser linjasi tahdissa?', runCost:'Käyttökustannukset vuodessa',
+  costComp:'Kustannuserä', saving:'Säästö', totalYr:'Yhteensä vuodessa', cumYear:'Kumulatiiviset kustannukset vuosittain', year:'Vuosi', cumSaving:'Kumulatiivinen säästö', yearN:'Vuosi {n}',
+  note:'Arviot perustuvat syötettyihin arvoihin. Laitteet kirjataan ostohetkellä, mukaan lukien korvaava laite käyttöiän lopussa. Laserlähteen kunnostus jaetaan vuosiluvuissa käyttötuntien mukaan ja kirjataan kaaviossa erääntyessään.',
+  footer:'© Cajo Technologies Oy 2026 · Luottamuksellinen', seeResults:'Katso tulokset', chartFail:'Kaaviota ei voitu ladata. Kaikki luvut ovat silti oikein.',
+  payNone:'Ei', payDay1:'Heti', months:p=>p.m===1?'1 kuukausi':p.m+' kuukautta', years:p=>p.y+' vuotta',
+  sayNo:p=>`${p.c} pysyy edullisempana ${p.h} vuoden ajan.`, sayDay1:'Laser on edullisempi heti alusta.', saySave:'Sen jälkeen säästö on {x} joka vuosi.',
+  formula:'Lisäinvestointi {a} ÷ vuosisäästö {b} = {y} vuotta',
+  aSlowT:'Laser ei pysy tämän linjan tahdissa', aSlow:'Koodi vaatii {r} merkkiä sekunnissa, ja laserin nopeudeksi on asetettu {l}. Vähennä merkkejä tai fonttikokoa tai tarkista nopeampi kokoonpano.',
+  aCloseT:'Laser toimii lähellä suorituskykynsä rajaa', aClose:'Se tarvitsee {p} % merkintänopeudestaan. Varmista koeajolla täydellä linjanopeudella.',
+  aNoRoiT:'Ei tuottoa: laserin käyttö maksaa enemmän', aNoRoi:'Näillä arvoilla laserin käyttö maksaa {x} enemmän vuodessa kuin {c}, joten se ei maksa itseään takaisin. Tarkista seisokkien hinta, tunnit viikossa ja tarvikkeiden hinnat.',
+  aNoRoiHT:p=>`Ei takaisinmaksua ${p.h} vuoden aikana`, aNoRoiH:'Laser säästää {s} vuodessa {i} lisäinvestointia vastaan, joten takaisinmaksu kestää noin {y} vuotta. Useammat tuotantotunnit, nopeammat linjat tai suurempi seisokkikustannus lyhentävät sitä.',
+  aLifeT:'Takaisinmaksu tapahtuu laserin odotetun käyttöiän jälkeen', aLife:'Tarkista laserin käyttöikä ja kunnostuskustannukset.',
+  aGoodT:'Laser maksaa itsensä takaisin', aGood:'Suurin säästö: {t} ({x} vuodessa).',
+  ecoRolls:'nauharullaa vähemmän vuodessa', ecoPlastic:'kierrätyskelvotonta muovijätettä vähemmän vuodessa', ecoCo2:p=>`CO₂e vähemmän vuodessa (${p.t} t ${p.h} vuodessa)`,
+  ecoInk:'mustetta vähemmän vuodessa', ecoSolv:'liuotinta (VOC) vähemmän vuodessa', ecoStops:'vähemmän tulostimen pysähdyksiä vuodessa', hrs:'h',
+  meter:'Tarvitaan {r} / {l} merkkiä/s',
+  fHours:'Tuotantotunnit vuodessa', fPacks:'Merkityt pakkaukset vuodessa', fCStops:'{c}-pysähdykset', fLStops:'Laserin pysähdykset', fCPer:'{c}: kustannus / 1 000 pakkausta', fLPer:'Laser: kustannus / 1 000 pakkausta', hrsYr:'h/v',
+  rowRibbon:'Nauhat / kasetit', rowInk:'Muste', rowMu:'Make-up / liuotin', rowSvcR:'Tulostuspäät, huolto ja varaosat', rowSvcI:'Huolto, suodattimet ja SLA',
+  rowLsla:'Laserin SLA, kalibrointi ja linssien hoito', rowSrc:'Laserlähteen kunnostus (tuntien mukaan)', rowDt:'Seisokit', rowWaste:'Jätteiden käsittely ja hävitys',
+  rowElec:'Sähkö', rowOp:'Käyttäjän työaika', rowRej:'Virhemerkinnät ja hylkäykset',
+  laserName:'Cajo UV-laser', chMonth:'Kuukausi {m}', chYM:'Vuosi {y}, kuukausi {m}', today:'Nyt', yrShort:'V {n}',
+  save:'Tallenna', open:'Avaa', mSaveT:'Tallenna tämä ROI-laskelma', doSave:'Tallenna', stSaving:'Tallennetaan…', savedT:'Laskelma tallennettu',
+  savedMsg:'Avaa laskelma myöhemmin valitsemalla Avaa ja syöttämällä tämä viite sekä asiakkaan sähköpostiosoite.',
+  copy:'Kopioi viite', copied:'Kopioitu', close:'Sulje', mOpenT:'Avaa tallennettu laskelma', mOpenIntro:'Anna viite ja asiakkaan sähköpostiosoite. Myös tulostetut ja sähköpostilla lähetetyt laskelmat voi avata.',
+  fiRefNo:'Laskelman viite', doOpen:'Avaa', stLoading:'Avataan…', stNotFound:'Tällä viitteellä ja sähköpostiosoitteella ei löytynyt laskelmaa.',
+  stLoaded:'Avattu {r} – {c}, {d}.', errRef:'Anna viite muodossa CAJO-ROI-20261209-…', ratesLive:'EKP:n kurssit, {d}', ratesFixed:'Kiinteät valuuttakurssit',
+  stSaveQueued:'Ei verkkoyhteyttä. Tallennettu tälle koneelle viitteellä {r}; se tallennetaan keskitetysti, kun yhteys palaa.', sessionExpired:'Anna salasana uudelleen.', rRate:'Valuuttakurssi',
+  print:'Tulosta', email:'Sähköposti', preparedBy:'Laatinut', changeUser:'Uusi käyttäjä / kieli',
+  mPrintT:'Tulosta tämä ROI-laskelma', mEmailT:'Lähetä tämä ROI-laskelma PDF-tiedostona', mIntro:'Kaikki kentät ovat pakollisia.',
+  fiName:'Nimi', fiCompany:'Yrityksen nimi', fiEmail:'Sähköposti', fiMobile:'Matkapuhelin', fiRef:'Projektiviite',
+  errReq:'Pakollinen tieto', errEmail:'Anna kelvollinen sähköpostiosoite', errMobile:'Anna kelvollinen matkapuhelinnumero',
+  cancel:'Peruuta', doPrint:'Tulosta', doEmail:'Lähetä sähköposti',
+  stPdf:'Luodaan PDF-tiedostoa…', stSending:'Lähetetään…', stSent:'Lähetetty osoitteeseen {e}. Kopio on lähetetty Cajolle.',
+  stQueued:'Ei verkkoyhteyttä. Tallennettu tälle koneelle, ja se lähetetään automaattisesti, kun yhteys palaa.',
+  stFail:'Lähetys epäonnistui: {m}', stPrintCopy:'Tulostetun laskelman kopio lähetetty Cajolle.', outbox:'{n} odottaa lähetystä',
+  rTitle:'Cajo UV-laserin ROI-laskelma', rDate:'Päivämäärä ja aika', rRef:'Viite', rCustomer:'Asiakas', rSettings:'Asetukset',
+  rCalcType:'Laskelman tyyppi', rPrinter:'Nykyinen tulostin', rCurrency:'Valuutta', rLang:'Kieli', rInputs:'Lähtötiedot', rResults:'Tulokset', rCalc:'Laskelmat',
+  rSpeed:'Laserin nopeuden tarkistus',
+  u_perMin:'/ min', u_hrs:'h', u_weeks:'viikkoa', u_pct:'%', u_lines:'riviä', u_chars:'merkkiä', u_perHr:'/ h', u_years:'vuotta', u_mm:'mm', u_m:'m',
+  u_perRoll:'/ rulla', u_min:'min', u_kg:'kg', u_heads:'kpl', u_perYr:'/ v', u_perL:'/ litra', u_million:'miljoonaa', u_mlHr:'ml/h', u_minWk:'min/vko',
+  u_kW:'kW', u_hrsWk:'h/vko', u_pctPacks:'% pakkauksista', u_cps:'merkkiä/s', u_perKwh:'/ kWh', u_perPack:'/ pakkaus', u_:'',
+  f_ppm:'Tuotteita minuutissa', f_hrsWk:'Tuotantotunnit viikossa', h_hrsWk:'168 = jatkuva käyttö 24/7', f_wks:'Viikkoja vuodessa',
+  f_run:'Linjan käyntiaika', h_run:'Osuus tuotantotunneista, jolloin linja todella liikkuu', f_lines:'Tekstirivejä', f_chars:'Merkkejä riviä kohden',
+  f_dtCost:'Seisokin hinta', h_dtCost:'Menetetty kate ja joutilas työ jokaiselta tunnilta, jonka linja seisoo', f_horizon:'Vertailujakso',
+  f_cCapexNew:'Uuden {c}-tulostimen hinta', f_cCapex:'Korvaavan laitteen hinta käyttöiän lopussa', f_cLifeNew:'Tulostimen käyttöikä', f_cLife:'Nykyisen tulostimen jäljellä oleva käyttöikä',
+  f_markH:'Tulostuskorkeus (nauhaa per tulostus)', f_gap:'Nauharako tulosteiden välissä', f_ribLen:'Nauhan pituus per rulla', f_ribPrice:'Nauhan / kasetin hinta',
+  h_ribPrice:'Markkinahinnat ovat usein lähes kaksinkertaiset perustasoon nähden', f_ribChange:'Linjan pysähdys nauhanvaihdossa', f_ribKg:'Jätteen paino per käytetty rulla',
+  f_rHeads:'Vaihdettuja tulostuspäitä vuodessa', f_rHeadPrice:'Tulostuspään hinta', f_rService:'Vuosihuolto ja varaosat', f_rWaste:'Jätteiden käsittely ja hävitys',
+  f_inkPrice:'Musteen hinta', f_charsPerL:'Merkkejä per litra mustetta', h_charsPerL:'Tyypillinen 5×7-fontti: 25–60 miljoonaa', f_muPrice:'Make-up-/liuotinnesteen hinta',
+  f_muRate:'Make-up-kulutus laitteen ollessa päällä', f_iService:'Vuosihuolto, suodattimet ja SLA', f_iWaste:'Liuotinjätteen hävitys',
+  f_cAvail:'Tulostimen käytettävyys', h_cAvail:'Viat, tukokset, tulostuspään puhdistus ja muut suunnittelemattomat pysähdykset', h_cAvailR:' (nauhanvaihdot lasketaan erikseen)',
+  f_cClean:'Käynnistys- ja puhdistuspysähdykset', f_cPower:'Tehonkulutus', f_cLabour:'Käyttäjän työaika tulostimella', f_cReject:'Virhemerkinnät ja hylkäykset',
+  f_lCapex:'Cajo UV-laserin hinta', f_lLife:'Laserin käyttöikä', f_lSla:'SLA vuodessa', f_lCal:'Tehon kalibrointi ja linssien hoito', h_lCal:'esim. yksi 1 000:n kalibrointi viiden vuoden välein',
+  f_lSrcLife:'Tunteja lähteen kunnostusten välillä', f_lSrcCost:'Lähteen / kiteen kunnostus', f_lAvail:'Laserin käytettävyys', f_lClean:'Linssin puhdistuspysähdykset',
+  f_lPower:'Tehonkulutus imu mukaan lukien', f_lLabour:'Käyttäjän työaika laserilla', f_lReject:'Virhemerkinnät ja hylkäykset', f_lCps:'Merkintänopeus',
+  h_lCps:'Laserin teknisistä tiedoista fonttikoollesi ja materiaalillesi',
+  f_wage:'Käyttäjän tuntikustannus', f_tariff:'Sähkön hinta', f_rejCost:'Hylätyn pakkauksen hinta', f_co2:'CO₂e per kg nauhajätettä'
+},
+
+th: {
+  locale:'th-TH-u-ca-gregory', langName:'ไทย',
+  title:'เครื่องคำนวณ ROI: {c} เทียบกับเลเซอร์ UV ของ Cajo',
+  sub:'เปรียบเทียบต้นทุนรวมของการพิมพ์เลขล็อตและวันหมดอายุด้วยเครื่องพิมพ์ปัจจุบันของคุณ กับเลเซอร์ UV ของ Cajo ที่มาร์กบนสินค้าขณะเคลื่อนที่บนสายการผลิต',
+  simple:'แบบง่าย', detailed:'แบบละเอียด', upg:'อัปเกรดเครื่องพิมพ์ที่มีอยู่', new:'สายการผลิตใหม่หรือเครื่องพิมพ์ใหม่', currency:'สกุลเงิน', reset:'รีเซ็ตค่า',
+  conLabel:'เครื่องพิมพ์ของคุณใช้', conRibbon:'ริบบอน / ตลับ (TTO)', conInk:'หมึก (CIJ)',
+  gLine:'สายการผลิตของคุณ', gCoderRibbon:'เครื่องพิมพ์ TTO ของคุณ', gCoderInk:'เครื่องพิมพ์อิงค์เจ็ท CIJ ของคุณ', gLaser:'เลเซอร์ UV ของ Cajo', gSite:'ต้นทุนของโรงงาน',
+  rHead:'ผลตอบแทนจากเลเซอร์ UV ของ Cajo', payback:'ระยะเวลาคืนทุน', savedYr:'ประหยัดต่อปี',
+  netOver:p=>`ประหยัดสุทธิใน ${p.n} ปี`, roi:'ROI', roiOn:'ROI จากเงินลงทุนเพิ่ม {x}', noExtra:'ไม่มีเงินลงทุนเพิ่ม',
+  cum:'ต้นทุนสะสม', eco:'ความยั่งยืนต่อปี', keepUp:'เลเซอร์ทำงานทันสายการผลิตของคุณหรือไม่?', runCost:'ค่าใช้จ่ายในการดำเนินงานต่อปี',
+  costComp:'รายการต้นทุน', saving:'ส่วนที่ประหยัด', totalYr:'รวมต่อปี', cumYear:'ต้นทุนสะสมรายปี', year:'ปี', cumSaving:'ประหยัดสะสม', yearN:'ปีที่ {n}',
+  note:'ตัวเลขเป็นการประมาณการจากค่าที่กรอก ค่าอุปกรณ์คิดเมื่อซื้อ รวมถึงการเปลี่ยนเครื่องเมื่อหมดอายุการใช้งาน ค่าซ่อมบำรุงแหล่งกำเนิดเลเซอร์เฉลี่ยตามชั่วโมงทำงานในตัวเลขรายปี และคิดเมื่อถึงกำหนดในกราฟ',
+  footer:'© Cajo Technologies Oy 2026 · ข้อมูลส่วนบุคคลและเป็นความลับ', seeResults:'ดูผลลัพธ์', chartFail:'ไม่สามารถโหลดกราฟได้ ตัวเลขทั้งหมดยังคงถูกต้อง',
+  payNone:'ไม่คืนทุน', payDay1:'ตั้งแต่วันแรก', months:p=>p.m+' เดือน', years:p=>p.y+' ปี',
+  sayNo:p=>`${p.c} ยังถูกกว่าตลอด ${p.h} ปี`, sayDay1:'เลเซอร์ถูกกว่าตั้งแต่เริ่มต้น', saySave:'หลังจากนั้นประหยัด {x} ทุกปี',
+  formula:'เงินลงทุนเพิ่ม {a} ÷ เงินที่ประหยัดได้ต่อปี {b} = {y} ปี',
+  aSlowT:'เลเซอร์ทำงานไม่ทันสายการผลิตนี้', aSlow:'รหัสต้องการ {r} ตัวอักษรต่อวินาที แต่ตั้งค่าเลเซอร์ไว้ที่ {l} ควรลดจำนวนตัวอักษรหรือขนาดฟอนต์ หรือพิจารณาการตั้งค่าที่เร็วกว่า',
+  aCloseT:'เลเซอร์จะทำงานใกล้ขีดจำกัด', aClose:'ต้องใช้ {p}% ของความเร็วในการมาร์ก ควรยืนยันด้วยการทดสอบที่ความเร็วสายการผลิตเต็มที่',
+  aNoRoiT:'ไม่มี ROI: ค่าใช้จ่ายในการเดินเลเซอร์สูงกว่า', aNoRoi:'ด้วยค่าเหล่านี้ เลเซอร์มีค่าใช้จ่ายมากกว่า {c} ปีละ {x} จึงไม่คืนทุน ควรตรวจสอบต้นทุนการหยุดสายการผลิต ชั่วโมงต่อสัปดาห์ และราคาวัสดุสิ้นเปลือง',
+  aNoRoiHT:p=>`ไม่คืนทุนภายใน ${p.h} ปี`, aNoRoiH:'เลเซอร์ประหยัดได้ปีละ {s} เทียบกับเงินลงทุนเพิ่ม {i} จึงคืนทุนในประมาณ {y} ปี ชั่วโมงการผลิตที่มากขึ้น สายการผลิตที่เร็วขึ้น หรือต้นทุนการหยุดสายที่สูงขึ้นจะทำให้คืนทุนเร็วขึ้น',
+  aLifeT:'คืนทุนหลังอายุการใช้งานที่คาดไว้ของเลเซอร์', aLife:'ควรตรวจสอบอายุการใช้งานของเลเซอร์และค่าซ่อมบำรุง',
+  aGoodT:'เลเซอร์คืนทุนได้ด้วยตัวเอง', aGood:'ประหยัดได้มากที่สุด: {t} ({x} ต่อปี)',
+  ecoRolls:'ม้วนริบบอนที่ลดได้ต่อปี', ecoPlastic:'ขยะพลาสติกที่รีไซเคิลไม่ได้ที่ลดได้ต่อปี', ecoCo2:p=>`CO₂e ที่ลดได้ต่อปี (${p.t} ตัน ใน ${p.h} ปี)`,
+  ecoInk:'หมึกที่ลดได้ต่อปี', ecoSolv:'ตัวทำละลาย (VOC) ที่ลดได้ต่อปี', ecoStops:'การหยุดเครื่องพิมพ์ที่ลดลงต่อปี', hrs:'ชม.',
+  meter:'ต้องการ {r} จาก {l} ตัวอักษร/วินาที',
+  fHours:'ชั่วโมงการผลิตต่อปี', fPacks:'จำนวนชิ้นที่พิมพ์ต่อปี', fCStops:'การหยุดของ {c}', fLStops:'การหยุดของเลเซอร์', fCPer:'ต้นทุน {c} ต่อ 1,000 ชิ้น', fLPer:'ต้นทุนเลเซอร์ต่อ 1,000 ชิ้น', hrsYr:'ชม./ปี',
+  rowRibbon:'ริบบอน / ตลับ', rowInk:'หมึก', rowMu:'น้ำยาเมคอัพ / ตัวทำละลาย', rowSvcR:'หัวพิมพ์ การบริการ และอะไหล่', rowSvcI:'บริการ ไส้กรอง และ SLA',
+  rowLsla:'SLA เลเซอร์ การสอบเทียบ และการดูแลเลนส์', rowSrc:'การซ่อมบำรุงแหล่งกำเนิดเลเซอร์ (ตามชั่วโมง)', rowDt:'เวลาหยุดสายการผลิต', rowWaste:'การจัดการและกำจัดของเสีย',
+  rowElec:'ค่าไฟฟ้า', rowOp:'เวลาของผู้ปฏิบัติงาน', rowRej:'งานพิมพ์ผิดและของเสีย',
+  laserName:'เลเซอร์ UV ของ Cajo', chMonth:'เดือนที่ {m}', chYM:'ปีที่ {y} เดือนที่ {m}', today:'วันนี้', yrShort:'ปี {n}',
+  save:'บันทึก', open:'เปิด', mSaveT:'บันทึกการคำนวณ ROI นี้', doSave:'บันทึก', stSaving:'กำลังบันทึก…', savedT:'บันทึกการคำนวณแล้ว',
+  savedMsg:'หากต้องการเปิดภายหลัง ให้กด “เปิด” แล้วกรอกเลขอ้างอิงนี้พร้อมอีเมลของลูกค้า',
+  copy:'คัดลอกเลขอ้างอิง', copied:'คัดลอกแล้ว', close:'ปิด', mOpenT:'เปิดการคำนวณที่บันทึกไว้', mOpenIntro:'กรอกเลขอ้างอิงและอีเมลของลูกค้า สามารถเปิดการคำนวณที่พิมพ์หรือส่งอีเมลไปแล้วได้เช่นกัน',
+  fiRefNo:'เลขอ้างอิงการคำนวณ', doOpen:'เปิด', stLoading:'กำลังเปิด…', stNotFound:'ไม่พบการคำนวณสำหรับเลขอ้างอิงและอีเมลนี้',
+  stLoaded:'เปิด {r} แล้ว – {c}, {d}', errRef:'กรุณากรอกเลขอ้างอิง เช่น CAJO-ROI-20261209-…', ratesLive:'อัตรา ECB, {d}', ratesFixed:'อัตราแลกเปลี่ยนในระบบ',
+  stSaveQueued:'ไม่มีการเชื่อมต่อ บันทึกไว้ในเครื่องนี้แล้วด้วยเลขอ้างอิง {r} และจะบันทึกเข้าระบบกลางเมื่อกลับมาออนไลน์', sessionExpired:'กรุณากรอกรหัสผ่านอีกครั้ง', rRate:'อัตราแลกเปลี่ยน',
+  print:'พิมพ์', email:'อีเมล', preparedBy:'จัดทำโดย', changeUser:'เปลี่ยนผู้ใช้ / ภาษา',
+  mPrintT:'พิมพ์การคำนวณ ROI นี้', mEmailT:'ส่งการคำนวณ ROI นี้ทางอีเมลเป็นไฟล์ PDF', mIntro:'กรุณากรอกข้อมูลให้ครบทุกช่อง',
+  fiName:'ชื่อ', fiCompany:'ชื่อบริษัท', fiEmail:'อีเมล', fiMobile:'โทรศัพท์มือถือ', fiRef:'รหัสอ้างอิงโครงการ',
+  errReq:'จำเป็นต้องกรอก', errEmail:'กรุณากรอกอีเมลที่ถูกต้อง', errMobile:'กรุณากรอกเบอร์มือถือที่ถูกต้อง',
+  cancel:'ยกเลิก', doPrint:'พิมพ์', doEmail:'ส่งอีเมล',
+  stPdf:'กำลังสร้าง PDF…', stSending:'กำลังส่ง…', stSent:'ส่งไปที่ {e} แล้ว และส่งสำเนาให้ Cajo แล้ว',
+  stQueued:'ขณะนี้ไม่มีการเชื่อมต่อ บันทึกไว้ในเครื่องนี้แล้ว และจะส่งอัตโนมัติเมื่อกลับมาออนไลน์',
+  stFail:'ส่งไม่สำเร็จ: {m}', stPrintCopy:'ส่งสำเนาที่พิมพ์ให้ Cajo แล้ว', outbox:'รอส่ง {n} รายการ',
+  rTitle:'การคำนวณ ROI เลเซอร์ UV ของ Cajo', rDate:'วันที่และเวลา', rRef:'เลขอ้างอิง', rCustomer:'ลูกค้า', rSettings:'การตั้งค่า',
+  rCalcType:'ประเภทการคำนวณ', rPrinter:'เครื่องพิมพ์ปัจจุบัน', rCurrency:'สกุลเงิน', rLang:'ภาษา', rInputs:'ข้อมูลที่กรอก', rResults:'ผลลัพธ์', rCalc:'การคำนวณ',
+  rSpeed:'ตรวจสอบความเร็วเลเซอร์',
+  u_perMin:'/ นาที', u_hrs:'ชม.', u_weeks:'สัปดาห์', u_pct:'%', u_lines:'บรรทัด', u_chars:'ตัวอักษร', u_perHr:'/ ชม.', u_years:'ปี', u_mm:'มม.', u_m:'ม.',
+  u_perRoll:'/ ม้วน', u_min:'นาที', u_kg:'กก.', u_heads:'หัว', u_perYr:'/ ปี', u_perL:'/ ลิตร', u_million:'ล้าน', u_mlHr:'มล./ชม.', u_minWk:'นาที/สัปดาห์',
+  u_kW:'kW', u_hrsWk:'ชม./สัปดาห์', u_pctPacks:'% ของชิ้นงาน', u_cps:'ตัวอักษร/วินาที', u_perKwh:'/ kWh', u_perPack:'/ ชิ้น', u_:'',
+  f_ppm:'จำนวนชิ้นต่อนาที', f_hrsWk:'ชั่วโมงการผลิตต่อสัปดาห์', h_hrsWk:'168 = เดินเครื่อง 24/7', f_wks:'จำนวนสัปดาห์ต่อปี',
+  f_run:'เวลาเดินสายการผลิต', h_run:'สัดส่วนของชั่วโมงการผลิตที่สายการผลิตเดินจริง', f_lines:'จำนวนบรรทัดข้อความ', f_chars:'จำนวนตัวอักษรต่อบรรทัด',
+  f_dtCost:'ต้นทุนการหยุดสายการผลิต', h_dtCost:'กำไรที่เสียไปและค่าแรงที่สูญเปล่าในแต่ละชั่วโมงที่สายการผลิตหยุด', f_horizon:'เปรียบเทียบในระยะ',
+  f_cCapexNew:'ราคาเครื่อง {c} ใหม่', f_cCapex:'ราคาเครื่องทดแทนเมื่อหมดอายุการใช้งาน', f_cLifeNew:'อายุการใช้งานเครื่องพิมพ์', f_cLife:'อายุการใช้งานที่เหลือของเครื่องพิมพ์ปัจจุบัน',
+  f_markH:'ความสูงของงานพิมพ์ (ริบบอนที่ใช้ต่อครั้ง)', f_gap:'ระยะห่างริบบอนระหว่างการพิมพ์', f_ribLen:'ความยาวริบบอนต่อม้วน', f_ribPrice:'ราคาริบบอน / ตลับ',
+  h_ribPrice:'ราคาตลาดมักสูงเกือบสองเท่าของราคาฐาน', f_ribChange:'เวลาหยุดสายต่อการเปลี่ยนริบบอน', f_ribKg:'น้ำหนักขยะต่อม้วนที่ใช้แล้ว',
+  f_rHeads:'จำนวนหัวพิมพ์ที่เปลี่ยนต่อปี', f_rHeadPrice:'ราคาหัวพิมพ์', f_rService:'ค่าบริการรายปีและอะไหล่', f_rWaste:'การจัดการและกำจัดของเสีย',
+  f_inkPrice:'ราคาหมึก', f_charsPerL:'จำนวนตัวอักษรต่อหมึกหนึ่งลิตร', h_charsPerL:'ฟอนต์ 5×7 ทั่วไป: 25–60 ล้าน', f_muPrice:'ราคาน้ำยาเมคอัพ / ตัวทำละลาย',
+  f_muRate:'การใช้น้ำยาเมคอัพขณะเปิดเครื่อง', f_iService:'ค่าบริการรายปี ไส้กรอง และ SLA', f_iWaste:'การกำจัดของเสียตัวทำละลาย',
+  f_cAvail:'เวลาทำงานของเครื่องพิมพ์ (Uptime)', h_cAvail:'ความขัดข้อง การติดขัด การล้างหัวพิมพ์ และการหยุดที่ไม่ได้วางแผนอื่น ๆ', h_cAvailR:' (นับการเปลี่ยนริบบอนแยกต่างหาก)',
+  f_cClean:'การหยุดเพื่อเริ่มเครื่องและทำความสะอาด', f_cPower:'การใช้พลังงาน', f_cLabour:'เวลาผู้ปฏิบัติงานกับเครื่องพิมพ์', f_cReject:'งานพิมพ์ผิดและของเสีย',
+  f_lCapex:'ราคาเลเซอร์ UV ของ Cajo', f_lLife:'อายุการใช้งานเลเซอร์', f_lSla:'SLA ต่อปี', f_lCal:'การสอบเทียบกำลังและการดูแลเลนส์', h_lCal:'เช่น สอบเทียบหนึ่งครั้ง 1,000 ทุกห้าปี',
+  f_lSrcLife:'ชั่วโมงระหว่างการซ่อมบำรุงแหล่งกำเนิด', f_lSrcCost:'การซ่อมบำรุงแหล่งกำเนิด / คริสตัล', f_lAvail:'เวลาทำงานของเลเซอร์ (Uptime)', f_lClean:'การหยุดเพื่อทำความสะอาดเลนส์',
+  f_lPower:'การใช้พลังงานรวมระบบดูดควัน', f_lLabour:'เวลาผู้ปฏิบัติงานกับเลเซอร์', f_lReject:'งานพิมพ์ผิดและของเสีย', f_lCps:'ความเร็วในการมาร์ก',
+  h_lCps:'จากสเปกเลเซอร์สำหรับขนาดฟอนต์และวัสดุของคุณ',
+  f_wage:'ค่าแรงผู้ปฏิบัติงาน', f_tariff:'ค่าไฟฟ้า', f_rejCost:'ต้นทุนต่อชิ้นที่เสีย', f_co2:'CO₂e ต่อขยะริบบอน 1 กก.'
+}
+};
+</script>
+<script src="/js/vendor/chart.umd.js"></script>
+<script src="/js/vendor/html2pdf.bundle.min.js"></script>
+<script>
+/* Cajo UV laser ROI calculator – conference edition (EN / FI / TH, print, email PDF) */
+(function(){
+'use strict';
+const I18N=window.CAJO_I18N;
+const API=(window.CAJO_CONFIG&&window.CAJO_CONFIG.apiBase)||'/api';
+const RATE_FALLBACK={EUR:1,THB:38,USD:1.16,GBP:0.87,INR:100,AED:4.25};   // used only if live rates can't be fetched
+let RATES=Object.assign({},RATE_FALLBACK),rateInfo=null;
+let lang='en',cur='EUR',mode='simple',calc='upg',con='ribbon',creator='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function T(k,p){
+  let s=I18N[lang]&&I18N[lang][k];
+  if(s===undefined)s=I18N.en[k];
+  if(s===undefined)return k;
+  if(typeof s==='function')return s(p||{});
+  return p?s.replace(/\{(\w+)\}/g,(m,x)=>p[x]!==undefined?p[x]:m):s;
+}
+
+/* ---------- live exchange rates (ECB via /api/rates) ---------- */
+function applyRates(info){
+  if(!info||!info.rates)return;
+  const r={};for(const k of Object.keys(RATE_FALLBACK)){const x=+info.rates[k];r[k]=x>0?x:RATE_FALLBACK[k]}
+  RATES=r;rateInfo=info;showRates();
+}
+async function loadRates(){
+  try{const r=await fetch(API+'/rates',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+    applyRates(j);try{localStorage.setItem('cajoRates',JSON.stringify(j))}catch(e){}}catch(e){}
+}
+function rateText(){
+  const base=rateInfo&&rateInfo.date?T('ratesLive',{d:new Intl.DateTimeFormat(loc(),{dateStyle:'medium'}).format(new Date(rateInfo.date+'T12:00:00'))}):T('ratesFixed');
+  return cur==='EUR'?base:`1 EUR = ${fmtNum(RATES[cur],RATES[cur]<10?4:2)} ${cur} · ${base}`;
+}
+function showRates(){const n=document.getElementById('ratesNote');if(n&&I18N[lang])n.textContent=rateText()}
+
+/* ---------- password token ---------- */
+const TOKEN_KEY='cajoToken';
+function getToken(){try{const t=JSON.parse(localStorage.getItem(TOKEN_KEY)||'null');if(t&&t.token&&t.exp>Date.now())return t.token}catch(e){}return''}
+function setToken(t){try{localStorage.setItem(TOKEN_KEY,JSON.stringify({token:t.token,exp:t.exp}))}catch(e){}}
+function clearToken(){try{localStorage.removeItem(TOKEN_KEY)}catch(e){}}
+async function login(pw){
+  let r;try{r=await fetch(API+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})}catch(e){return'offline'}
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.ok&&j.token){setToken(j);return null}
+  return r.status===401?'wrong':(j.message||'HTTP '+r.status);
+}
+
+/* ---------- logo + flags ---------- */
+const LOGO='<svg xmlns="http://www.w3.org/2000/svg" viewBox="1114 27 139 50" role="img" aria-label="Cajo"><path class="lk" d="M 1211 59.4 L 1211 30.8 L 1202 30.8 L 1202 59.7 C 1202 66 1197.3 66.5 1193.8 66.5 L 1188.9 66.5 L 1190.7 73.9 C 1190.7 73.9 1193.1 73.9 1195.1 73.9 C 1206.4 73.9 1211 69.7 1211 59.4 Z"/><path class="lk" d="M 1241 59.9 C 1241 64.5 1238.4 67.2 1234 67.2 C 1229.6 67.2 1227 64.5 1227 59.9 L 1227 44.9 C 1227 40.3 1229.6 37.6 1234 37.6 C 1238.4 37.6 1241 40.3 1241 44.9 L 1241 59.9 M 1250 59.4 L 1250 45.2 C 1250 35.4 1244.3 30 1234 30 C 1223.6 30 1217.9 35.4 1217.9 45.2 L 1217.9 59.4 C 1217.9 69.2 1223.6 74.6 1234 74.6 C 1244.3 74.7 1250 69.3 1250 59.4"/><path class="lk" d="M 1148.8 41.7 C 1147.5 34.1 1142.1 30 1133 30 C 1122.6 30 1116.9 35.4 1116.9 45.2 L 1116.9 59.4 C 1116.9 69.2 1122.6 74.6 1133 74.6 C 1142 74.6 1147.5 70.5 1148.8 62.9 L 1139.6 62.9 C 1138.6 65.5 1136.3 67 1133.1 67 C 1128.7 67 1126.1 64.3 1126.1 59.7 L 1126.1 44.7 C 1126.1 40.1 1128.7 37.4 1133.1 37.4 C 1136.4 37.4 1138.7 38.9 1139.6 41.5 L 1148.8 41.5 L 1148.8 41.7 Z"/><path class="lk" d="M 1184.4 63 L 1176.1 30.8 L 1162.5 30.8 L 1154.2 63 L 1163.3 63 L 1168.8 40.7 L 1169.8 40.7 L 1175.3 63 L 1184.4 63 Z"/><path class="lg" d="M 1153.3 66.5 L 1151.3 73.9 L 1187.1 73.9 L 1185.3 66.5 L 1153.3 66.5 Z"/></svg>';
+const LOGO_FIXED=LOGO.replace(/class="lk"/g,'fill="#646567"').replace(/class="lg"/g,'fill="#58B25B"');
+const FLAGS={
+  en:'<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><clipPath id="ukS{u}"><path d="M0,0v30h60V0z"/></clipPath><clipPath id="ukT{u}"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#ukS{u})"><path d="M0,0v30h60V0z" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#ukT{u})" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  fi:'<svg viewBox="0 0 18 11" preserveAspectRatio="none" aria-hidden="true"><rect width="18" height="11" fill="#fff"/><rect x="5" width="3" height="11" fill="#002F6C"/><rect y="4" width="18" height="3" fill="#002F6C"/></svg>',
+  th:'<svg viewBox="0 0 9 6" preserveAspectRatio="none" aria-hidden="true"><rect width="9" height="6" fill="#A51931"/><rect y="1" width="9" height="4" fill="#F4F5F8"/><rect y="2" width="9" height="2" fill="#2D2A4A"/></svg>'
+};
+let fu=0,logoPng='';
+(function(){ // raster copy of the logo for the PDF renderer
+  const svg=LOGO_FIXED.replace('<svg ','<svg width="556" height="200" ');
+  const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=556;c.height=200;c.getContext('2d').drawImage(im,0,0,556,200);logoPng=c.toDataURL('image/png')}catch(e){}};
+  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+})();
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=LOGO);
+document.querySelectorAll('[data-flag]').forEach(e=>{e.innerHTML=FLAGS[e.dataset.flag].replace(/\{u\}/g,++fu)});
+
+/* ---------- inputs ---------- */
+const CNAME=()=>con==='ribbon'?'TTO':'CIJ';
+const GROUPS=[
+ {id:'line',t:()=>T('gLine')},
+ {id:'coder',t:()=>T(con==='ribbon'?'gCoderRibbon':'gCoderInk')},
+ {id:'laser',t:()=>T('gLaser'),cls:'lz'},
+ {id:'site',t:()=>T('gSite')}
+];
+// s: shown in Simple. con: only for that consumable. m: money (base EUR). h: has hint. u: unit key.
+const FIELDS=[
+ {g:'line',id:'ppm',u:'perMin',min:10,max:600,step:5,v:100,s:1},
+ {g:'line',id:'hrsWk',u:'hrs',min:8,max:168,step:1,v:168,s:1,h:1},
+ {g:'line',id:'wks',u:'weeks',min:20,max:52,step:1,v:52,s:1},
+ {g:'line',id:'run',u:'pct',min:30,max:100,step:1,v:100,h:1},
+ {g:'line',id:'lines',u:'lines',min:1,max:4,step:1,v:2,s:1},
+ {g:'line',id:'chars',u:'chars',min:4,max:40,step:1,v:16,s:1},
+ {g:'line',id:'dtCost',u:'perHr',m:1,min:0,max:2000,step:5,v:50,s:1,h:1},
+ {g:'line',id:'horizon',u:'years',min:1,max:10,step:1,v:5,s:1},
+
+ {g:'coder',id:'cCapex',u:'',m:1,min:0,max:40000,step:100,v:()=>con==='ribbon'?6000:12000,sNew:1},
+ {g:'coder',id:'cLife',u:'years',min:1,max:12,step:1,v:()=>calc==='new'?7:10},
+ {g:'coder',id:'markH',con:'ribbon',u:'mm',min:5,max:100,step:1,v:30,s:1},
+ {g:'coder',id:'gap',con:'ribbon',u:'mm',min:0,max:10,step:0.5,v:0},
+ {g:'coder',id:'ribLen',con:'ribbon',u:'m',min:200,max:1500,step:50,v:1100},
+ {g:'coder',id:'ribPrice',con:'ribbon',u:'perRoll',m:1,min:1,max:40,step:0.1,v:4.3,s:1,h:1},
+ {g:'coder',id:'ribChange',con:'ribbon',u:'min',min:0,max:15,step:0.5,v:2},
+ {g:'coder',id:'ribKg',con:'ribbon',u:'kg',min:0.1,max:2,step:0.05,v:0.5},
+ {g:'coder',id:'rHeads',con:'ribbon',u:'heads',min:0,max:6,step:1,v:1},
+ {g:'coder',id:'rHeadPrice',con:'ribbon',u:'',m:1,min:0,max:2000,step:10,v:500},
+ {g:'coder',id:'rService',con:'ribbon',u:'perYr',m:1,min:0,max:5000,step:1,v:58},
+ {g:'coder',id:'rWaste',con:'ribbon',u:'perYr',m:1,min:0,max:3000,step:10,v:500},
+ {g:'coder',id:'inkPrice',con:'ink',u:'perL',m:1,min:10,max:250,step:1,v:60,s:1},
+ {g:'coder',id:'charsPerL',con:'ink',u:'million',min:5,max:150,step:1,v:30,h:1},
+ {g:'coder',id:'muPrice',con:'ink',u:'perL',m:1,min:5,max:150,step:1,v:30},
+ {g:'coder',id:'muRate',con:'ink',u:'mlHr',min:0,max:30,step:0.5,v:8},
+ {g:'coder',id:'iService',con:'ink',u:'perYr',m:1,min:0,max:6000,step:10,v:800},
+ {g:'coder',id:'iWaste',con:'ink',u:'perYr',m:1,min:0,max:3000,step:10,v:200},
+ {g:'coder',id:'cAvail',u:'pct',min:90,max:100,step:0.05,v:98.5,s:1,h:1},
+ {g:'coder',id:'cClean',u:'minWk',min:0,max:300,step:5,v:15},
+ {g:'coder',id:'cPower',u:'kW',min:0.02,max:1,step:0.01,v:0.1},
+ {g:'coder',id:'cLabour',u:'hrsWk',min:0,max:20,step:0.5,v:1},
+ {g:'coder',id:'cReject',u:'pctPacks',min:0,max:1,step:0.005,v:0.02},
+
+ {g:'laser',id:'lCapex',u:'',m:1,min:0,max:100000,step:500,v:20000,s:1},
+ {g:'laser',id:'lLife',u:'years',min:5,max:15,step:1,v:10},
+ {g:'laser',id:'lSla',u:'perYr',m:1,min:0,max:10000,step:50,v:1200},
+ {g:'laser',id:'lCal',u:'perYr',m:1,min:0,max:3000,step:50,v:200,h:1},
+ {g:'laser',id:'lSrcLife',u:'hrs',min:10000,max:100000,step:1000,v:40000},
+ {g:'laser',id:'lSrcCost',u:'',m:1,min:0,max:20000,step:100,v:3500},
+ {g:'laser',id:'lAvail',u:'pct',min:98,max:100,step:0.01,v:99.95,s:1},
+ {g:'laser',id:'lClean',u:'minWk',min:0,max:60,step:1,v:5},
+ {g:'laser',id:'lPower',u:'kW',min:0.05,max:2,step:0.05,v:0.3},
+ {g:'laser',id:'lLabour',u:'hrsWk',min:0,max:5,step:0.1,v:0.1},
+ {g:'laser',id:'lReject',u:'pctPacks',min:0,max:0.5,step:0.001,v:0.005},
+ {g:'laser',id:'lCps',u:'cps',min:100,max:5000,step:50,v:1000,h:1},
+
+ {g:'site',id:'wage',u:'perHr',m:1,min:5,max:150,step:1,v:30},
+ {g:'site',id:'tariff',u:'perKwh',m:1,min:0.02,max:0.6,step:0.01,v:0.18},
+ {g:'site',id:'rejCost',u:'perPack',m:1,min:0,max:10,step:0.05,v:0.5},
+ {g:'site',id:'co2',u:'kg',min:0,max:10,step:0.5,v:6,con:'ribbon'}
+];
+function labelOf(f){
+  if(f.id==='cCapex')return T(calc==='new'?'f_cCapexNew':'f_cCapex',{c:CNAME()});
+  if(f.id==='cLife')return T(calc==='new'?'f_cLifeNew':'f_cLife');
+  return T('f_'+f.id);
+}
+function hintOf(f){
+  if(f.id==='cAvail')return T('h_cAvail')+(con==='ribbon'?T('h_cAvailR'):'');
+  return f.h?T('h_'+f.id):'';
+}
+const val=x=>typeof x==='function'?x():x;
+const V={};
+const decimals=s=>{const t=String(s);return t.includes('.')?t.split('.')[1].length:0};
+function nice(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const n=x/p;return(n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
+function rangeFor(f){
+  if(!f.m)return{min:f.min,max:f.max,step:f.step};
+  const r=RATES[cur];const step=cur==='EUR'?f.step:nice(f.step*r);
+  return{min:Math.round(f.min*r/step)*step,max:Math.round(f.max*r/step)*step,step};
+}
+const loc=()=>cur==='INR'&&lang==='en'?'en-IN':I18N[lang].locale;
+const fmtNum=(x,d=0)=>Number(x).toLocaleString(loc(),{maximumFractionDigits:d});
+const fmtFix=(x,d)=>Number(x).toLocaleString(loc(),{minimumFractionDigits:d,maximumFractionDigits:d});
+function money(x,compact){
+  const o={style:'currency',currency:cur,maximumFractionDigits:Math.abs(x)<100&&x!==0?2:0};
+  if(compact&&Math.abs(x)>=10000){o.notation='compact';o.maximumFractionDigits=1}
+  return new Intl.NumberFormat(loc(),o).format(x);
+}
+const symbol=()=>new Intl.NumberFormat('en',{style:'currency',currency:cur}).formatToParts(0).find(p=>p.type==='currency').value;
+const unitOf=f=>{const u=T('u_'+f.u);return f.m?(u?symbol()+' '+u:symbol()):u};
+function defOf(f){const v=val(f.v);if(!f.m)return v;const r=RATES[cur],st=rangeFor(f).step;const x=v*r;return x>=st?Math.round(x/st)*st:+x.toFixed(2)}
+function defaults(){FIELDS.forEach(f=>V[f.id]=defOf(f))}
+function visible(f){
+  if(f.con&&f.con!==con)return false;
+  if(mode==='detailed')return true;
+  return !!f.s||(f.sNew&&calc==='new');
+}
+
+const openState={line:true,coder:true,laser:true,site:false};
+function build(){
+  const box=$('inputs');box.innerHTML='';
+  GROUPS.forEach(g=>{
+    const fs=FIELDS.filter(f=>f.g===g.id&&visible(f));
+    if(!fs.length)return;
+    const d=document.createElement('details');d.className='g-'+g.id;
+    d.open=mode==='simple'?true:openState[g.id];
+    d.innerHTML=`<summary class="ghead ${g.cls||''}"><h2>${esc(g.t())}</h2><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></summary><div class="fields"></div>`;
+    d.querySelector('summary').addEventListener('click',e=>{if(mode==='simple')e.preventDefault()});
+    d.addEventListener('toggle',()=>{if(mode==='detailed')openState[g.id]=d.open});
+    const fl=d.querySelector('.fields');
+    if(g.id==='coder'){
+      const w=document.createElement('div');w.className='conpick';
+      w.innerHTML=`<span class="ctl-label">${esc(T('conLabel'))}</span><span class="seg" role="group"><button type="button" data-con="ribbon" aria-pressed="${con==='ribbon'}">${esc(T('conRibbon'))}</button><button type="button" data-con="ink" aria-pressed="${con==='ink'}">${esc(T('conInk'))}</button></span>`;
+      w.querySelectorAll('[data-con]').forEach(bt=>bt.addEventListener('click',()=>setCon(bt.dataset.con)));
+      fl.appendChild(w);
+    }
+    fs.forEach(f=>{
+      const r=rangeFor(f);const dec=decimals(r.step);
+      const el=document.createElement('div');el.className='field';
+      const hint=hintOf(f),lab=labelOf(f);
+      el.innerHTML=`<div class="frow"><label for="r_${f.id}">${esc(lab)}</label><span class="num"><input type="number" aria-label="${esc(lab)}" step="${r.step}" min="0"><span>${esc(unitOf(f))}</span></span></div><input type="range" id="r_${f.id}" min="${r.min}" max="${r.max}" step="${r.step}">${hint?`<div class="hint">${esc(hint)}</div>`:''}`;
+      const rg=el.querySelector('input[type=range]'),nm=el.querySelector('input[type=number]');
+      const show=v=>+(+v).toFixed(Math.max(dec,f.m&&v<100?2:dec));
+      const set=(v,from)=>{v=Math.max(0,+v||0);V[f.id]=v;if(v>+rg.max)rg.max=v;if(from!=='r')rg.value=v;if(from!=='n')nm.value=show(v);calc_()};
+      rg.addEventListener('input',()=>set(+rg.value,'r'));
+      nm.addEventListener('change',()=>set(+nm.value,'n'));
+      if(V[f.id]>+rg.max)rg.max=V[f.id];
+      rg.value=V[f.id];nm.value=show(V[f.id]);
+      fl.appendChild(el);
+    });
+    box.appendChild(d);
+  });
+  $('app').classList.toggle('simple',mode==='simple');
+  $('title').textContent=T('title',{c:CNAME()});
+  $('thC').textContent=CNAME();$('thC2').textContent=CNAME();
+}
+
+/* ---------- model (unchanged maths) ---------- */
+function model(){
+  const opHrs=V.hrsWk*V.wks, runHrs=opHrs*V.run/100;
+  const packs=V.ppm*60*runHrs, cpp=V.lines*V.chars;
+  let cons=0,cons2=0,rolls=0,inkL=0,muL=0,service,waste,changeHrs=0;
+  if(con==='ribbon'){
+    rolls=packs*(V.markH+V.gap)/(V.ribLen*1000);
+    cons=rolls*V.ribPrice;
+    changeHrs=rolls*V.ribChange/60;
+    service=V.rService+V.rHeads*V.rHeadPrice; waste=V.rWaste;
+  }else{
+    inkL=V.charsPerL>0?packs*cpp/(V.charsPerL*1e6):0; muL=opHrs*V.muRate/1000;
+    cons=inkL*V.inkPrice; cons2=muL*V.muPrice; service=V.iService; waste=V.iWaste;
+  }
+  const dtC=opHrs*(1-V.cAvail/100)+V.cClean*V.wks/60+changeHrs;
+  const dtL=opHrs*(1-V.lAvail/100)+V.lClean*V.wks/60;
+  const srcAnnual=V.lSrcLife>0?opHrs/V.lSrcLife*V.lSrcCost:0;
+  const rows=[
+    [con==='ribbon'?'rowRibbon':'rowInk',cons,0],
+    ...(con==='ink'?[['rowMu',cons2,0]]:[]),
+    [con==='ribbon'?'rowSvcR':'rowSvcI',service,0],
+    ['rowLsla',0,V.lSla+V.lCal],
+    ['rowSrc',0,srcAnnual],
+    ['rowDt',dtC*V.dtCost,dtL*V.dtCost],
+    ['rowWaste',waste,0],
+    ['rowElec',V.cPower*opHrs*V.tariff,V.lPower*opHrs*V.tariff],
+    ['rowOp',V.cLabour*V.wks*V.wage,V.lLabour*V.wks*V.wage],
+    ['rowRej',packs*V.cReject/100*V.rejCost,packs*V.lReject/100*V.rejCost]
+  ];
+  const cOp=rows.reduce((a,r)=>a+r[1],0), lOp=rows.reduce((a,r)=>a+r[2],0), lOpEx=lOp-srcAnnual;
+  const cInit=calc==='new'?V.cCapex:0;
+  const H=V.horizon,M=H*12,sC=[],sL=[];let pay=null;
+  for(let m=0;m<=M;m++){
+    const repC=m>0&&V.cLife>0?Math.floor((m-1)/(V.cLife*12)):0;
+    const repL=m>0&&V.lLife>0?Math.floor((m-1)/(V.lLife*12)):0;
+    const src=V.lSrcLife>0?Math.floor(opHrs*m/12/V.lSrcLife):0;
+    const a=cInit+cOp*m/12+V.cCapex*repC, b=V.lCapex+lOpEx*m/12+V.lSrcCost*src+V.lCapex*repL;
+    sC.push(a);sL.push(b);if(pay===null&&b<=a)pay=m;
+  }
+  const incr=V.lCapex-cInit, save=cOp-lOp, net=sC[M]-sL[M], reqCps=cpp*V.ppm/60;
+  return{opHrs,packs,cpp,rolls,inkL,muL,dtC,dtL,rows,cOp,lOp,cInit,incr,save,net,sC,sL,pay,H,M,reqCps,util:V.lCps>0?reqCps/V.lCps:9,plastic:rolls*V.ribKg};
+}
+
+/* ---------- derived text shared by screen and report ---------- */
+const payText=m=>m===null?T('payNone'):m===0?T('payDay1'):m<24?T('months',{m}):T('years',{y:fmtFix(m/12,1)});
+function sayText(r){const C=CNAME();return r.pay===null?T('sayNo',{c:C,h:r.H}):r.pay===0?T('sayDay1'):T('saySave',{x:money(r.save,true)})}
+function formulaText(r){return r.incr>0&&r.save>0?T('formula',{a:money(r.incr),b:money(r.save),y:fmtFix(r.incr/r.save,2)}):''}
+function roiOf(r){return r.incr>0?r.net/r.incr*100:null}
+function roiText(r){const roi=roiOf(r);return roi===null?(r.net>0?T('noExtra'):'–'):Math.round(roi)+'%'}
+function alertsOf(r){
+  const C=CNAME(),A=[];
+  if(r.util>1)A.push(['bad',T('aSlowT'),T('aSlow',{r:fmtNum(r.reqCps),l:fmtNum(V.lCps)})]);
+  else if(r.util>0.8)A.push(['warn',T('aCloseT'),T('aClose',{p:Math.round(r.util*100)})]);
+  if(r.save<=0)A.push(['bad',T('aNoRoiT'),T('aNoRoi',{x:money(-r.save),c:C})]);
+  else if(r.pay===null)A.push(['bad',T('aNoRoiHT',{h:r.H}),T('aNoRoiH',{s:money(r.save),i:money(r.incr),y:fmtFix(r.incr/r.save,1)})]);
+  else if(r.pay>V.lLife*12)A.push(['warn',T('aLifeT'),T('aLife')]);
+  else{const top=r.rows.map(x=>[x[0],x[1]-x[2]]).sort((a,b)=>b[1]-a[1])[0];A.push(['good',T('aGoodT'),T('aGood',{t:T(top[0]).toLocaleLowerCase(loc()),x:money(top[1],true)})])}
+  return A;
+}
+function ecoOf(r){
+  if(con==='ribbon')return[[fmtNum(r.rolls),T('ecoRolls')],[fmtNum(r.plastic)+' kg',T('ecoPlastic')],[fmtNum(r.plastic*V.co2/1000,1)+' t',T('ecoCo2',{t:fmtNum(r.plastic*r.H*V.co2/1000,1),h:r.H})]];
+  return[[fmtNum(r.inkL,1)+' L',T('ecoInk')],[fmtNum(r.muL,1)+' L',T('ecoSolv')],[fmtNum(r.dtC-r.dtL)+' '+T('hrs'),T('ecoStops')]];
+}
+function factsOf(r){const C=CNAME();return[
+  [T('fHours'),fmtNum(r.opHrs)],[T('fPacks'),fmtNum(r.packs)],
+  [T('fCStops',{c:C}),fmtNum(r.dtC)+' '+T('hrsYr')],[T('fLStops'),fmtNum(r.dtL,1)+' '+T('hrsYr')],
+  [T('fCPer',{c:C}),money(r.packs?r.cOp/r.packs*1000:0)],[T('fLPer'),money(r.packs?r.lOp/r.packs*1000:0)]]}
+
+/* ---------- render ---------- */
+let chart=null,last=null;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function calc_(){
+  if(!FIELDS.every(f=>V[f.id]!==undefined))return;
+  const r=model();last=r;
+  $('payback').textContent=payText(r.pay);$('payback').className='big'+(r.pay===null?' bad':'');
+  $('mbPay').textContent=payText(r.pay);
+  $('say').textContent=sayText(r);
+  $('formula').textContent=formulaText(r);
+  const col=(el,x)=>{el.style.color=x>0?'var(--brandText)':x<0?'var(--bad)':''};
+  $('kSave').textContent=money(r.save,true);col($('kSave'),r.save);
+  $('kNet').textContent=money(r.net,true);col($('kNet'),r.net);
+  $('kNetLab').textContent=T('netOver',{n:r.H});
+  const roi=roiOf(r);
+  $('kRoi').textContent=roiText(r);col($('kRoi'),roi===null?r.net:roi);
+  $('kRoiLab').textContent=r.incr>0?T('roiOn',{x:money(r.incr,true)}):T('roi');
+  $('alerts').innerHTML=alertsOf(r).map(a=>`<div class="alert ${a[0]}" role="${a[0]==='good'?'status':'alert'}"><b>${esc(a[1])}</b>${esc(a[2])}</div>`).join('');
+  $('eco').innerHTML=ecoOf(r).map(e=>`<div><b>${esc(e[0])}</b><span>${esc(e[1])}</span></div>`).join('');
+  if(mode==='detailed'){
+    const mt=$('meter');mt.className='meter'+(r.util>1?' bad':r.util>0.8?' warn':'');
+    $('meterFill').style.width=Math.min(100,r.util*100)+'%';
+    $('meterTxt').textContent=T('meter',{r:fmtNum(r.reqCps),l:fmtNum(V.lCps)});$('meterPct').textContent=Math.round(r.util*100)+'%';
+    $('tbody').innerHTML=r.rows.map(x=>{const d=x[1]-x[2];return`<tr><td>${esc(T(x[0]))}</td><td>${x[1]?money(x[1]):'–'}</td><td>${x[2]?money(x[2]):'–'}</td><td class="${d>0?'pos':d<0?'neg':''}">${d===0?'–':money(d)}</td></tr>`}).join('');
+    $('tC').textContent=money(r.cOp);$('tL').textContent=money(r.lOp);$('tS').textContent=money(r.save);$('tS').className=r.save>0?'pos':'neg';
+    let y='';for(let i=1;i<=r.H;i++){const a=r.sC[i*12],b=r.sL[i*12],d=a-b;y+=`<tr><td>${esc(T('yearN',{n:i}))}</td><td>${money(a)}</td><td>${money(b)}</td><td class="${d>0?'pos':'neg'}">${money(d)}</td></tr>`}
+    $('ybody').innerHTML=y;
+    $('facts').innerHTML=factsOf(r).map(f=>`<span>${esc(f[0])}: <b>${esc(f[1])}</b></span>`).join('');
+  }
+  drawChart(r);showRates();
+}
+function chartConfig(r,c){
+  const C=CNAME();
+  const data={labels:r.sC.map((_,m)=>m),datasets:[
+    {label:C,data:r.sC,borderColor:c.g,backgroundColor:c.g,borderWidth:2.5,pointRadius:0},
+    {label:T('laserName'),data:r.sL,borderColor:c.b,backgroundColor:c.b,borderWidth:3,pointRadius:0},
+    {label:'Payback',data:r.sC.map((_,m)=>m===r.pay?r.sL[m]:null),borderColor:c.bt,backgroundColor:c.bt,pointRadius:6,showLine:false}]};
+  const options={responsive:!c.fixed,maintainAspectRatio:false,animation:false,devicePixelRatio:c.fixed?2:undefined,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:c.t,boxWidth:12,filter:i=>i.text!=='Payback'}},
+      tooltip:{filter:i=>i.raw!==null,callbacks:{title:x=>{const m=+x[0].label;return m<12?T('chMonth',{m}):T('chYM',{y:Math.floor(m/12),m:m%12})},label:k=>`${k.dataset.label}: ${money(k.raw)}`}}},
+    scales:{x:{ticks:{color:c.t,autoSkip:false,maxRotation:0,callback:(v,i)=>i%12===0?(i===0?T('today'):T('yrShort',{n:i/12})):''},grid:{color:k=>k.index%12===0?c.gr:'transparent'}},
+      y:{ticks:{color:c.t,callback:v=>money(v,true)},grid:{color:c.gr}}}};
+  return{type:'line',data,options};
+}
+function drawChart(r){
+  if(typeof Chart==='undefined'){document.querySelector('.chartbox').innerHTML=`<p class="hint">${esc(T('chartFail'))}</p>`;return}
+  const cfg=chartConfig(r,{g:css('--grey'),b:css('--brand'),t:css('--muted'),gr:css('--line'),bt:css('--brandText')});
+  if(chart){chart.data=cfg.data;chart.options=cfg.options;chart.update()}else chart=new Chart($('chart'),cfg);
+}
+function chartImage(r){
+  if(typeof Chart==='undefined')return '';
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-9000px;top:0;width:700px;height:260px';
+  const cv=document.createElement('canvas');cv.width=700;cv.height=260;cv.style.cssText='width:700px;height:260px';box.appendChild(cv);document.body.appendChild(box);
+  const ch=new Chart(cv,chartConfig(r,{g:'#636466',b:'#50BA5A',t:'#636466',gr:'#DADEDC',bt:'#2E8B39',fixed:true}));
+  const url=cv.toDataURL('image/png');ch.destroy();box.remove();return url;
+}
+
+/* ---------- language ---------- */
+function applyLang(l){
+  lang=l;document.documentElement.lang=l;
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=T(e.dataset.i18n));
+  document.querySelectorAll('.mini-flags [data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===l));
+  if(chart){chart.destroy();chart=null}
+  build();calc_();
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll('[data-mode]').forEach(bt=>bt.addEventListener('click',()=>{mode=bt.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-selected',x===bt));build();calc_()}));
+document.querySelectorAll('[data-calc]').forEach(bt=>bt.addEventListener('click',()=>{const was=calc;calc=bt.dataset.calc;
+  document.querySelectorAll('[data-calc]').forEach(x=>x.setAttribute('aria-selected',x===bt));
+  if(was!==calc){V.cLife=defOf(FIELDS.find(x=>x.id==='cLife'))}build();calc_()}));
+function setCon(c){
+  if(c===con)return;con=c;
+  V.cCapex=defOf(FIELDS.find(x=>x.id==='cCapex'));
+  V.cPower=con==='ink'?0.15:defOf(FIELDS.find(x=>x.id==='cPower'));
+  build();calc_();
+  const b=document.querySelector(`[data-con="${c}"]`);if(b)b.focus();
+}
+$('currency').addEventListener('change',e=>{const old=cur;cur=e.target.value;const k=RATES[cur]/RATES[old];
+  FIELDS.filter(f=>f.m).forEach(f=>{const st=rangeFor(f).step,v=V[f.id]*k;V[f.id]=v>=st?Math.round(v/st)*st:+v.toFixed(2)});build();calc_()});
+$('reset').addEventListener('click',()=>{defaults();build();calc_()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(chart){chart.destroy();chart=null}calc_()});
+document.querySelectorAll('.mini-flags [data-lang]').forEach(b=>b.addEventListener('click',()=>applyLang(b.dataset.lang)));
+
+/* ---------- splash ---------- */
+const spIn=$('creator');
+const PW_MSG={empty:'Please enter the password · Anna salasana · กรุณากรอกรหัสผ่าน',wrong:'Wrong password · Väärä salasana · รหัสผ่านไม่ถูกต้อง',
+  offline:'Cannot reach the server – check the internet connection · Palvelimeen ei saada yhteyttä · ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้'};
+function pwError(m){$('pwErr').textContent=PW_MSG[m]||m;$('pwErr').hidden=false;$('pw').classList.add('err');$('pw').focus()}
+function showSplash(keepName){
+  $('pwWrap').hidden=!!getToken();$('pw').value='';$('pwErr').hidden=true;
+  if(!keepName)spIn.value='';
+  $('app').hidden=true;$('mobilebar').hidden=true;$('splash').hidden=false;
+  ($('pwWrap').hidden?spIn:$('pw')).focus();
+}
+function lockForPassword(){clearToken();toast(T('sessionExpired'),'warn');showSplash(true)}
+$('pw').addEventListener('input',()=>{$('pwErr').hidden=true;$('pw').classList.remove('err')});
+document.querySelectorAll('.flagbtn').forEach(b=>b.addEventListener('click',async()=>{
+  const n=spIn.value.trim();
+  if(!getToken()){
+    const pw=$('pw').value;$('pwWrap').hidden=false;
+    if(!pw)return pwError('empty');
+    document.querySelectorAll('.flagbtn').forEach(x=>x.disabled=true);
+    const err=await login(pw);
+    document.querySelectorAll('.flagbtn').forEach(x=>x.disabled=false);
+    if(err)return pwError(err);
+    $('pw').value='';$('pwWrap').hidden=true;flush();
+  }
+  if(!n){$('spErr').hidden=false;spIn.classList.add('err');spIn.focus();return}
+  creator=n;$('whoName').textContent=n;
+  $('splash').hidden=true;$('app').hidden=false;$('mobilebar').hidden=false;
+  applyLang(b.dataset.lang);window.scrollTo(0,0);
+}));
+spIn.addEventListener('input',()=>{$('spErr').hidden=true;spIn.classList.remove('err')});
+$('spForm').addEventListener('submit',e=>e.preventDefault());
+$('whoBtn').addEventListener('click',()=>{   // new person at the stand: back to the start page, fresh values
+  cur='EUR';$('currency').value='EUR';mode='simple';calc='upg';con='ribbon';
+  document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-selected',x.dataset.mode==='simple'));
+  document.querySelectorAll('[data-calc]').forEach(x=>x.setAttribute('aria-selected',x.dataset.calc==='upg'));
+  defaults();clearForm();showSplash(false);
+});
+
+/* ---------- timestamp + reference ---------- */
+function stamp(){
+  const d=new Date();
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+  const display=new Intl.DateTimeFormat(loc(),{dateStyle:'long',timeStyle:'medium'}).format(d)+(tz?' ('+tz+')':'');
+  const p=n=>String(n).padStart(2,'0');
+  const rnd=Math.random().toString(16).slice(2,6).toUpperCase();
+  const ref=`CAJO-ROI-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${rnd}`;
+  return{iso:d.toISOString(),display,tz,ref};
+}
+
+/* ---------- report (used for both print and PDF) ---------- */
+function buildReport(cust,st){
+  const r=model(),C=CNAME();
+  const kv=rows=>`<table><tbody>${rows.map(x=>`<tr><td>${esc(x[0])}</td><td><b>${esc(x[1])}</b></td></tr>`).join('')}</tbody></table>`;
+  const alerts=alertsOf(r).map(a=>`<div class="ra ${a[0]}"><b>${esc(a[1])}</b>${esc(a[2])}</div>`).join('');
+  const img=chartImage(r);
+  const runRows=r.rows.map(x=>{const d=x[1]-x[2];return`<tr><td>${esc(T(x[0]))}</td><td>${x[1]?money(x[1]):'–'}</td><td>${x[2]?money(x[2]):'–'}</td><td class="${d>0?'pos':d<0?'neg':''}">${d===0?'–':money(d)}</td></tr>`}).join('');
+  let yr='';for(let i=1;i<=r.H;i++){const a=r.sC[i*12],b=r.sL[i*12],d=a-b;yr+=`<tr><td>${esc(T('yearN',{n:i}))}</td><td>${money(a)}</td><td>${money(b)}</td><td class="${d>0?'pos':'neg'}">${money(d)}</td></tr>`}
+  const inp=GROUPS.map(g=>{
+    const fs=FIELDS.filter(f=>f.g===g.id&&(!f.con||f.con===con));
+    return `<tr class="grp"><td colspan="2">${esc(g.t())}</td></tr>`+fs.map(f=>{const dec=Math.max(decimals(rangeFor(f).step),f.m&&V[f.id]<100?2:0);
+      return`<tr><td>${esc(labelOf(f))}</td><td>${esc(fmtNum(V[f.id],dec))} ${esc(unitOf(f))}</td></tr>`}).join('');
+  });
+  const flat=inp.join('').split('</tr>').filter(Boolean).map(x=>x+'</tr>');
+  const half=Math.ceil(flat.length/2);
+  const kpCls=x=>x<0?' class="neg"':'';
+  const roi=roiOf(r);
+  return `<div class="rep rpage ${lang}">
+  <div class="rep-top">
+    <div><h1>${esc(T('rTitle'))}</h1>
+      <div class="meta">${esc(T('rDate'))}: <b>${esc(st.display)}</b><br>${esc(T('rRef'))}: <b>${esc(st.ref)}</b><br>${esc(T('preparedBy'))}: <b>${esc(creator)}</b></div></div>
+    <div class="logo">${logoPng?`<img src="${logoPng}" alt="Cajo" style="width:110px;height:auto">`:LOGO_FIXED}</div>
+  </div>
+  <div class="kv avoid">
+    <div><h2>${esc(T('rCustomer'))}</h2>${kv([[T('fiName'),cust.name],[T('fiCompany'),cust.company],[T('fiEmail'),cust.email],[T('fiMobile'),cust.mobile],[T('fiRef'),cust.projectRef]])}</div>
+    <div><h2>${esc(T('rSettings'))}</h2>${kv([[T('rCalcType'),T(calc)],[T('rPrinter'),T(con==='ribbon'?'conRibbon':'conInk')],[T('rCurrency'),cur],...(cur==='EUR'?[]:[[T('rRate'),rateText()]]),[T('rLang'),I18N[lang].langName],[T('f_horizon'),r.H+' '+T('u_years')]])}</div>
+  </div>
+  <h2 class="g">${esc(T('rResults'))}</h2>
+  <div class="kp avoid">
+    <div><b${r.pay===null?' class="neg"':''}>${esc(payText(r.pay))}</b><span>${esc(T('payback'))}</span></div>
+    <div><b${kpCls(r.save)}>${esc(money(r.save))}</b><span>${esc(T('savedYr'))}</span></div>
+    <div><b${kpCls(r.net)}>${esc(money(r.net))}</b><span>${esc(T('netOver',{n:r.H}))}</span></div>
+    <div><b${kpCls(roi===null?r.net:roi)}>${esc(roiText(r))}</b><span>${esc(r.incr>0?T('roiOn',{x:money(r.incr)}):T('roi'))}</span></div>
+  </div>
+  <div class="avoid"><b>${esc(sayText(r))}</b> ${esc(formulaText(r))}</div>
+  <div class="avoid">${alerts}</div>
+  ${img?`<div class="avoid"><h2>${esc(T('cum'))}</h2><img class="chart" src="${img}" alt=""></div>`:''}
+  <div class="avoid"><h2>${esc(T('eco'))}</h2>${kv(ecoOf(r).map(e=>[e[1],e[0]]))}</div>
+</div><div class="rep rpage pb ${lang}">
+  <h2 class="g">${esc(T('rCalc'))}</h2>
+  <div class="avoid"><h2>${esc(T('runCost'))}</h2><table><thead><tr><th>${esc(T('costComp'))}</th><th>${C}</th><th>Cajo UV</th><th>${esc(T('saving'))}</th></tr></thead><tbody>${runRows}</tbody>
+    <tfoot><tr><td>${esc(T('totalYr'))}</td><td>${money(r.cOp)}</td><td>${money(r.lOp)}</td><td class="${r.save>0?'pos':'neg'}">${money(r.save)}</td></tr></tfoot></table></div>
+  <div class="two">
+    <div class="avoid"><h2>${esc(T('cumYear'))}</h2><table><thead><tr><th>${esc(T('year'))}</th><th>${C}</th><th>Cajo UV</th><th>${esc(T('cumSaving'))}</th></tr></thead><tbody>${yr}</tbody></table></div>
+    <div class="avoid"><h2>${esc(T('rSpeed'))}</h2>${kv([[T('meter',{r:fmtNum(r.reqCps),l:fmtNum(V.lCps)}),Math.round(r.util*100)+'%'],...factsOf(r)])}</div>
+  </div>
+</div><div class="rep rpage pb ${lang}">
+  <h2 class="g">${esc(T('rInputs'))}</h2>
+  <div class="two"><table><tbody>${flat.slice(0,half).join('')}</tbody></table><table><tbody>${flat.slice(half).join('')}</tbody></table></div>
+  <p class="fine">${esc(T('note'))}</p>
+  <div class="rfoot"><span>${esc(T('footer'))} · ${esc(st.ref)}</span><span>${esc(st.display)}</span></div>
+</div>`;
+}
+
+async function makePdf(html,ref){
+  const stage=$('pdfStage');stage.innerHTML=html;
+  await Promise.all([...stage.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):null));
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  try{
+    const opt={margin:[10,10,10,10],filename:ref+'.pdf',image:{type:'jpeg',quality:0.88},
+      html2canvas:{scale:1.7,backgroundColor:'#ffffff',logging:false},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},pagebreak:{mode:['avoid-all']}};
+    const pages=[...stage.querySelectorAll('.rpage')];
+    let w=html2pdf().set(opt).from(pages[0]).toPdf();
+    for(const pg of pages.slice(1))w=w.get('pdf').then(pdf=>pdf.addPage()).from(pg).toContainer().toCanvas().toPdf();
+    const dataUri=await w.outputPdf('datauristring');
+    return dataUri.slice(dataUri.indexOf('base64,')+7);
+  }finally{stage.innerHTML=''}
+}
+
+/* ---------- sending + offline outbox ---------- */
+const OUTBOX='cajoRoiOutbox2';     // entries: {ep:'/send'|'/save', body}
+function readBox(){try{return JSON.parse(localStorage.getItem(OUTBOX)||'[]')}catch(e){return[]}}
+function writeBox(b){try{localStorage.setItem(OUTBOX,JSON.stringify(b));return true}catch(e){return false}}
+function showBox(){const n=readBox().length;$('outbox').hidden=!n;$('outbox').textContent=n?T('outbox',{n}):''}
+async function post(ep,body){
+  const res=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify(body)});
+  let j={};try{j=await res.json()}catch(e){}
+  if(res.ok)return{ok:true,data:j};
+  return{ok:false,status:res.status,auth:res.status===401,retry:res.status>=500||res.status===429||res.status===408,msg:j.message||('HTTP '+res.status)};
+}
+function enqueue(ep,body){const b=readBox();b.push({ep,body});const ok=writeBox(b);showBox();return ok}
+async function send(ep,body){            // 'sent' | 'queued' | 'auth' | {error}
+  try{const r=await post(ep,body);if(r.ok)return'sent';
+    if(r.auth){if(!enqueue(ep,body))return{error:r.msg};lockForPassword();return'auth'}
+    if(!r.retry)return{error:r.msg}}catch(e){/* network down */}
+  return enqueue(ep,body)?'queued':{error:'offline and no space to queue'};
+}
+let flushing=false;
+async function flush(){
+  if(flushing||!getToken())return;const b=readBox();if(!b.length)return;flushing=true;
+  const keep=[];let stop=false;
+  for(const it of b){
+    if(stop){keep.push(it);continue}
+    try{const r=await post(it.ep,it.body);if(!r.ok&&(r.retry||r.auth))keep.push(it);if(r.auth){stop=true;clearToken()}}catch(e){keep.push(it);stop=true}
+  }
+  const now=readBox();writeBox(keep.concat(now.slice(b.length)));showBox();flushing=false;
+}
+window.addEventListener('online',flush);setInterval(flush,60000);setTimeout(flush,3000);
+
+function payload(action,cust,st,pdf){
+  const r=model();
+  return{action,lang,recordRef:st.ref,clientIso:st.iso,clientDisplay:st.display,timeZone:st.tz,preparedBy:creator,customer:cust,
+    settings:{calc,con,currency:cur,mode,rate:RATES[cur],rateSource:rateInfo?rateInfo.source+' '+rateInfo.date:'built-in'},inputs:Object.assign({},V),
+    results:{paybackMonths:r.pay,paybackText:payText(r.pay),savingPerYear:Math.round(r.save),netSaving:Math.round(r.net),horizonYears:r.H,roiPct:roiOf(r)===null?null:Math.round(roiOf(r)),extraInvestment:Math.round(r.incr)},
+    ...(pdf?{pdfBase64:pdf,pdfName:st.ref+'.pdf'}:{})};
+}
+
+/* ---------- toast ---------- */
+let tt;function toast(msg,kind){const t=$('toast');t.textContent=msg;t.className=kind||'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,7000)}
+
+/* ---------- dialog ---------- */
+const dlg=$('dlg'),form=$('dlgForm');let dlgMode='email',busy=false;
+const PRINT_ICON=$('printBtn').querySelector('svg').outerHTML,MAIL_ICON=$('emailBtn').querySelector('svg').outerHTML,SAVE_ICON=$('saveBtn').querySelector('svg').outerHTML;
+const FF=[['cName','name'],['cCompany','company'],['cEmail','email'],['cMobile','mobile'],['cRef','projectRef']];
+function openDlg(m){
+  dlgMode=m;$('dlgTitle').textContent=T({print:'mPrintT',email:'mEmailT',save:'mSaveT'}[m]);
+  $('dlgIcon').innerHTML={print:PRINT_ICON,email:MAIL_ICON,save:SAVE_ICON}[m];
+  $('dlgGo').textContent=T({print:'doPrint',email:'doEmail',save:'doSave'}[m]);
+  $('dlgStatus').textContent='';
+  FF.forEach(([id])=>{$(id).removeAttribute('aria-invalid');$(id+'_e').textContent=''});
+  dlg.showModal();$('cName').focus();
+}
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function validate(){
+  let ok=true,first=null;const c={};
+  FF.forEach(([id,k])=>{
+    const el=$(id),v=el.value.trim();c[k]=v;let err='';
+    if(!v)err=T('errReq');
+    else if(k==='email'&&!EMAIL_RE.test(v))err=T('errEmail');
+    else if(k==='mobile'){const dg=v.replace(/\D/g,'');if(!/^[+\d\s().-]+$/.test(v)||dg.length<7||dg.length>15)err=T('errMobile')}
+    $(id+'_e').textContent=err;
+    if(err){el.setAttribute('aria-invalid','true');ok=false;first=first||el}else el.removeAttribute('aria-invalid');
+  });
+  if(first)first.focus();
+  return ok?c:null;
+}
+FF.forEach(([id])=>$(id).addEventListener('input',()=>{$(id).removeAttribute('aria-invalid');$(id+'_e').textContent=''}));
+$('dlgCancel').addEventListener('click',()=>{if(!busy)dlg.close()});
+dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+function setBusy(b,msg){busy=b;$('dlgGo').disabled=b;$('dlgCancel').disabled=b;$('dlgStatus').textContent=msg||''}
+function clearForm(){FF.forEach(([id])=>$(id).value='')}
+
+form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const cust=validate();if(!cust)return;
+  const st=stamp();
+  if(dlgMode==='save'){
+    setBusy(true,T('stSaving'));
+    const res=await send('/save',payload('save',cust,st,null));
+    setBusy(false);
+    if(res==='sent'||res==='queued'||res==='auth'){dlg.close();showSaved(st.ref,res==='sent'?T('savedMsg',{r:st.ref}):res==='queued'?T('stSaveQueued',{r:st.ref}):T('sessionExpired'))}
+    else $('dlgStatus').textContent=T('stFail',{m:res.error});
+    return;
+  }
+  const html=buildReport(cust,st);
+  if(dlgMode==='print'){
+    dlg.close();
+    $('printArea').innerHTML=html;
+    await new Promise(r=>setTimeout(r,80));
+    try{window.print()}catch(err){}
+    clearForm();
+    // record copy for Cajo (in the background)
+    try{
+      const pdf=await makePdf(html,st.ref);
+      const res=await send('/send',payload('print',cust,st,pdf));
+      if(res==='sent')toast(T('stPrintCopy'),'good');else if(res==='queued')toast(T('stQueued'),'warn');else if(res!=='auth')toast(T('stFail',{m:res.error}),'bad');
+    }catch(err){toast(T('stFail',{m:err.message||err}),'bad')}
+    return;
+  }
+  try{
+    setBusy(true,T('stPdf'));
+    const pdf=await makePdf(html,st.ref);
+    setBusy(true,T('stSending'));
+    const res=await send('/send',payload('email',cust,st,pdf));
+    setBusy(false);
+    if(res==='sent'){dlg.close();clearForm();toast(T('stSent',{e:cust.email}),'good')}
+    else if(res==='queued'){dlg.close();clearForm();toast(T('stQueued'),'warn')}
+    else if(res==='auth'){dlg.close();clearForm()}
+    else $('dlgStatus').textContent=T('stFail',{m:res.error});
+  }catch(err){setBusy(false);$('dlgStatus').textContent=T('stFail',{m:err.message||err})}
+});
+/* ---------- saved confirmation ---------- */
+function showSaved(ref,msg){
+  $('doneRef').textContent=ref;$('doneMsg').textContent=msg;$('doneStatus').textContent='';
+  if(!$('app').hidden)$('dlgDone').showModal();else toast(ref+' – '+msg,'warn');
+}
+$('doneClose').addEventListener('click',()=>$('dlgDone').close());
+$('doneCopy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('doneRef').textContent);$('doneStatus').textContent=T('copied')}
+  catch(e){const r=document.createRange();r.selectNodeContents($('doneRef'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}
+});
+
+/* ---------- open a saved calculation ---------- */
+const dlgO=$('dlgOpen');let opening=false;
+$('openBtn').addEventListener('click',()=>{['oRef','oEmail'].forEach(id=>{$(id).removeAttribute('aria-invalid');$(id+'_e').textContent=''});
+  $('openStatus').textContent='';dlgO.showModal();$('oRef').focus()});
+$('openCancel').addEventListener('click',()=>{if(!opening)dlgO.close()});
+function restore(d){
+  const s=d.settings||{},inp=d.inputs||{};
+  if(RATES[s.currency]){cur=s.currency;$('currency').value=cur}
+  calc=s.calc==='new'?'new':'upg';con=s.con==='ink'?'ink':'ribbon';mode=s.mode==='detailed'?'detailed':'simple';
+  document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-selected',x.dataset.mode===mode));
+  document.querySelectorAll('[data-calc]').forEach(x=>x.setAttribute('aria-selected',x.dataset.calc===calc));
+  defaults();
+  FIELDS.forEach(f=>{const v=inp[f.id];if(typeof v==='number'&&isFinite(v)&&v>=0)V[f.id]=v});
+  const c=d.customer||{};$('cName').value=c.name||'';$('cCompany').value=c.company||'';$('cEmail').value=c.email||'';$('cMobile').value=c.mobile||'';$('cRef').value=c.projectRef||'';
+  if(chart){chart.destroy();chart=null}
+  build();calc_();
+}
+$('openForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(opening)return;
+  const ref=$('oRef').value.trim().toUpperCase(),em=$('oEmail').value.trim();let bad=null;
+  const chk=(id,err)=>{$(id+'_e').textContent=err||'';if(err){$(id).setAttribute('aria-invalid','true');bad=bad||$(id)}else $(id).removeAttribute('aria-invalid')};
+  chk('oRef',!ref?T('errReq'):/^CAJO-ROI-[0-9A-Z-]{10,50}$/.test(ref)?'':T('errRef'));
+  chk('oEmail',!em?T('errReq'):EMAIL_RE.test(em)?'':T('errEmail'));
+  if(bad)return bad.focus();
+  opening=true;$('openGo').disabled=true;$('openStatus').textContent=T('stLoading');
+  try{
+    const r=await post('/load',{ref,email:em});
+    if(r.ok){restore(r.data);dlgO.close();$('oRef').value='';$('oEmail').value='';
+      toast(T('stLoaded',{r:r.data.ref,c:(r.data.customer||{}).company||'',d:r.data.savedAt||''}),'good')}
+    else if(r.auth){dlgO.close();lockForPassword()}
+    else $('openStatus').textContent=r.status===404?T('stNotFound'):T('stFail',{m:r.msg});
+  }catch(err){$('openStatus').textContent=T('stFail',{m:'offline'})}
+  finally{opening=false;$('openGo').disabled=false}
+});
+
+$('saveBtn').addEventListener('click',()=>openDlg('save'));
+$('printBtn').addEventListener('click',()=>openDlg('print'));
+$('emailBtn').addEventListener('click',()=>openDlg('email'));
+
+/* ---------- start ---------- */
+try{applyRates(JSON.parse(localStorage.getItem('cajoRates')||'null'))}catch(e){}   // last known live rates
+defaults();showBox();showSplash(false);loadRates();
+// expose for testing
+window.__cajo={model,buildReport,stamp,T,readBox,rates:()=>RATES};
+})();
+</script>
+</body>
+</html>
