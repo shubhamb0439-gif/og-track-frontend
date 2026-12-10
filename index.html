@@ -18677,9 +18677,12 @@ function mfgAsmRowHtml(a,batchAll){
   const batchDate=child?mfgAsmDateYmd(batchAll[0]):null;
   const showDate=!child||mfgAsmDateYmd(a)!==batchDate;
   const fg=invItemName(a.productItemId);
+  const sn=mfgAsmSerialText(a);
+  const snTitle=esc((a.serialNumbers||[]).filter(Boolean).join(', '));
+  const numLine=[esc(a.assemblyNumber||''),sn?`<span title="${snTitle}">${esc(sn)}</span>`:''].filter(Boolean).join(' · ');
   const title=child
-    ?`<strong>${esc(fg)}</strong><span class="mfg-asm-num">${esc(a.assemblyNumber||'')}</span>`
-    :`<strong>${esc(a.name||a.assemblyNumber)}</strong>`;
+    ?`<strong>${esc(fg)}</strong><span class="mfg-asm-num">${numLine}</span>`
+    :`<strong>${esc(a.name||a.assemblyNumber)}</strong>${a.name&&a.name!==a.assemblyNumber||sn?`<span class="mfg-asm-num">${numLine}</span>`:''}`;
   const bom=child?`${esc(mfgBomName(a.bomId))}<div class="mfg-asm-num" style="margin:0">→ ${esc(fg)}</div>`:esc(mfgBomName(a.bomId));
   const mainRow=`<tr class="mfg-st-${cls}${child?' mfg-child':''}">
     <td>
@@ -18929,8 +18932,26 @@ function mfgAssemblyDetailHtml(assembly){
           <td>${esc(c.source||'Not tracked')}</td>
         </tr>`).join('')}</tbody>
       </table>`}
+    ${mfgAsmUnitsHtml(cached)}
     ${mfgAsmLinkedPurchasesHtml(assembly,cached)}
     ${mfgAsmDocumentsHtml(assembly,cached)}`;
+}
+// Units of a built assembly: serial + sold / delivered status.
+function mfgAsmUnitsHtml(detail){
+  const units=(Array.isArray(detail.units)?detail.units:[]).slice().sort((x,y)=>Number(x.unitNumber)-Number(y.unitNumber));
+  if(!units.length) return '';
+  return `
+    <div class="mfg-link-section">
+      <div style="font-weight:600;margin-bottom:8px">Units <span style="font-weight:500;color:var(--g3)">(${units.length})</span></div>
+      <table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">Unit</th><th style="text-align:left">Serial Number</th><th style="text-align:left">Status</th></tr></thead>
+        <tbody>${units.map(u=>`<tr>
+          <td>#${esc(u.unitNumber)}</td>
+          <td>${u.serialNumber?esc(u.serialNumber):'<span style="color:var(--g3)">—</span>'}</td>
+          <td>${mfgUnitStatusBadge(u)}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
 }
 // ── Assembly documents (test reports, QC certs, challans, photos) ──
 // Paperwork only — never touches stock/cost, so allowed on every status.
@@ -21032,14 +21053,42 @@ async function mfgSelectAssemblyForTrace(assemblyId){
   mfgTraceHlUnitId=null;
   renderMfgTraceability();
 }
-function mfgUnitStatusBadge(unit){
-  // Delivered (sold) -> green. Serial assigned but not yet delivered ->
-  // blue ("Traceable"). No serial yet -> amber ("Pending Serial").
-  let label, color;
-  if(unit.sold){ label='Delivered'; color='#27AE60'; }
-  else if(unit.serialNumber){ label='Traceable'; color='#2980B9'; }
-  else { label='Pending Serial'; color='#F39C12'; }
-  return `<span style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:${color}22;color:${color}">${label}</span>`;
+// sold / delivered are independent: sold-not-delivered is the usual
+// in-between state. compact = short label only (unit list rows).
+function mfgUnitStatusBadge(unit,compact){
+  let label, color, title='';
+  if(unit.delivered){
+    label='Delivered'; color='#27AE60';
+    const ref=[unit.deliveryNumber,unit.deliveredDate?mfgFmtDate(unit.deliveredDate):''].filter(Boolean).join(' · ');
+    if(ref){ title=ref; if(!compact) label+=' — '+ref; }
+  }else if(unit.sold){
+    label='Sold'; color='#8E44AD';
+    if(unit.saleNumber){ title=unit.saleNumber; if(!compact) label+=' — '+unit.saleNumber; }
+  }else{ label='In stock'; color='#7F8C8D'; }
+  return `<span title="${esc(title)}" style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;background:${color}22;color:${color};white-space:nowrap">${esc(label)}</span>`;
+}
+function mfgFmtDate(v){
+  const d=new Date(v); if(isNaN(d)) return String(v||'');
+  return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
+// Serial(s) under the assembly number on the Assembly list:
+// one → the serial itself; several → "N serialized" (the detail lists each).
+function mfgAsmSerialText(a){
+  const sn=(Array.isArray(a.serialNumbers)?a.serialNumbers:[]).filter(Boolean);
+  if(!sn.length) return '';
+  return sn.length===1?sn[0]:`${sn.length} serialized`;
+}
+// Read-only list of the assembly's documents (#75) — used on Traceability.
+function mfgTraceDocumentsHtml(docs){
+  docs=Array.isArray(docs)?docs:[];
+  if(!docs.length) return '';
+  return `<div style="margin:8px 0 10px">
+    <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;display:flex;align-items:center;gap:4px">${MFG_ICONS.clip} Assembly Documents (${docs.length})</div>
+    ${docs.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px;font-size:13px;flex-wrap:wrap">
+      <a href="${esc(d.fileUrl||'#')}" target="_blank" rel="noopener" style="flex:1;min-width:140px;word-break:break-all">${esc(d.fileName||'Document')}</a>
+      <span style="font-size:11px;color:var(--g3)">${esc([mfgFmtFileType(d.fileType,d.fileName),mfgFmtFileSize(d.fileSize),d.createdAt?mfgFmtDate(d.createdAt):''].filter(Boolean).join(' · '))}</span>
+    </div>`).join('')}
+  </div>`;
 }
 // A group's units are always browsed as search-then-pick-one (never a flat
 // table of every row) — this matches, and its purchased-item counterpart
@@ -21105,15 +21154,17 @@ function mfgTraceUnitListHtml(matches){
     return `<div style="border-bottom:1px solid var(--border)" class="${mfgTraceHlUnitId===u.id?'mfg-trace-hl':''}">
       <div onclick="mfgTracePickUnit('${u.id}')" style="padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
         <span style="display:flex;align-items:center;gap:6px"><span style="color:var(--g3);display:inline-block;width:10px">${isOpen?'▾':'▸'}</span>Unit #${u.unitNumber}</span>
-        <span style="font-size:12px;color:var(--g3)">${u.serialNumber?esc(u.serialNumber):'unassigned'}</span>
+        <span style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--g3)">${u.serialNumber?esc(u.serialNumber):'no serial'}</span>${mfgUnitStatusBadge(u,true)}</span>
       </div>
       ${isOpen?`<div style="padding:10px 12px 12px 32px;background:var(--g5)">${mfgTraceUnitDetailHtml(u)}</div>`:''}
     </div>`;
   }).join(''):'<div style="padding:10px 12px;font-size:12px;color:var(--g3)">No matching units.</div>';
 }
 function mfgTraceUnitsHtml(){
-  if(!mfgTraceUnits.length) return '<div style="font-size:13px;color:var(--g3);padding:10px 0">No units for this assembly.</div>';
-  return `
+  const det=mfgTraceSelectedAssemblyId?(mfgTraceDetail[mfgTraceSelectedAssemblyId]||mfgAssemblyDetailCache[mfgTraceSelectedAssemblyId]):null;
+  const docs=mfgTraceDocumentsHtml(det&&det.documents);
+  if(!mfgTraceUnits.length) return docs+'<div style="font-size:13px;color:var(--g3);padding:10px 0">No units for this assembly.</div>';
+  return docs+`
     <input type="text" placeholder="Search unit # or serial…" value="${esc(mfgTraceUnitQuery)}" oninput="mfgTraceSearchUnit(this.value)" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;width:100%;max-width:280px;margin:8px 0;box-sizing:border-box">
     <div id="mfg-trace-unit-list" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">${mfgTraceUnitListHtml(mfgTraceMatchingUnits())}</div>`;
 }
@@ -21132,10 +21183,15 @@ async function saveMfgUnitSerial(unitId){
   const serialNumber=input.value.trim()||null;
   try{
     const r=await fetch(`/api/manufacturing/units/${unitId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({serialNumber})});
-    if(!r.ok){ const d=await r.json(); throw new Error(d.error); }
-    showToast('Serial number saved ✓','success');
+    if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||`Could not save the serial number (HTTP ${r.status})`); }
+    showToast(serialNumber?'Serial number saved ✓':'Serial number cleared','success');
     const idx=mfgTraceUnits.findIndex(u=>u.id===unitId);
     if(idx>=0) mfgTraceUnits[idx].serialNumber=serialNumber;
+    // Assembly list shows "ASM-xxxx · serial" — keep its serialNumbers current.
+    const asmId=(mfgTraceUnits[idx]||{}).assemblyId||mfgTraceSelectedAssemblyId;
+    const a=mfgAssemblies.find(x=>x.id===asmId);
+    if(a) a.serialNumbers=mfgTraceUnits.filter(u=>!u.assemblyId||u.assemblyId===asmId).map(u=>u.serialNumber).filter(Boolean);
+    if(asmId) delete mfgAssemblyDetailCache[asmId];
     const listEl=document.getElementById('mfg-trace-unit-list');
     if(listEl) listEl.innerHTML=mfgTraceUnitListHtml(mfgTraceMatchingUnits());
   }catch(e){ showToast(e.message,'error'); }
