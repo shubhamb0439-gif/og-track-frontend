@@ -14317,6 +14317,13 @@ function invVendorName(id){ const v=invVendors.find(v=>v.id===id); return v?v.na
 function invVendorRecord(id){ return invVendors.find(v=>v.id===id); }
 function invItemName(id){ const i=invItems.find(i=>i.id===id); return i?i.name:'—'; }
 function invItemRecord(id){ return invItems.find(i=>i.id===id); }
+// avgCostSource: "stock" (avg of stock on hand) | "last_lot" (stock is 0 → last price paid) | null.
+// Older backends don't send it → treat as "stock".
+function invIsLastPrice(it){ return !!it&&it.avgCostSource==='last_lot'&&it.avgCost!=null&&it.avgCost!==''; }
+const INV_LAST_PRICE_TIP='No stock left — this is the last price paid (latest stock lot, incl. freight/import).';
+function invLastPriceTag(it){
+  return invIsLastPrice(it)?` <span title="${INV_LAST_PRICE_TIP}" style="font-size:11px;font-weight:400;color:var(--g3);white-space:nowrap;cursor:help">last price</span>`:'';
+}
 
 // ── Shared UI helpers (icons, filter bar) ────────────────────────────────────
 const INV_ICONS={
@@ -15053,9 +15060,11 @@ function invMergeMoney(v){ return v==null||v===''||!isFinite(Number(v))?'—':'�
 function invMergePreviewHtml(d){
   const s=d.source||{}, t=d.target||{};
   const yn=v=>v?'Yes':'No';
+  // "last price" label: use the preview's avgCostSource, else the item list's.
+  const lastTag=x=>invLastPriceTag(x.avgCostSource!==undefined?x:{avgCost:x.avgCost,avgCostSource:(invItemRecord(x.id)||{}).avgCostSource});
   const rows=[['Code',s.itemCode,t.itemCode],['Name',s.name,t.name],['Group',s.itemGroup,t.itemGroup],['Class',s.itemClass,t.itemClass],['Unit',s.unit,t.unit],
     ['Stock',s.stock,t.stock],['Sold',s.sold!=null?s.sold:s.stockSold,t.sold!=null?t.sold:t.stockSold],
-    ...((s.usedInAssemblies!=null||t.usedInAssemblies!=null)?[['Used',s.usedInAssemblies,t.usedInAssemblies]]:[]),['Avg cost',invMergeMoney(s.avgCost),invMergeMoney(t.avgCost)],['Serial-tracked',yn(s.serialTracked),yn(t.serialTracked)]];
+    ...((s.usedInAssemblies!=null||t.usedInAssemblies!=null)?[['Used',s.usedInAssemblies,t.usedInAssemblies]]:[]),['Avg cost',invMergeMoney(s.avgCost),invMergeMoney(t.avgCost),lastTag(s),lastTag(t)],['Serial-tracked',yn(s.serialTracked),yn(t.serialTracked)]];
   const val=v=>v==null||v===''?'—':String(v);
   const after=d.after||{};
   const aStock=after.stock!=null?after.stock:d.stockAfterMerge;
@@ -15066,7 +15075,7 @@ function invMergePreviewHtml(d){
     <table class="inv-mg-cmp">
       <colgroup><col style="width:24%"><col><col></colgroup>
       <thead><tr><th></th><th>Merge this item (removed)</th><th>Into (kept)</th></tr></thead>
-      <tbody>${rows.map(([k,a,b])=>`<tr class="${val(a)!==val(b)&&k!=='Code'?'diff':''}"><td>${k}</td><td>${esc(val(a))}</td><td>${esc(val(b))}</td></tr>`).join('')}</tbody>
+      <tbody>${rows.map(([k,a,b,xa,xb])=>`<tr class="${val(a)!==val(b)&&k!=='Code'?'diff':''}"><td>${k}</td><td>${esc(val(a))}${xa||''}</td><td>${esc(val(b))}${xb||''}</td></tr>`).join('')}</tbody>
     </table>
     <div class="inv-mg-after">
       <div><span style="color:var(--g3)">After merge — Stock:</span> <strong>${esc(val(aStock))}</strong>${t.unit?' '+esc(t.unit):''}</div>
@@ -17381,7 +17390,9 @@ function invInwardCostPlaceholder(n){
   const id=row.querySelector('.inv-il-itemid').value;
   const it=id?(invItems||[]).find(i=>String(i.id)===id):null;
   const avg=it&&it.avgCost!=null&&it.avgCost!==''?Number(it.avgCost):NaN;
-  row.querySelector('.inv-il-cost').placeholder=Number.isFinite(avg)?'Avg: '+avg.toFixed(2):'Avg cost';
+  const costIn=row.querySelector('.inv-il-cost'), last=Number.isFinite(avg)&&invIsLastPrice(it);
+  costIn.placeholder=Number.isFinite(avg)?(last?'Last price: ':'Avg: ')+avg.toFixed(2):'Avg cost';
+  if(last) costIn.title=INV_LAST_PRICE_TIP; else costIn.removeAttribute('title');
 }
 // ── Record Inward: searchable pickers (Vendor, and one Item picker per row) ──
 // Picker keys: 'vendor' and 'item-<n>'. The chosen id goes into the hidden
@@ -17969,7 +17980,16 @@ async function renderMfgComponentsPanel(bom){
   try{
     const full=await fetch(`/api/manufacturing/boms/${bom.id}`).then(r=>r.json());
     const costEl=document.getElementById('mfg-production-cost');
-    if(costEl) costEl.textContent = full.manufacturingPrice!=null ? `Production Cost: ${formatMoney(full.manufacturingPrice,'INR')}` : '';
+    if(costEl){
+      costEl.textContent = full.manufacturingPrice!=null ? `Production Cost: ${formatMoney(full.manufacturingPrice,'INR')}` : '';
+      if(full.manufacturingPrice!=null&&(full.lines||[]).some(mfgBomLineIsLastPrice)){
+        const note=document.createElement('div');
+        note.style.cssText='font-size:11px;font-weight:400;color:var(--g3);text-align:right';
+        note.title=INV_LAST_PRICE_TIP;
+        note.textContent='Includes last purchase price for out-of-stock parts.';
+        costEl.appendChild(note);
+      }
+    }
     mfgComponentsCache=full.lines||[];
     mfgComponentsDetail=full;
     mfgComponentsSearch='';
@@ -17988,6 +18008,17 @@ function mfgComponentsFilteredLines(){
     return name.includes(q)||code.includes(q);
   });
 }
+// Per-line cost split from GET /boms/:id (unitCost, unitCostSource, lineCost — INR).
+// Older backends don't send these → no cost line for that row.
+function mfgBomLineHasCost(l){ return !!l&&(l.unitCost!==undefined||l.lineCost!==undefined); }
+function mfgBomLineIsLastPrice(l){
+  return mfgBomLineHasCost(l)?l.unitCostSource==='last_lot':invIsLastPrice(invItemRecord(l.componentItemId));
+}
+function mfgBomLineCostHtml(l){
+  const unit=l.unitCost==null?'No cost yet':formatMoney(l.unitCost,'INR');
+  const last=l.unitCostSource==='last_lot'?` · <span title="${INV_LAST_PRICE_TIP}" style="cursor:help">last price</span>`:'';
+  return `<div style="font-size:11px;color:var(--g3)">${unit} × ${esc(String(l.quantityPerUnit))} = ${formatMoney(l.lineCost!=null?l.lineCost:0,'INR')}${last}</div>`;
+}
 function mfgComponentsListHtml(){
   const lines=mfgComponentsFilteredLines();
   if(!lines.length) return `<div class="empty-state" style="padding:20px 0">${mfgComponentsCache.length?'No components match your search.':'No components yet. Click "+ Add Component" to build the recipe.'}</div>`;
@@ -17997,7 +18028,8 @@ function mfgComponentsListHtml(){
         <div style="font-weight:700;color:var(--g3);min-width:20px">${idx+1}.</div>
         <div>
           <div style="font-weight:600">${esc(invItemName(l.componentItemId))}</div>
-          <div style="font-size:12px;color:var(--g3)">Quantity: ${l.quantityPerUnit}</div>
+          ${mfgBomLineHasCost(l)?mfgBomLineCostHtml(l):''}
+          <div style="font-size:12px;color:var(--g3)">Quantity: ${l.quantityPerUnit}${mfgBomLineHasCost(l)?'':invLastPriceTag(invItemRecord(l.componentItemId))}</div>
         </div>
       </div>
       ${mfgIconBtn('delete','Remove',`removeMfgBomLine('${mfgComponentsBomId}','${l.id}')`,'color:var(--red)')}
@@ -18059,13 +18091,16 @@ function mfgExportFinishedGood(b){
 function mfgExportLine(l){
   const it=invItemRecord(l.componentItemId)||{};
   const qty=mfgExportNum(l.quantityPerUnit);
-  const avg=mfgExportNum(it.avgCost!=null?it.avgCost:(l.avgCost!=null?l.avgCost:l.componentAvgCost));
+  // Newer backends send the line's own unitCost / lineCost (INR) — use those when present.
+  const hasLineCost=mfgBomLineHasCost(l);
+  const avg=hasLineCost?mfgExportNum(l.unitCost):mfgExportNum(it.avgCost!=null?it.avgCost:(l.avgCost!=null?l.avgCost:l.componentAvgCost));
+  const lineCost=hasLineCost&&l.lineCost!=null?mfgExportNum(l.lineCost):undefined;
   return {
     code:it.itemCode||l.componentItemCode||'',
     name:it.displayName||it.name||l.componentItemName||invItemName(l.componentItemId),
     group:it.itemGroup||'', unit:it.unit||l.unit||'',
     qty, stock:mfgExportNum(it.stock), avg,
-    cost:qty!=null&&avg!=null?Math.round(qty*avg*100)/100:null,
+    cost:lineCost!==undefined?lineCost:(qty!=null&&avg!=null?Math.round(qty*avg*100)/100:null),
   };
 }
 // Cell helpers: {v, z} objects for aoa_to_sheet.
