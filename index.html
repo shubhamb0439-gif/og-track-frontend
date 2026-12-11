@@ -1285,6 +1285,11 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 .toast-container{position:fixed;bottom:20px;right:12px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
 .toast{background:var(--g1);color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;animation:slideIn .25s ease;display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 24px));pointer-events:auto;}
 .toast.success{border-left:3px solid #27AE60;}.toast.alert{border-left:3px solid var(--red);}
+/* Receive pop-up: exchange rate (foreign-currency purchases) */
+.toast.inv-fx-warn{border-left:3px solid #F5B041;}
+.inv-ri-preview{margin-top:8px;font-size:12px;color:var(--g3);line-height:1.6}
+.inv-ri-preview .tot{margin-top:4px;padding-top:4px;border-top:1px solid var(--border);font-weight:600;color:var(--dark)}
+.inv-fx-amber{color:var(--st-partial)}
 @keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes fadeOut{from{opacity:1}to{opacity:0}}
 @keyframes highlightPulse{0%{transform:scale(.97);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -4414,6 +4419,17 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <label>Invoice Number <span style="color:#E74C3C">*</span></label>
         <input type="text" id="inv-ri-invoice" maxlength="100" oninput="onInvReceiptInvoiceInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmInvReceiptInvoice();}">
         <div id="inv-ri-error" style="display:none;color:#E74C3C;font-size:12px;margin-top:4px"></div>
+      </div>
+      <!-- Foreign-currency purchases only: the rate on the vendor's invoice -->
+      <div class="form-group" id="inv-ri-rate-wrap" style="display:none">
+        <label>Exchange rate <span style="color:#E74C3C">*</span></label>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span id="inv-ri-rate-label" style="font-size:13px;font-weight:600;white-space:nowrap">1 USD = ₹</span>
+          <input type="text" id="inv-ri-rate" class="money-input" data-money-currency="INR" data-money-decimals="4" inputmode="decimal" autocomplete="off" oninput="onInvReceiptRateInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmInvReceiptInvoice();}" style="flex:1;min-width:0">
+        </div>
+        <div id="inv-ri-rate-note" style="font-size:12px;margin-top:4px;color:var(--g3)"></div>
+        <div id="inv-ri-rate-error" style="display:none;color:#E74C3C;font-size:12px;margin-top:4px"></div>
+        <div id="inv-ri-preview" class="inv-ri-preview"></div>
       </div>
     </div>
     <div class="modal-footer">
@@ -16522,14 +16538,18 @@ async function loadInvEpReceipts(id){
     if(invEditPurchaseId!==id) return;
     window._invEpReceipts=rows;
     if(!rows.length){ box.innerHTML='<div style="font-size:12px;color:var(--g3)">No receipts yet</div>'; return; }
+    // Rate column only for foreign-currency purchases.
+    const pur=invPurchases.find(p=>p.id===id);
+    const showRate=invFxIsForeign(pur&&pur.currency)||rows.some(rc=>invFxIsForeign(rc.originalCurrency));
     box.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px">
-      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px;white-space:nowrap">Invoice No.</th></tr></thead>
+      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px;white-space:nowrap">Invoice No.</th>${showRate?'<th style="padding:4px 6px;white-space:nowrap">Rate</th>':''}</tr></thead>
       <tbody>${rows.map((rc,i)=>{
         return `<tr style="border-top:1px solid var(--border)">
           <td style="padding:4px 6px" class="inv-rc-date" data-idx="${i}">${invRcDateCellHtml(rc,i)}</td>
           <td style="padding:4px 6px">${esc(invItemName(rc.itemId))}</td>
-          <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}</td>
+          <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}${showRate?invRcInrHtml(rc):''}</td>
           <td style="padding:4px 6px" class="inv-rc-inv" data-idx="${i}">${invRcInvCellHtml(rc,i)}</td>
+          ${showRate?`<td style="padding:4px 6px" class="inv-rc-rate" data-idx="${i}">${invRcRateCellHtml(rc,i)}</td>`:''}
         </tr>`;}).join('')}</tbody></table>`;
   }catch(e){
     if(invEditPurchaseId===id) box.innerHTML='<div style="font-size:12px;color:var(--g3)">Receipts unavailable</div>';
@@ -16682,23 +16702,182 @@ async function invRcInvSave(i){
     input.focus();
   }
 }
+// ── Receipt exchange rate (foreign-currency purchases): show + inline correct ──
+// PATCH …/receipts/:lotId {exchangeRate, applyToSameInvoice} → backend recalculates INR costs.
+function invRcCurrency(rc){
+  const p=invPurchases.find(p=>p.id===invEditPurchaseId);
+  return String((rc&&rc.originalCurrency)||(p&&p.currency)||'').trim().toUpperCase();
+}
+// Converted INR value of a receipt (qty × original unit cost × rate), when the data is there.
+function invRcInrHtml(rc){
+  const rate=Number(rc.exchangeRate), uc=Number(rc.originalUnitCost), q=Number(rc.quantityReceived);
+  if(!(rate>0)||rc.originalUnitCost==null||!isFinite(uc)||!isFinite(q)) return '';
+  const cur=invRcCurrency(rc), inr=q*uc*rate;
+  const tip=`${+q.toFixed(4)} × ${invFxCur(uc,cur)} × ${invFxRateText(rate)} = ${invFxInr(inr)}`;
+  return `<div title="${esc(tip)}" style="font-size:11px;color:var(--g3);white-space:nowrap">${invFxInr(inr)}</div>`;
+}
+function invRcRateCellHtml(rc,i){
+  const rate=Number(rc.exchangeRate), cur=invRcCurrency(rc);
+  const label=rate>0?`<span style="white-space:nowrap">${invFxRateText(rate)} / ${esc(cur)}</span>`:'<span style="color:var(--g3)" title="No rate stored for this receipt — the automatic rate was used">Auto</span>';
+  if(!invCanEditPurchases()||!invRcLotId(rc)) return label;
+  return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Correct exchange rate" aria-label="Correct exchange rate" onclick="event.stopPropagation();invRcRateEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
+}
+function invRcRateCell(i){ return document.querySelector(`#inv-ep-receipts td.inv-rc-rate[data-idx="${i}"]`); }
+function invRcRateEdit(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcRateCell(i);
+  if(!rc||!td) return;
+  const lot=invRcLotId(rc), same=invRcSameInvoiceRows(rc);
+  const showAll=same.some(x=>invRcLotId(x)!==lot);
+  const cur=invRcCurrency(rc);
+  const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
+  td.innerHTML=`<div onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:center;gap:4px">
+      <span style="font-size:11px;color:var(--g3);white-space:nowrap">1 ${esc(cur)} = ₹</span>
+      <input type="text" class="inv-rc-rate-input money-input" data-money-currency="INR" data-money-decimals="4" inputmode="decimal" autocomplete="off" aria-label="Exchange rate" onkeydown="invRcRateKey(event,${i})" style="width:80px;min-width:60px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--white);color:var(--dark)">
+      <button type="button" class="inv-rc-rate-save" title="Save" onclick="event.stopPropagation();invRcRateSave(${i})" style="${btnCss};color:var(--st-done,#1E8449);font-size:14px">✓</button>
+      <button type="button" class="inv-rc-rate-cancel" title="Cancel" onclick="event.stopPropagation();invRcRateCancel(${i})" style="${btnCss};color:var(--red);font-size:15px">×</button>
+    </div>
+    ${showAll?`<label style="display:flex;align-items:center;gap:5px;margin-top:4px;font-size:11px;color:var(--g3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="inv-rc-rate-all" checked style="margin:0">Apply to all ${same.length} receipts with this invoice number</label>`:''}
+    <div class="inv-rc-rate-error" style="display:none;color:var(--red);font-size:11px;margin-top:3px"></div>
+  </div>`;
+  const inp=td.querySelector('input');
+  if(typeof moneyInputUpgrade==='function') moneyInputUpgrade(td);
+  if(Number(rc.exchangeRate)>0) inp.value=Number(rc.exchangeRate);
+  inp.focus(); inp.select();
+}
+function invRcRateKey(e,i){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); invRcRateSave(i); }
+  else if(e.key==='Escape'){ e.preventDefault(); invRcRateCancel(i); }
+}
+function invRcRateCancel(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcRateCell(i);
+  if(!rc||!td) return;
+  if(td.querySelector('.inv-rc-rate-save')?.disabled) return; // saving
+  td.innerHTML=invRcRateCellHtml(rc,i);
+}
+async function invRcRateSave(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcRateCell(i);
+  if(!rc||!td) return;
+  const purchaseId=invEditPurchaseId;
+  const input=td.querySelector('.inv-rc-rate-input'), err=td.querySelector('.inv-rc-rate-error');
+  const allBox=td.querySelector('.inv-rc-rate-all');
+  const controls=[...td.querySelectorAll('input,button')];
+  if(controls.some(c=>c.disabled)) return;
+  const showErr=m=>{ err.textContent=m; err.style.display='block'; input.focus(); };
+  const rate=String(input.value).trim()?moneyParse(input.value):0;
+  if(!(rate>0)){ showErr('Enter a rate greater than 0.'); return; }
+  if(rate===Number(rc.exchangeRate)){ invRcRateCancel(i); return; }
+  const applyAll=!!(allBox&&allBox.checked);
+  err.style.display='none';
+  controls.forEach(c=>c.disabled=true);
+  try{
+    const r=await fetch(`/api/inventory/purchases/${purchaseId}/receipts/${encodeURIComponent(invRcLotId(rc))}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({exchangeRate:rate,applyToSameInvoice:applyAll})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||d.message||`Could not update the exchange rate (error ${r.status}).`);
+    showToast('Exchange rate updated ✓','success');
+    invFxWarnings(d).forEach(invFxWarnToast);
+    // INR costs of the affected receipts were recalculated server-side — reload them.
+    if(invEditPurchaseId===purchaseId) await loadInvEpReceipts(purchaseId);
+    await loadInvData();
+    renderView();
+  }catch(e){
+    controls.forEach(c=>c.disabled=false);
+    showErr(e.message);
+  }
+}
 // Invoice-number prompt shown before saving when any line's Received
 // Quantity went up versus the last saved value. Resolves to the trimmed
 // invoice number on Confirm, or null on Cancel/close.
 let invReceiptInvoiceResolve=null;
-function promptInvReceiptInvoice(summary){
+// Foreign-currency receipts: fx={purchaseId, currency, lines:[{label,qty,unitCost}]}
+// (null / INR → no rate field, pop-up exactly as before). The rate the user
+// confirmed is left in invReceiptRate (plain number, or null for INR).
+let invReceiptFx=null, invReceiptRate=null, invReceiptRateSeq=0;
+function invFxIsForeign(cur){ cur=String(cur||'').trim().toUpperCase(); return !!cur&&cur!=='INR'; }
+function invFxInr(v){ return '₹'+Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function invFxCur(v,cur){ return cur+' '+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function invFxRateText(r){ return '₹'+Number(r).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:4}); }
+function invFxWarnToast(msg){
+  const t=document.createElement('div'); t.className='toast inv-fx-warn';
+  t.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5B041" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> '+esc(msg);
+  document.getElementById('toasts').appendChild(t); setTimeout(()=>t.remove(),9000);
+}
+function invFxWarnings(d){ return (d&&Array.isArray(d.warnings)?d.warnings:[]).map(w=>typeof w==='string'?w:(w&&(w.message||w.error))||'').filter(Boolean); }
+function promptInvReceiptInvoice(summary,fx){
   document.getElementById('inv-ri-summary').textContent=summary;
   const input=document.getElementById('inv-ri-invoice');
   input.value='';
   document.getElementById('inv-ri-error').style.display='none';
   document.getElementById('inv-ri-confirm').disabled=true;
+  invReceiptFx=fx&&invFxIsForeign(fx.currency)?fx:null;
+  invReceiptRate=null;
+  invReceiptRateSetup();
   document.getElementById('inv-receipt-invoice-modal').classList.add('open');
   setTimeout(()=>input.focus(),50);
   return new Promise(resolve=>{ invReceiptInvoiceResolve=resolve; });
 }
+function invReceiptRateSetup(){
+  const wrap=document.getElementById('inv-ri-rate-wrap');
+  const seq=++invReceiptRateSeq;
+  if(!invReceiptFx){ wrap.style.display='none'; return; }
+  const fx=invReceiptFx, cur=String(fx.currency).trim().toUpperCase();
+  const inp=document.getElementById('inv-ri-rate'), note=document.getElementById('inv-ri-rate-note');
+  wrap.style.display='';
+  document.getElementById('inv-ri-rate-label').textContent=`1 ${cur} = ₹`;
+  inp.value=''; inp.placeholder='Loading…';
+  note.className=''; note.textContent='';
+  document.getElementById('inv-ri-rate-error').style.display='none';
+  invReceiptRenderPreview();
+  fetch(`/api/inventory/purchases/${encodeURIComponent(fx.purchaseId)}/suggested-rate`)
+    .then(r=>r.json().catch(()=>({})).then(d=>({ok:r.ok,d})))
+    .catch(()=>({ok:false,d:{}}))
+    .then(({ok,d})=>{
+      if(seq!==invReceiptRateSeq||invReceiptFx!==fx) return;
+      inp.placeholder='';
+      const s=d&&d.suggestedRate;
+      // Only pre-fill when the suggestion is for the currency shown here.
+      const sameCur=!d||!d.currency||String(d.currency).toUpperCase()===cur;
+      if(ok&&sameCur&&typeof s==='number'&&isFinite(s)&&s>0){
+        if(!inp.value){ inp.value=s; }
+        const od=invDmy(d.orderDate);
+        note.className=''; note.textContent=`Suggested (order-date rate${od?', '+od:''}). Enter the rate on your invoice.`;
+      }else{
+        note.className='inv-fx-amber'; note.textContent='Couldn\'t fetch an automatic rate. Enter the rate from your invoice.';
+      }
+      onInvReceiptRateInput();
+    });
+}
+function invReceiptRateValue(){
+  const inp=document.getElementById('inv-ri-rate');
+  if(!inp||!String(inp.value).trim()) return null;
+  const n=moneyParse(inp.value);
+  return n>0?n:null;
+}
+function invReceiptRenderPreview(){
+  const box=document.getElementById('inv-ri-preview'); if(!box) return;
+  const fx=invReceiptFx; if(!fx){ box.innerHTML=''; return; }
+  const cur=String(fx.currency).trim().toUpperCase(), rate=invReceiptRateValue();
+  let tf=0;
+  const rows=(fx.lines||[]).map(l=>{
+    const amt=Number(l.qty)*Number(l.unitCost||0); tf+=amt;
+    return `<div>${esc(l.label)} × ${esc(String(+Number(l.qty).toFixed(4)))} @ ${esc(invFxCur(l.unitCost,cur))} = ${esc(invFxCur(amt,cur))} → ${rate?invFxInr(amt*rate):'₹—'}</div>`;
+  });
+  if(!rows.length){ box.innerHTML=''; return; }
+  box.innerHTML=rows.join('')+`<div class="tot">Total: ${esc(invFxCur(tf,cur))} → ${rate?invFxInr(tf*rate):'₹—'}</div>`;
+}
+function invReceiptCanConfirm(){
+  const v=document.getElementById('inv-ri-invoice').value.trim();
+  return !!v&&(!invReceiptFx||invReceiptRateValue()!=null);
+}
+function onInvReceiptRateInput(){
+  invReceiptRenderPreview();
+  if(invReceiptRateValue()!=null) document.getElementById('inv-ri-rate-error').style.display='none';
+  document.getElementById('inv-ri-confirm').disabled=!invReceiptCanConfirm();
+}
 function onInvReceiptInvoiceInput(){
   const v=document.getElementById('inv-ri-invoice').value.trim();
-  document.getElementById('inv-ri-confirm').disabled=!v;
+  document.getElementById('inv-ri-confirm').disabled=!invReceiptCanConfirm();
   if(v) document.getElementById('inv-ri-error').style.display='none';
 }
 function confirmInvReceiptInvoice(){
@@ -16709,11 +16888,24 @@ function confirmInvReceiptInvoice(){
     err.style.display='block';
     return;
   }
+  if(invReceiptFx){
+    const rate=invReceiptRateValue();
+    if(rate==null){
+      const err=document.getElementById('inv-ri-rate-error');
+      err.textContent='Enter the exchange rate (greater than 0).';
+      err.style.display='block';
+      document.getElementById('inv-ri-rate').focus();
+      return;
+    }
+    invReceiptRate=rate;
+  }else invReceiptRate=null;
+  invReceiptRateSeq++;
   closeModal('inv-receipt-invoice-modal');
   const res=invReceiptInvoiceResolve; invReceiptInvoiceResolve=null;
   if(res) res(v);
 }
 function cancelInvReceiptInvoice(){
+  invReceiptRateSeq++; invReceiptRate=null;
   closeModal('inv-receipt-invoice-modal');
   const res=invReceiptInvoiceResolve; invReceiptInvoiceResolve=null;
   if(res) res(null);
@@ -16917,14 +17109,20 @@ async function saveInvPurchaseEdit(){
     showToast(`${badRow.dataset.itemLabel}: ${invEpLineRecv(badRow).error}`,'error');
     return;
   }
-  const increases=[];
+  const increases=[], fxLines=[];
   document.querySelectorAll('#inv-ep-items > div').forEach(row=>{
     const ordered=Number(row.dataset.ordered);
     const qty=Number(row.querySelector('.inv-ep-line-qty').value||ordered);
     const newReceived=Math.min(invEpLineRecv(row).total, qty);
     const savedReceived=Number(row.dataset.savedReceived||0);
-    if(newReceived>savedReceived) increases.push(`${row.dataset.itemLabel}: +${+(newReceived-savedReceived).toFixed(2)}`);
+    if(newReceived>savedReceived){
+      increases.push(`${row.dataset.itemLabel}: +${+(newReceived-savedReceived).toFixed(2)}`);
+      fxLines.push({label:row.dataset.itemLabel,qty:newReceived-savedReceived,unitCost:moneyParse(row.querySelector('.inv-ep-line-cost').value)});
+    }
   });
+  // Foreign-currency purchase → the receive pop-up also asks for the invoice's exchange rate.
+  const receiptFx=invFxIsForeign(currency)?{purchaseId:invEditPurchaseId,currency,lines:fxLines}:null;
+  let receiptRate=null;
   const receiptSummary=increases.join(', ');
   // Receiving more with no Receive Date → fill in today (local date) so the
   // user sees which date the receipt is recorded with.
@@ -16934,8 +17132,9 @@ async function saveInvPurchaseEdit(){
   }
   let receiptInvoice;
   if(increases.length){
-    receiptInvoice=await promptInvReceiptInvoice(receiptSummary);
+    receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx);
     if(!receiptInvoice) return;
+    receiptRate=receiptFx?invReceiptRate:null;
   }
   try{
     await fetch(`/api/inventory/purchases/${invEditPurchaseId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({poNumber,vendorId,orderDate,invoiceNumber,receivedDate,currency})});
@@ -16991,12 +17190,20 @@ async function saveInvPurchaseEdit(){
       const receiveBody={lines:receiveUpdates};
       if(receiptInvoice) receiveBody.invoiceNumber=receiptInvoice;
       if(receivedDate) receiveBody.receivedDate=receivedDate;
+      // Plain number, foreign-currency purchases only — never sent for INR.
+      if(receiptFx&&receiptRate>0) receiveBody.exchangeRate=receiptRate;
       const r=await fetch(`/api/inventory/purchases/${invEditPurchaseId}/receive-lines`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(receiveBody)});
-      if(r.ok){ try{ mfgScheduleAssemblyStatusRefresh(); }catch(e){} break; } // stock arrived → On Hold assemblies may be ready
+      if(r.ok){
+        try{ mfgScheduleAssemblyStatusRefresh(); }catch(e){} // stock arrived → On Hold assemblies may be ready
+        // Saved; the backend may still flag the rate (e.g. far from the automatic one).
+        if(receiptFx){ const okBody=await r.json().catch(()=>({})); invFxWarnings(okBody).forEach(invFxWarnToast); }
+        break;
+      }
       const d=await r.json().catch(()=>({}));
       if(d.code==='INVOICE_NUMBER_REQUIRED'){
-        receiptInvoice=await promptInvReceiptInvoice(receiptSummary);
+        receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx);
         if(!receiptInvoice) return;
+        receiptRate=receiptFx?invReceiptRate:null;
         continue;
       }
       if(d.code==='RECEIVED_QUANTITY_CHANGED'){

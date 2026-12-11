@@ -3,7 +3,8 @@
  * Any <input class="money-input"> becomes type="text" + inputmode="decimal"
  * and shows commas while typing (cursor kept in place): Indian grouping for
  * INR (5,000 · 50,000 · 5,00,000), international grouping for any other
- * currency (500,000). Only digits, one "." and up to 2 decimals are kept.
+ * currency (500,000). Only digits, one "." and up to 2 decimals are kept
+ * (data-money-decimals="4" on the input allows more, e.g. exchange rates).
  *
  * Currency: data-money-currency="USD" (a code / symbol), or "#selectId" to
  * follow a currency <select> (re-formatted when that select changes).
@@ -38,13 +39,15 @@
     }
     return d.replace(/\B(?=(\d{3})+(?!\d))/g,',');
   }
-  // Raw text → canonical "1234.5" (digits, one ".", ≤2 decimals, no leading zeros).
-  function clean(s){
+  function dpFor(el){ var n=parseInt(el&&el.getAttribute&&el.getAttribute('data-money-decimals'),10); return n>=0&&n<=6?n:2; }
+  // Raw text → canonical "1234.5" (digits, one ".", ≤dp decimals (default 2), no leading zeros).
+  function clean(s,dp){
+    if(dp==null) dp=2;
     s=String(s==null?'':s);
     var out='',dot=false,dec=0;
     for(var i=0;i<s.length;i++){
       var ch=s.charAt(i);
-      if(ch>='0'&&ch<='9'){ if(dot){ if(dec>=2) continue; dec++; } out+=ch; }
+      if(ch>='0'&&ch<='9'){ if(dot){ if(dec>=dp) continue; dec++; } out+=ch; }
       else if(ch==='.'&&!dot){ dot=true; out+='.'; }
     }
     var parts=out.split('.'), ip=parts[0].replace(/^0+(?=\d)/,'');
@@ -58,17 +61,19 @@
     var p=canon.split('.');
     return (neg?'-':'')+groupInt(p[0],mode)+(p.length>1?'.'+p[1]:'');
   }
-  // Any value set from code (number or string) → canonical, rounded to 2 dp.
-  function toCanon(v){
+  // Any value set from code (number or string) → canonical, rounded to dp (default 2).
+  function toCanon(v,dp){
+    if(dp==null) dp=2;
+    var m=Math.pow(10,dp);
     if(v==null||v==='') return '';
     var s=String(v).trim();
     if(typeof v==='number'||/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s)){
       var n=Number(v); if(!isFinite(n)) return '';
-      var neg=n<0, t=Math.abs(Math.round(n*100)/100).toFixed(2).replace(/\.?0+$/,'');
+      var neg=n<0, t=Math.abs(Math.round(n*m)/m).toFixed(dp); if(dp>0) t=t.replace(/\.?0+$/,'');
       if(t==='') t='0';
       return (neg&&t!=='0'?'-':'')+t;
     }
-    return clean(s);
+    return clean(s,dp);
   }
 
   function moneyParse(v){
@@ -89,10 +94,10 @@
     Object.defineProperty(el,'value',{
       configurable:true,
       get:function(){ return getRaw(this); },
-      set:function(v){ setRaw(this,display(toCanon(v),modeFor(this))); }
+      set:function(v){ setRaw(this,display(toCanon(v,dpFor(this)),modeFor(this))); }
     });
     var cur=getRaw(el);
-    if(cur!=='') setRaw(el,display(toCanon(cur),modeFor(el)));
+    if(cur!=='') setRaw(el,display(toCanon(cur,dpFor(el)),modeFor(el)));
   }
   function upgradeAll(root){
     if(!root||!root.querySelectorAll) return;
@@ -102,7 +107,7 @@
   }
   function reformat(el){
     var raw=getRaw(el); if(raw==='') return;
-    setRaw(el,display(clean(raw),modeFor(el)));
+    setRaw(el,display(clean(raw,dpFor(el)),modeFor(el)));
   }
 
   // Format while typing / pasting. Capture phase: runs before the field's own
@@ -113,10 +118,10 @@
     upgrade(el);
     var raw=getRaw(el);
     var caret=(typeof el.selectionStart==='number')?el.selectionStart:raw.length;
-    var formatted=display(clean(raw),modeFor(el));
+    var dp=dpFor(el), formatted=display(clean(raw,dp),modeFor(el));
     if(formatted===raw) return;
     // Keep the cursor after the same number of digits / "." as before.
-    var want=clean(raw.slice(0,caret)).replace(/[^0-9.]/g,'').length;
+    var want=clean(raw.slice(0,caret),dp).replace(/[^0-9.]/g,'').length;
     var pos=0,seen=0;
     while(pos<formatted.length&&seen<want){ if(/[0-9.]/.test(formatted.charAt(pos))) seen++; pos++; }
     setRaw(el,formatted);
