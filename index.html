@@ -16806,12 +16806,23 @@ async function invRcRateSave(i){
 // PATCH …/receipts/:lotId {freightCost, importCharges}. Never applied to other
 // receipts on the same invoice — each receipt's charges are its own amounts.
 // null on a receipt = it still uses the PO line's spread-out share.
+// READ: freightCost/importCharges come back already in INR (like unitCost);
+// originalFreightCost/originalImportCharges are the amounts as entered, in the
+// PO's currency. SEND (receive + PATCH) is always in the PO's currency.
 function invRcHasCharges(rc){ return rc&&(rc.freightCost!=null||rc.importCharges!=null); }
-function invRcMoney(v,cur){ return invFxIsForeign(cur)?invFxCur(v,cur):invFxInr(v); }
+// Amount as entered (PO currency) for editing; null if not known.
+function invRcChgOriginal(rc,key){
+  const ok='original'+key[0].toUpperCase()+key.slice(1);
+  if(rc[ok]!=null) return Number(rc[ok]);
+  return invFxIsForeign(invRcCurrency(rc)||'INR')?null:(rc[key]==null?null:Number(rc[key]));
+}
 function invRcChgCellHtml(rc,i){
   const cur=invRcCurrency(rc)||'INR';
+  const fo=rc.originalFreightCost, io=rc.originalImportCharges;
+  const entered=invFxIsForeign(cur)&&(fo!=null||io!=null)
+    ?`<div style="font-size:11px;color:var(--g3);white-space:nowrap">entered as ${invFxCur(fo||0,cur)} / ${invFxCur(io||0,cur)}</div>`:'';
   const label=invRcHasCharges(rc)
-    ?`<span style="white-space:nowrap" title="Entered for this receipt">${invRcMoney(rc.freightCost||0,cur)} / ${invRcMoney(rc.importCharges||0,cur)}</span>`
+    ?`<span style="display:inline-block" title="Entered for this receipt (shown in INR)"><span style="white-space:nowrap">${invFxInr(rc.freightCost||0)} / ${invFxInr(rc.importCharges||0)}</span>${entered}</span>`
     :'<span style="color:var(--g3)" title="No charges entered for this receipt — the PO line\'s freight/import share is used">PO line</span>';
   if(!invCanEditPurchases()||!invRcLotId(rc)) return label;
   return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Correct freight / import for this receipt" aria-label="Correct freight and import for this receipt" onclick="event.stopPropagation();invRcChgEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
@@ -16836,8 +16847,10 @@ function invRcChgEdit(i){
   </div>`;
   if(typeof moneyInputUpgrade==='function') moneyInputUpgrade(td);
   const f=td.querySelector('.inv-rc-chg-freight'), m=td.querySelector('.inv-rc-chg-import');
-  if(rc.freightCost!=null) f.value=Number(rc.freightCost);
-  if(rc.importCharges!=null) m.value=Number(rc.importCharges);
+  // Pre-fill with the amounts as entered (PO currency) — that's what we send.
+  const fv=invRcChgOriginal(rc,'freightCost'), iv=invRcChgOriginal(rc,'importCharges');
+  if(fv!=null) f.value=fv;
+  if(iv!=null) m.value=iv;
   f.focus(); f.select();
 }
 function invRcChgKey(e,i){
@@ -16865,7 +16878,7 @@ async function invRcChgSave(i){
     if(!raw) continue;                       // blank → leave that field as it is
     const n=moneyParse(raw);
     if(/-/.test(raw)||!isFinite(n)||n<0){ showErr(`${name} must be 0 or more.`,el); return; }
-    if(n!==(rc[key]==null?null:Number(rc[key]))) body[key]=n;
+    if(n!==invRcChgOriginal(rc,key)) body[key]=n;
   }
   if(!Object.keys(body).length){ invRcChgCancel(i); return; }
   err.style.display='none';
