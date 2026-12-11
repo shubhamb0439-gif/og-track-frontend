@@ -12406,6 +12406,9 @@ function renderOpsDashboard(){
   const pendingPOs=crmPOs.filter(po=>po.status==='open').length;
   const latePOs=crmPOs.filter(po=>po.status==='late').length;
   const totalSales=salesList.length;
+  // Sum of every sale's total (stored in INR); shown through formatMoney so
+  // it follows the currency picker in the top bar.
+  const totalSalesValue=salesList.reduce((s,x)=>s+(Number(x.total)||0),0);
   const totalVendors=invVendors.length;
   const totalItems=invItems.length;
   // Vendor purchases — same list as the Purchases page; "pending" = not
@@ -12464,7 +12467,7 @@ function renderOpsDashboard(){
     <div style="font-size:11px;font-weight:700;color:var(--g3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Sales</div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
       ${statCard('Customer Orders',totalPOs,iconDoc,'#2980B9')}
-      ${statCard('Total Sales',totalSales,iconRupee,'#27AE60')}
+      ${statCard('Total Sales',formatMoney(totalSalesValue,'INR'),iconRupee,'#27AE60',`${totalSales} sale${totalSales===1?'':'s'}`)}
       ${statCard('Pending Customer Orders',pendingPOs,iconClock,'#F39C12')}
       ${statCard('Late Customer Orders',latePOs,iconWarn,'#C0392B')}
     </div>
