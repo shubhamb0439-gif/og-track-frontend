@@ -4438,7 +4438,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <!-- Per-receipt freight/import (optional) — divided only across the qty received now -->
       <div class="form-group" id="inv-ri-charges-wrap" style="display:none">
         <label>Freight &amp; import on this invoice <span style="font-weight:400;color:var(--g3)">(optional)</span></label>
-        <div style="font-size:12px;color:var(--g3);margin:-2px 0 6px">Spread only across the quantity received now. Leave blank to use the PO line's charges.</div>
+        <div style="font-size:12px;color:var(--g3);margin:-2px 0 6px">In rupees (₹), whatever the PO currency — enter the INR amount on the freight/customs bill. Spread only across the quantity received now. Leave blank to use the PO line's charges.</div>
         <div id="inv-ri-charges"></div>
         <div id="inv-ri-charges-error" style="display:none;color:#E74C3C;font-size:12px;margin-top:4px"></div>
       </div>
@@ -16806,23 +16806,12 @@ async function invRcRateSave(i){
 // PATCH …/receipts/:lotId {freightCost, importCharges}. Never applied to other
 // receipts on the same invoice — each receipt's charges are its own amounts.
 // null on a receipt = it still uses the PO line's spread-out share.
-// READ: freightCost/importCharges come back already in INR (like unitCost);
-// originalFreightCost/originalImportCharges are the amounts as entered, in the
-// PO's currency. SEND (receive + PATCH) is always in the PO's currency.
+// freightCost/importCharges are ALWAYS rupee amounts — sent and read back as
+// INR on any PO currency, never converted by an exchange rate.
 function invRcHasCharges(rc){ return rc&&(rc.freightCost!=null||rc.importCharges!=null); }
-// Amount as entered (PO currency) for editing; null if not known.
-function invRcChgOriginal(rc,key){
-  const ok='original'+key[0].toUpperCase()+key.slice(1);
-  if(rc[ok]!=null) return Number(rc[ok]);
-  return invFxIsForeign(invRcCurrency(rc)||'INR')?null:(rc[key]==null?null:Number(rc[key]));
-}
 function invRcChgCellHtml(rc,i){
-  const cur=invRcCurrency(rc)||'INR';
-  const fo=rc.originalFreightCost, io=rc.originalImportCharges;
-  const entered=invFxIsForeign(cur)&&(fo!=null||io!=null)
-    ?`<div style="font-size:11px;color:var(--g3);white-space:nowrap">entered as ${invFxCur(fo||0,cur)} / ${invFxCur(io||0,cur)}</div>`:'';
   const label=invRcHasCharges(rc)
-    ?`<span style="display:inline-block" title="Entered for this receipt (shown in INR)"><span style="white-space:nowrap">${invFxInr(rc.freightCost||0)} / ${invFxInr(rc.importCharges||0)}</span>${entered}</span>`
+    ?`<span style="white-space:nowrap" title="Entered for this receipt (rupees)">${invFxInr(rc.freightCost||0)} / ${invFxInr(rc.importCharges||0)}</span>`
     :'<span style="color:var(--g3)" title="No charges entered for this receipt — the PO line\'s freight/import share is used">PO line</span>';
   if(!invCanEditPurchases()||!invRcLotId(rc)) return label;
   return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Correct freight / import for this receipt" aria-label="Correct freight and import for this receipt" onclick="event.stopPropagation();invRcChgEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
@@ -16831,7 +16820,7 @@ function invRcChgCell(i){ return document.querySelector(`#inv-ep-receipts td.inv
 function invRcChgEdit(i){
   const rc=(window._invEpReceipts||[])[i], td=invRcChgCell(i);
   if(!rc||!td) return;
-  const cur=invRcCurrency(rc)||'INR';
+  const cur='INR'; // always rupees
   const sharesInvoice=invRcSameInvoiceRows(rc).some(x=>invRcLotId(x)!==invRcLotId(rc));
   const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
   const inCss='width:80px;min-width:60px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--white);color:var(--dark)';
@@ -16847,10 +16836,8 @@ function invRcChgEdit(i){
   </div>`;
   if(typeof moneyInputUpgrade==='function') moneyInputUpgrade(td);
   const f=td.querySelector('.inv-rc-chg-freight'), m=td.querySelector('.inv-rc-chg-import');
-  // Pre-fill with the amounts as entered (PO currency) — that's what we send.
-  const fv=invRcChgOriginal(rc,'freightCost'), iv=invRcChgOriginal(rc,'importCharges');
-  if(fv!=null) f.value=fv;
-  if(iv!=null) m.value=iv;
+  if(rc.freightCost!=null) f.value=Number(rc.freightCost);
+  if(rc.importCharges!=null) m.value=Number(rc.importCharges);
   f.focus(); f.select();
 }
 function invRcChgKey(e,i){
@@ -16878,7 +16865,7 @@ async function invRcChgSave(i){
     if(!raw) continue;                       // blank → leave that field as it is
     const n=moneyParse(raw);
     if(/-/.test(raw)||!isFinite(n)||n<0){ showErr(`${name} must be 0 or more.`,el); return; }
-    if(n!==invRcChgOriginal(rc,key)) body[key]=n;
+    if(n!==(rc[key]==null?null:Number(rc[key]))) body[key]=n;
   }
   if(!Object.keys(body).length){ invRcChgCancel(i); return; }
   err.style.display='none';
@@ -16970,7 +16957,7 @@ function invReceiptChargesSetup(lines,fx){
   const wrap=document.getElementById('inv-ri-charges-wrap'), box=document.getElementById('inv-ri-charges');
   document.getElementById('inv-ri-charges-error').style.display='none';
   if(!invReceiptChargeLines.length){ wrap.style.display='none'; box.innerHTML=''; return; }
-  const cur=String((fx&&fx.currency)||document.getElementById('inv-ep-currency')?.value||'INR').trim().toUpperCase()||'INR';
+  const cur='INR'; // freight/import are always rupee amounts — never converted
   wrap.style.display='';
   box.innerHTML=`<div class="inv-ri-chg-row head"><div>Item</div><div>Freight (${esc(cur)})</div><div>Import (${esc(cur)})</div></div>`+
     invReceiptChargeLines.map((l,i)=>`<div class="inv-ri-chg-row">
