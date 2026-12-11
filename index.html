@@ -1290,6 +1290,10 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 .inv-ri-preview{margin-top:8px;font-size:12px;color:var(--g3);line-height:1.6}
 .inv-ri-preview .tot{margin-top:4px;padding-top:4px;border-top:1px solid var(--border);font-weight:600;color:var(--dark)}
 .inv-fx-amber{color:var(--st-partial)}
+.inv-ri-chg-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:6px;align-items:center;margin-bottom:6px;font-size:12px}
+.inv-ri-chg-row.head{color:var(--g3);font-size:11px;margin-bottom:3px}
+.inv-ri-chg-row input{width:100%;min-width:0;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px}
+.inv-ri-chg-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes fadeOut{from{opacity:1}to{opacity:0}}
 @keyframes highlightPulse{0%{transform:scale(.97);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -4430,6 +4434,13 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <div id="inv-ri-rate-note" style="font-size:12px;margin-top:4px;color:var(--g3)"></div>
         <div id="inv-ri-rate-error" style="display:none;color:#E74C3C;font-size:12px;margin-top:4px"></div>
         <div id="inv-ri-preview" class="inv-ri-preview"></div>
+      </div>
+      <!-- Per-receipt freight/import (optional) — divided only across the qty received now -->
+      <div class="form-group" id="inv-ri-charges-wrap" style="display:none">
+        <label>Freight &amp; import on this invoice <span style="font-weight:400;color:var(--g3)">(optional)</span></label>
+        <div style="font-size:12px;color:var(--g3);margin:-2px 0 6px">Spread only across the quantity received now. Leave blank to use the PO line's charges.</div>
+        <div id="inv-ri-charges"></div>
+        <div id="inv-ri-charges-error" style="display:none;color:#E74C3C;font-size:12px;margin-top:4px"></div>
       </div>
     </div>
     <div class="modal-footer">
@@ -16541,8 +16552,9 @@ async function loadInvEpReceipts(id){
     // Rate column only for foreign-currency purchases.
     const pur=invPurchases.find(p=>p.id===id);
     const showRate=invFxIsForeign(pur&&pur.currency)||rows.some(rc=>invFxIsForeign(rc.originalCurrency));
+    const showChg=invCanEditPurchases()||rows.some(invRcHasCharges);
     box.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px">
-      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px;white-space:nowrap">Invoice No.</th>${showRate?'<th style="padding:4px 6px;white-space:nowrap">Rate</th>':''}</tr></thead>
+      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px;white-space:nowrap">Invoice No.</th>${showRate?'<th style="padding:4px 6px;white-space:nowrap">Rate</th>':''}${showChg?'<th style="padding:4px 6px;white-space:nowrap">Freight / Import</th>':''}</tr></thead>
       <tbody>${rows.map((rc,i)=>{
         return `<tr style="border-top:1px solid var(--border)">
           <td style="padding:4px 6px" class="inv-rc-date" data-idx="${i}">${invRcDateCellHtml(rc,i)}</td>
@@ -16550,6 +16562,7 @@ async function loadInvEpReceipts(id){
           <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}${showRate?invRcInrHtml(rc):''}</td>
           <td style="padding:4px 6px" class="inv-rc-inv" data-idx="${i}">${invRcInvCellHtml(rc,i)}</td>
           ${showRate?`<td style="padding:4px 6px" class="inv-rc-rate" data-idx="${i}">${invRcRateCellHtml(rc,i)}</td>`:''}
+          ${showChg?`<td style="padding:4px 6px" class="inv-rc-chg" data-idx="${i}">${invRcChgCellHtml(rc,i)}</td>`:''}
         </tr>`;}).join('')}</tbody></table>`;
   }catch(e){
     if(invEditPurchaseId===id) box.innerHTML='<div style="font-size:12px;color:var(--g3)">Receipts unavailable</div>';
@@ -16786,6 +16799,88 @@ async function invRcRateSave(i){
     showErr(e.message);
   }
 }
+// ── Receipt freight / import (per receipt): show + inline correct ──
+// PATCH …/receipts/:lotId {freightCost, importCharges}. Never applied to other
+// receipts on the same invoice — each receipt's charges are its own amounts.
+// null on a receipt = it still uses the PO line's spread-out share.
+function invRcHasCharges(rc){ return rc&&(rc.freightCost!=null||rc.importCharges!=null); }
+function invRcMoney(v,cur){ return invFxIsForeign(cur)?invFxCur(v,cur):invFxInr(v); }
+function invRcChgCellHtml(rc,i){
+  const cur=invRcCurrency(rc)||'INR';
+  const label=invRcHasCharges(rc)
+    ?`<span style="white-space:nowrap" title="Entered for this receipt">${invRcMoney(rc.freightCost||0,cur)} / ${invRcMoney(rc.importCharges||0,cur)}</span>`
+    :'<span style="color:var(--g3)" title="No charges entered for this receipt — the PO line\'s freight/import share is used">PO line</span>';
+  if(!invCanEditPurchases()||!invRcLotId(rc)) return label;
+  return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Correct freight / import for this receipt" aria-label="Correct freight and import for this receipt" onclick="event.stopPropagation();invRcChgEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
+}
+function invRcChgCell(i){ return document.querySelector(`#inv-ep-receipts td.inv-rc-chg[data-idx="${i}"]`); }
+function invRcChgEdit(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcChgCell(i);
+  if(!rc||!td) return;
+  const cur=invRcCurrency(rc)||'INR';
+  const sharesInvoice=invRcSameInvoiceRows(rc).some(x=>invRcLotId(x)!==invRcLotId(rc));
+  const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
+  const inCss='width:80px;min-width:60px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--white);color:var(--dark)';
+  td.innerHTML=`<div onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+      <input type="text" class="inv-rc-chg-freight money-input" data-money-currency="${esc(cur)}" inputmode="decimal" autocomplete="off" placeholder="Freight" aria-label="Freight (${esc(cur)})" title="Freight (${esc(cur)})" onkeydown="invRcChgKey(event,${i})" style="${inCss}">
+      <input type="text" class="inv-rc-chg-import money-input" data-money-currency="${esc(cur)}" inputmode="decimal" autocomplete="off" placeholder="Import" aria-label="Import charges (${esc(cur)})" title="Import charges (${esc(cur)})" onkeydown="invRcChgKey(event,${i})" style="${inCss}">
+      <button type="button" class="inv-rc-chg-save" title="Save" onclick="event.stopPropagation();invRcChgSave(${i})" style="${btnCss};color:var(--st-done,#1E8449);font-size:14px">✓</button>
+      <button type="button" class="inv-rc-chg-cancel" title="Cancel" onclick="event.stopPropagation();invRcChgCancel(${i})" style="${btnCss};color:var(--red);font-size:15px">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--st-partial);margin-top:4px;white-space:normal;max-width:260px">Changes only this receipt (${esc(String(+Number(rc.quantityReceived)))} received)${sharesInvoice?' — other receipts on the same invoice are not changed. Edit each one separately.':'.'}</div>
+    <div class="inv-rc-chg-error" style="display:none;color:var(--red);font-size:11px;margin-top:3px"></div>
+  </div>`;
+  if(typeof moneyInputUpgrade==='function') moneyInputUpgrade(td);
+  const f=td.querySelector('.inv-rc-chg-freight'), m=td.querySelector('.inv-rc-chg-import');
+  if(rc.freightCost!=null) f.value=Number(rc.freightCost);
+  if(rc.importCharges!=null) m.value=Number(rc.importCharges);
+  f.focus(); f.select();
+}
+function invRcChgKey(e,i){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); invRcChgSave(i); }
+  else if(e.key==='Escape'){ e.preventDefault(); invRcChgCancel(i); }
+}
+function invRcChgCancel(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcChgCell(i);
+  if(!rc||!td) return;
+  if(td.querySelector('.inv-rc-chg-save')?.disabled) return; // saving
+  td.innerHTML=invRcChgCellHtml(rc,i);
+}
+async function invRcChgSave(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcChgCell(i);
+  if(!rc||!td) return;
+  const purchaseId=invEditPurchaseId;
+  const err=td.querySelector('.inv-rc-chg-error');
+  const controls=[...td.querySelectorAll('input,button')];
+  if(controls.some(c=>c.disabled)) return;
+  const showErr=(m,el)=>{ err.textContent=m; err.style.display='block'; if(el) el.focus(); };
+  const body={};
+  for(const [cls,key,name] of [['inv-rc-chg-freight','freightCost','Freight'],['inv-rc-chg-import','importCharges','Import charges']]){
+    const el=td.querySelector('.'+cls), raw=String(el.value).trim();
+    if(!raw) continue;                       // blank → leave that field as it is
+    const n=moneyParse(raw);
+    if(/-/.test(raw)||!isFinite(n)||n<0){ showErr(`${name} must be 0 or more.`,el); return; }
+    if(n!==(rc[key]==null?null:Number(rc[key]))) body[key]=n;
+  }
+  if(!Object.keys(body).length){ invRcChgCancel(i); return; }
+  err.style.display='none';
+  controls.forEach(c=>c.disabled=true);
+  try{
+    const r=await fetch(`/api/inventory/purchases/${purchaseId}/receipts/${encodeURIComponent(invRcLotId(rc))}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||d.message||`Could not update freight / import (error ${r.status}).`);
+    showToast(d.chargesUpdated===false?'No change to freight / import':'Freight / import updated for this receipt ✓','success');
+    // Landed cost + item avg cost recalculated server-side — reload.
+    if(invEditPurchaseId===purchaseId) await loadInvEpReceipts(purchaseId);
+    await loadInvData();
+    renderView();
+  }catch(e){
+    controls.forEach(c=>c.disabled=false);
+    showErr(e.message);
+  }
+}
 // Invoice-number prompt shown before saving when any line's Received
 // Quantity went up versus the last saved value. Resolves to the trimmed
 // invoice number on Confirm, or null on Cancel/close.
@@ -16794,6 +16889,10 @@ let invReceiptInvoiceResolve=null;
 // (null / INR → no rate field, pop-up exactly as before). The rate the user
 // confirmed is left in invReceiptRate (plain number, or null for INR).
 let invReceiptFx=null, invReceiptRate=null, invReceiptRateSeq=0;
+// Per-receipt freight/import: chargeLines=[{lineId,label,qty}] for lines being
+// received now. Confirm leaves {lineId:{freightCost?,importCharges?}} in
+// invReceiptCharges — a blank field is left out (backend keeps the PO-line share).
+let invReceiptChargeLines=[], invReceiptCharges={};
 function invFxIsForeign(cur){ cur=String(cur||'').trim().toUpperCase(); return !!cur&&cur!=='INR'; }
 function invFxInr(v){ return '₹'+Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function invFxCur(v,cur){ return cur+' '+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -16804,8 +16903,9 @@ function invFxWarnToast(msg){
   document.getElementById('toasts').appendChild(t); setTimeout(()=>t.remove(),9000);
 }
 function invFxWarnings(d){ return (d&&Array.isArray(d.warnings)?d.warnings:[]).map(w=>typeof w==='string'?w:(w&&(w.message||w.error))||'').filter(Boolean); }
-function promptInvReceiptInvoice(summary,fx){
+function promptInvReceiptInvoice(summary,fx,chargeLines){
   document.getElementById('inv-ri-summary').textContent=summary;
+  invReceiptChargesSetup(chargeLines,fx);
   const input=document.getElementById('inv-ri-invoice');
   input.value='';
   document.getElementById('inv-ri-error').style.display='none';
@@ -16847,6 +16947,39 @@ function invReceiptRateSetup(){
       }
       onInvReceiptRateInput();
     });
+}
+function invReceiptChargesSetup(lines,fx){
+  invReceiptChargeLines=Array.isArray(lines)?lines:[];
+  invReceiptCharges={};
+  const wrap=document.getElementById('inv-ri-charges-wrap'), box=document.getElementById('inv-ri-charges');
+  document.getElementById('inv-ri-charges-error').style.display='none';
+  if(!invReceiptChargeLines.length){ wrap.style.display='none'; box.innerHTML=''; return; }
+  const cur=String((fx&&fx.currency)||document.getElementById('inv-ep-currency')?.value||'INR').trim().toUpperCase()||'INR';
+  wrap.style.display='';
+  box.innerHTML=`<div class="inv-ri-chg-row head"><div>Item</div><div>Freight (${esc(cur)})</div><div>Import (${esc(cur)})</div></div>`+
+    invReceiptChargeLines.map((l,i)=>`<div class="inv-ri-chg-row">
+      <div class="lbl" title="${esc(l.label)}">${esc(l.label)} <span style="color:var(--g3)">× ${esc(String(+Number(l.qty).toFixed(4)))}</span></div>
+      <input type="text" class="money-input inv-ri-chg-freight" data-idx="${i}" data-money-currency="${esc(cur)}" inputmode="decimal" autocomplete="off" placeholder="—" aria-label="Freight for ${esc(l.label)}">
+      <input type="text" class="money-input inv-ri-chg-import" data-idx="${i}" data-money-currency="${esc(cur)}" inputmode="decimal" autocomplete="off" placeholder="—" aria-label="Import charges for ${esc(l.label)}">
+    </div>`).join('');
+  if(typeof moneyInputUpgrade==='function') moneyInputUpgrade(box);
+}
+// Reads the charge inputs. Returns {charges} or {error}. Blank → omitted; 0 is sent as 0.
+function invReceiptReadCharges(){
+  const out={};
+  for(const [i,l] of invReceiptChargeLines.entries()){
+    const entry={};
+    for(const [cls,key,name] of [['inv-ri-chg-freight','freightCost','Freight'],['inv-ri-chg-import','importCharges','Import charges']]){
+      const el=document.querySelector(`#inv-ri-charges .${cls}[data-idx="${i}"]`);
+      const raw=el?String(el.value).trim():'';
+      if(!raw) continue;
+      const n=moneyParse(raw);
+      if(/-/.test(raw)||!isFinite(n)||n<0) return {error:`${name} for ${l.label} must be 0 or more.`, el};
+      entry[key]=n;
+    }
+    if(Object.keys(entry).length) out[l.lineId]=entry;
+  }
+  return {charges:out};
 }
 function invReceiptRateValue(){
   const inp=document.getElementById('inv-ri-rate');
@@ -16899,13 +17032,21 @@ function confirmInvReceiptInvoice(){
     }
     invReceiptRate=rate;
   }else invReceiptRate=null;
+  const chg=invReceiptReadCharges();
+  if(chg.error){
+    const err=document.getElementById('inv-ri-charges-error');
+    err.textContent=chg.error; err.style.display='block';
+    if(chg.el) chg.el.focus();
+    return;
+  }
+  invReceiptCharges=chg.charges;
   invReceiptRateSeq++;
   closeModal('inv-receipt-invoice-modal');
   const res=invReceiptInvoiceResolve; invReceiptInvoiceResolve=null;
   if(res) res(v);
 }
 function cancelInvReceiptInvoice(){
-  invReceiptRateSeq++; invReceiptRate=null;
+  invReceiptRateSeq++; invReceiptRate=null; invReceiptCharges={};
   closeModal('inv-receipt-invoice-modal');
   const res=invReceiptInvoiceResolve; invReceiptInvoiceResolve=null;
   if(res) res(null);
@@ -17109,7 +17250,7 @@ async function saveInvPurchaseEdit(){
     showToast(`${badRow.dataset.itemLabel}: ${invEpLineRecv(badRow).error}`,'error');
     return;
   }
-  const increases=[], fxLines=[];
+  const increases=[], fxLines=[], chargeLines=[];
   document.querySelectorAll('#inv-ep-items > div').forEach(row=>{
     const ordered=Number(row.dataset.ordered);
     const qty=Number(row.querySelector('.inv-ep-line-qty').value||ordered);
@@ -17118,6 +17259,7 @@ async function saveInvPurchaseEdit(){
     if(newReceived>savedReceived){
       increases.push(`${row.dataset.itemLabel}: +${+(newReceived-savedReceived).toFixed(2)}`);
       fxLines.push({label:row.dataset.itemLabel,qty:newReceived-savedReceived,unitCost:moneyParse(row.querySelector('.inv-ep-line-cost').value)});
+      chargeLines.push({lineId:row.dataset.lineId,label:row.dataset.itemLabel,qty:newReceived-savedReceived});
     }
   });
   // Foreign-currency purchase → the receive pop-up also asks for the invoice's exchange rate.
@@ -17130,11 +17272,12 @@ async function saveInvPurchaseEdit(){
     receivedDate=invYmd(new Date());
     document.getElementById('inv-ep-receiveddate').value=receivedDate;
   }
-  let receiptInvoice;
+  let receiptInvoice, receiptCharges={};
   if(increases.length){
-    receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx);
+    receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx,chargeLines);
     if(!receiptInvoice) return;
     receiptRate=receiptFx?invReceiptRate:null;
+    receiptCharges=invReceiptCharges;
   }
   try{
     await fetch(`/api/inventory/purchases/${invEditPurchaseId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({poNumber,vendorId,orderDate,invoiceNumber,receivedDate,currency})});
@@ -17187,7 +17330,11 @@ async function saveInvPurchaseEdit(){
     // another user saved lower quantities in the meantime, so this save now
     // counts as an increase server-side).
     while(true){
-      const receiveBody={lines:receiveUpdates};
+      // Per-receipt freight/import only on lines received now (backend divides by this call's delta).
+      const receiveBody={lines:receiveUpdates.map(u=>{
+        const c=receiptCharges[u.purchaseItemId];
+        return c&&u.quantityReceived>u.previousQuantityReceived?{...u,...c}:u;
+      })};
       if(receiptInvoice) receiveBody.invoiceNumber=receiptInvoice;
       if(receivedDate) receiveBody.receivedDate=receivedDate;
       // Plain number, foreign-currency purchases only — never sent for INR.
@@ -17201,9 +17348,10 @@ async function saveInvPurchaseEdit(){
       }
       const d=await r.json().catch(()=>({}));
       if(d.code==='INVOICE_NUMBER_REQUIRED'){
-        receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx);
+        receiptInvoice=await promptInvReceiptInvoice(receiptSummary,receiptFx,chargeLines);
         if(!receiptInvoice) return;
         receiptRate=receiptFx?invReceiptRate:null;
+        receiptCharges=invReceiptCharges;
         continue;
       }
       if(d.code==='RECEIVED_QUANTITY_CHANGED'){
