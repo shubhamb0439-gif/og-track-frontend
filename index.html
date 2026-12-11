@@ -16724,12 +16724,15 @@ function invRcCurrency(rc){
   const p=invPurchases.find(p=>p.id===invEditPurchaseId);
   return String((rc&&rc.originalCurrency)||(p&&p.currency)||'').trim().toUpperCase();
 }
-// Converted INR value of a receipt (qty × original unit cost × rate), when the data is there.
+// INR subtotal of a receipt. Single source of truth: the backend's unitCost
+// (fully landed per unit in INR — unit price × this receipt's rate, plus this
+// receipt's own freight/import divided in) × quantityReceived. No client formula.
 function invRcInrHtml(rc){
-  const rate=Number(rc.exchangeRate), uc=Number(rc.originalUnitCost), q=Number(rc.quantityReceived);
-  if(!(rate>0)||rc.originalUnitCost==null||!isFinite(uc)||!isFinite(q)) return '';
-  const cur=invRcCurrency(rc), inr=q*uc*rate;
-  const tip=`${+q.toFixed(4)} × ${invFxCur(uc,cur)} × ${invFxRateText(rate)} = ${invFxInr(inr)}`;
+  const uc=Number(rc.unitCost), q=Number(rc.quantityReceived);
+  if(rc.unitCost==null||rc.unitCost===''||!isFinite(uc)||!isFinite(q)) return '';
+  const inr=q*uc;
+  let tip=`${+q.toFixed(4)} × ${invFxInr(uc)} landed per unit = ${invFxInr(inr)}`;
+  if(invRcHasCharges(rc)) tip+=` (includes freight ${invFxInr(rc.freightCost||0)} + import ${invFxInr(rc.importCharges||0)})`;
   return `<div title="${esc(tip)}" style="font-size:11px;color:var(--g3);white-space:nowrap">${invFxInr(inr)}</div>`;
 }
 function invRcRateCellHtml(rc,i){
