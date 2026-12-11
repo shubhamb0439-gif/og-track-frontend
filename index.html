@@ -16514,13 +16514,13 @@ async function loadInvEpReceipts(id){
     window._invEpReceipts=rows;
     if(!rows.length){ box.innerHTML='<div style="font-size:12px;color:var(--g3)">No receipts yet</div>'; return; }
     box.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px">
-      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px">Invoice No.</th></tr></thead>
+      <thead><tr style="text-align:left;color:var(--g3)"><th style="padding:4px 6px">Date</th><th style="padding:4px 6px">Item</th><th style="padding:4px 6px;text-align:right">Qty</th><th style="padding:4px 6px;white-space:nowrap">Invoice No.</th></tr></thead>
       <tbody>${rows.map((rc,i)=>{
         return `<tr style="border-top:1px solid var(--border)">
           <td style="padding:4px 6px" class="inv-rc-date" data-idx="${i}">${invRcDateCellHtml(rc,i)}</td>
           <td style="padding:4px 6px">${esc(invItemName(rc.itemId))}</td>
           <td style="padding:4px 6px;text-align:right">${Number(rc.quantityReceived)}</td>
-          <td style="padding:4px 6px">${rc.invoiceNumber?esc(rc.invoiceNumber):'—'}</td>
+          <td style="padding:4px 6px" class="inv-rc-inv" data-idx="${i}">${invRcInvCellHtml(rc,i)}</td>
         </tr>`;}).join('')}</tbody></table>`;
   }catch(e){
     if(invEditPurchaseId===id) box.innerHTML='<div style="font-size:12px;color:var(--g3)">Receipts unavailable</div>';
@@ -16589,6 +16589,88 @@ async function invRcDateSave(i){
     btn.disabled=false;
     showErr(e.message);
     showToast(e.message,'error');
+  }
+}
+// ── Receipt invoice number: inline edit (PATCH …/receipts/:lotId {invoiceNumber, applyToSameInvoice}) ──
+function invRcInvOf(rc){ return String((rc&&rc.invoiceNumber)||'').trim(); }
+// Receipts (rows) of this purchase sharing rc's invoice number, including rc itself.
+function invRcSameInvoiceRows(rc){
+  const v=invRcInvOf(rc); if(!v) return [];
+  return (window._invEpReceipts||[]).filter(x=>invRcInvOf(x)===v);
+}
+function invRcInvCellHtml(rc,i){
+  const v=invRcInvOf(rc);
+  const label=v?`<span title="${esc(v)}" style="display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">${esc(v)}</span>`:'—';
+  if(!invCanEditPurchases()||!invRcLotId(rc)) return `<span style="white-space:nowrap">${label}</span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${label}<button type="button" title="Edit invoice number" aria-label="Edit invoice number" onclick="event.stopPropagation();invRcInvEdit(${i})" style="background:none;border:none;padding:2px;margin:0;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${INV_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button></span>`;
+}
+function invRcInvCell(i){ return document.querySelector(`#inv-ep-receipts td.inv-rc-inv[data-idx="${i}"]`); }
+function invRcInvEdit(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcInvCell(i);
+  if(!rc||!td) return;
+  const lot=invRcLotId(rc);
+  const same=invRcSameInvoiceRows(rc);
+  // Only offer "apply to all" when the same invoice number is on another receipt (a different lot).
+  const showAll=same.some(x=>invRcLotId(x)!==lot);
+  const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
+  td.innerHTML=`<div onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:center;gap:4px">
+      <input type="text" class="inv-rc-inv-input" value="${esc(invRcInvOf(rc))}" maxlength="200" aria-label="Invoice number" onkeydown="invRcInvKey(event,${i})" style="flex:1 1 auto;min-width:90px;width:120px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--white);color:var(--dark)">
+      <button type="button" class="inv-rc-inv-save" title="Save" onclick="event.stopPropagation();invRcInvSave(${i})" style="${btnCss};color:var(--st-done,#1E8449);font-size:14px">✓</button>
+      <button type="button" class="inv-rc-inv-cancel" title="Cancel" onclick="event.stopPropagation();invRcInvCancel(${i})" style="${btnCss};color:var(--red);font-size:15px">×</button>
+    </div>
+    ${showAll?`<label style="display:flex;align-items:center;gap:5px;margin-top:4px;font-size:11px;color:var(--g3);cursor:pointer;white-space:nowrap"><input type="checkbox" class="inv-rc-inv-all" checked style="margin:0">Apply to all ${same.length} receipts with this invoice number</label>`:''}
+    <div class="inv-rc-inv-error" style="display:none;color:var(--red);font-size:11px;margin-top:3px"></div>
+  </div>`;
+  const inp=td.querySelector('input'); inp.focus(); inp.select();
+}
+function invRcInvKey(e,i){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); invRcInvSave(i); }
+  else if(e.key==='Escape'){ e.preventDefault(); invRcInvCancel(i); }
+}
+function invRcInvCancel(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcInvCell(i);
+  if(!rc||!td) return;
+  if(td.querySelector('.inv-rc-inv-save')?.disabled) return; // saving
+  td.innerHTML=invRcInvCellHtml(rc,i);
+}
+async function invRcInvSave(i){
+  const rc=(window._invEpReceipts||[])[i], td=invRcInvCell(i);
+  if(!rc||!td) return;
+  const purchaseId=invEditPurchaseId;
+  const input=td.querySelector('.inv-rc-inv-input'), err=td.querySelector('.inv-rc-inv-error');
+  const allBox=td.querySelector('.inv-rc-inv-all');
+  const controls=[...td.querySelectorAll('input,button')];
+  if(controls.some(c=>c.disabled)) return;
+  const value=input.value.trim();
+  const applyAll=!!(allBox&&allBox.checked);
+  const oldVal=invRcInvOf(rc);
+  if(value===oldVal){ invRcInvCancel(i); return; }
+  err.style.display='none';
+  controls.forEach(c=>c.disabled=true);
+  try{
+    const r=await fetch(`/api/inventory/purchases/${purchaseId}/receipts/${encodeURIComponent(invRcLotId(rc))}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoiceNumber:value,applyToSameInvoice:applyAll})});
+    if(!r.ok){
+      const d=await r.json().catch(()=>({}));
+      throw new Error(d.error||d.message||`Could not update the invoice number (error ${r.status}).`);
+    }
+    // Update this receipt's rows (same lot) and, if chosen, every row with the old invoice number.
+    const lot=invRcLotId(rc), rows=window._invEpReceipts||[];
+    rows.forEach(x=>{ if(invRcLotId(x)===lot||(applyAll&&oldVal&&invRcInvOf(x)===oldVal)) x.invoiceNumber=value; });
+    if(invEditPurchaseId===purchaseId){
+      rows.forEach((x,j)=>{
+        const c=invRcInvCell(j);
+        if(c&&(j===i||!c.querySelector('.inv-rc-inv-input'))) c.innerHTML=invRcInvCellHtml(x,j);
+      });
+    }
+    showToast('Invoice number updated ✓','success');
+    await loadInvData();
+    renderView();
+  }catch(e){
+    controls.forEach(c=>c.disabled=false);
+    err.textContent=e.message; err.style.display='block';
+    input.focus();
   }
 }
 // Invoice-number prompt shown before saving when any line's Received
