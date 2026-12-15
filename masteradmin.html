@@ -22,6 +22,17 @@
 
   /* ── Login screen ── */
   #login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+  /* Groups (super admin) + role-based hiding for group admins */
+  .ma-role-hidden{display:none!important}
+  .ma-swatch{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.15);vertical-align:-3px;margin-right:4px}
+  .ma-group-login-logo{display:block;max-width:180px;max-height:64px;object-fit:contain;margin:0 auto 12px}
+  .ma-color-opt{display:flex;align-items:center;gap:8px}
+  .ma-color-opt input[type=color]{padding:4px;height:38px;flex:1}
+  .ma-color-opt input[type=color]:disabled{opacity:.35}
+  .ma-admin-list{list-style:none;margin:0 0 14px;padding:0;border:1px solid var(--border);border-radius:8px}
+  .ma-admin-list li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;font-size:13px}
+  .ma-admin-list li+li{border-top:1px solid var(--border)}
+  .ma-admin-list .sub{color:var(--g3);font-size:12px}
   .login-card{background:var(--white);border-radius:16px;padding:40px;width:100%;max-width:380px;
     box-shadow:0 4px 24px rgba(0,0,0,.08)}
   .login-logo{text-align:center;margin-bottom:28px}
@@ -1887,8 +1898,9 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <div id="login-screen">
   <div class="login-card">
     <div class="login-logo">
-      <h1><img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28" style="vertical-align:-7px;margin-right:6px">OGTrack</h1>
-      <p>Master Admin Portal</p>
+      <img id="login-group-logo" class="ma-group-login-logo" alt="" hidden>
+      <h1 id="login-title"><img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28" style="vertical-align:-7px;margin-right:6px">OGTrack</h1>
+      <p id="login-sub">Master Admin Portal</p>
     </div>
     <div class="field">
       <label>Email</label>
@@ -1915,30 +1927,33 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <aside class="dash-sidenav ma-sidebar" id="ma-sidebar" aria-label="Main navigation">
       <div class="ma-brand">
         <img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28">
-        <div><div class="ma-brand-name">OGTrack</div><div class="ma-brand-sub">Master Admin</div></div>
+        <div><div class="ma-brand-name" id="ma-brand-name">OGTrack</div><div class="ma-brand-sub" id="ma-brand-sub">Master Admin</div></div>
       </div>
       <nav class="ma-nav">
         <div class="ma-nav-label">Workspace</div>
         <button type="button" class="dash-sidenav-item active" id="dashNavDashboard" onclick="switchDashPage('dashboard')" title="Overview">
           <span class="ma-i" data-icon="layout"></span><span>Overview</span>
         </button>
-        <button type="button" class="dash-sidenav-item" id="dashNavFlows" onclick="switchDashPage('flows')" title="Flows">
+        <button type="button" class="dash-sidenav-item" id="dashNavFlows" data-super-only onclick="switchDashPage('flows')" title="Flows">
           <span class="ma-i" data-icon="workflow"></span><span>Flows</span>
         </button>
         <div class="ma-nav-label">Manage</div>
         <button type="button" class="ma-nav-link" onclick="maJump('ma-projects')" title="Projects">
           <span class="ma-i" data-icon="building"></span><span>Projects</span><span class="ma-count" id="ma-nav-projects-count">—</span>
         </button>
-        <button type="button" class="ma-nav-link" onclick="maJump('pending-users-section')" title="Pending sign-ups">
+        <button type="button" class="ma-nav-link" data-super-only onclick="maJump('groups-section')" title="Groups">
+          <span class="ma-i" data-icon="layers"></span><span>Groups</span><span class="ma-count" id="ma-nav-groups-count">—</span>
+        </button>
+        <button type="button" class="ma-nav-link" data-super-only onclick="maJump('pending-users-section')" title="Pending sign-ups">
           <span class="ma-i" data-icon="userPlus"></span><span>Pending sign-ups</span><span class="ma-count" id="ma-nav-pending-count">—</span>
         </button>
-        <button type="button" class="ma-nav-link" onclick="maJump('zoho-section')" title="Zoho Books">
+        <button type="button" class="ma-nav-link" data-super-only onclick="maJump('zoho-section')" title="Zoho Books">
           <span class="ma-i" data-icon="book"></span><span>Zoho Books</span>
         </button>
       </nav>
       <div class="ma-sidebar-foot">
         <div class="ma-avatar" id="ma-admin-avatar">A</div>
-        <div class="ma-user"><div class="ma-user-name" id="admin-name"></div><div class="ma-user-role">Master admin</div></div>
+        <div class="ma-user"><div class="ma-user-name" id="admin-name"></div><div class="ma-user-role" id="ma-user-role">Master admin</div></div>
         <button type="button" class="ma-btn ma-btn-ghost ma-icon-btn" onclick="signOut()" title="Sign out" aria-label="Sign out"><span class="ma-i" data-icon="logout"></span></button>
       </div>
     </aside>
@@ -1958,7 +1973,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <div class="ma-page-head">
               <div>
                 <h1>Overview</h1>
-                <p>Tenants, provisioning and sign-ups across every OGTrack project.</p>
+                <p id="ma-page-sub">Tenants, provisioning and sign-ups across every OGTrack project.</p>
               </div>
               <div class="ma-page-actions">
                 <button class="ma-btn ma-btn-primary" onclick="openCompanyModal()"><span class="ma-i" data-icon="plus"></span>New project</button>
@@ -1982,7 +1997,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                 <div class="ma-kpi-value" id="stat-prov">—</div>
                 <div class="ma-kpi-meta" id="ma-kpi-prov-meta"><span class="ma-skel w60"></span></div>
               </article>
-              <article class="ma-card ma-kpi is-link" onclick="maJump('pending-users-section')" title="Go to pending sign-ups">
+              <article class="ma-card ma-kpi is-link" data-super-only onclick="maJump('pending-users-section')" title="Go to pending sign-ups">
                 <div class="ma-kpi-top"><span class="ma-kpi-label">Pending approvals</span><span class="ma-i ma-kpi-icon" data-icon="userPlus"></span></div>
                 <div class="ma-kpi-value" id="stat-pending-approvals">—</div>
                 <div class="ma-kpi-meta">Review sign-ups <span class="ma-i" data-icon="arrowRight"></span></div>
@@ -1994,8 +2009,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
               <div class="ma-strip-title"><span class="ma-i" data-icon="calendar"></span>This month</div>
               <div class="ma-strip-items">
                 <div class="ma-strip-item"><span>New projects</span><strong id="kpi-month-companies">—</strong></div>
-                <div class="ma-strip-item"><span>New sign-ups</span><strong id="kpi-month-pending">—</strong></div>
-                <div class="ma-strip-item"><span>Provisioning failures</span><strong id="kpi-month-failures">—</strong></div>
+                <div class="ma-strip-item" data-super-only><span>New sign-ups</span><strong id="kpi-month-pending">—</strong></div>
+                <div class="ma-strip-item" data-super-only><span>Provisioning failures</span><strong id="kpi-month-failures">—</strong></div>
                 <div class="ma-strip-item"><span>Suspended projects</span><strong id="stat-suspended">—</strong></div>
               </div>
             </section>
@@ -2030,11 +2045,11 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                   </div>
                 </div>
               </section>
-              <section class="ma-card ma-span-7">
+              <section class="ma-card ma-span-7" data-super-only>
                 <div class="ma-card-head"><div><h3>Pending sign-ups by project</h3><p>Users waiting for approval, grouped by project</p></div></div>
                 <div class="ma-card-body"><div class="ma-chart sm" id="chart-pending-by-project"><span class="ma-skel ma-skel-chart"></span></div></div>
               </section>
-              <section class="ma-card ma-span-5">
+              <section class="ma-card ma-span-5" data-super-only>
                 <div class="ma-card-head"><div><h3>Zoho Books coverage</h3><p>Zoho-enabled projects with a live connection</p></div></div>
                 <div class="ma-card-body" id="ma-zoho-coverage"><span class="ma-skel w40"></span><span class="ma-skel"></span><span class="ma-skel w80"></span></div>
               </section>
@@ -2063,8 +2078,28 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
               </div>
             </section>
 
+            <!-- Groups (super admin only) -->
+            <section class="ma-card ma-table-card" id="groups-section" data-super-only>
+              <div class="ma-card-head">
+                <div><h2>Groups <span class="ma-count" id="ma-group-count">—</span></h2><p>A group owns a set of projects and has its own admins, who manage only that group's projects.</p></div>
+                <div class="ma-card-actions">
+                  <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="openGroupModal()"><span class="ma-i" data-icon="plus"></span>New group</button>
+                </div>
+              </div>
+              <div class="ma-table-wrap">
+                <table class="ma-table">
+                  <thead>
+                    <tr><th>Group</th><th>Branding</th><th>Status</th><th>Projects</th><th class="right">Actions</th></tr>
+                  </thead>
+                  <tbody id="groups-tbody">
+                    <tr class="ma-state-row"><td colspan="5" class="ma-skel-cell"><span class="ma-skel w40"></span><span class="ma-skel w60"></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
             <!-- Pending sign-ups -->
-            <section class="ma-card ma-table-card" id="pending-users-section">
+            <section class="ma-card ma-table-card" id="pending-users-section" data-super-only>
               <div class="ma-card-head">
                 <div><h2>Pending sign-ups <span class="ma-count" id="ma-pending-count">—</span></h2><p>Accounts waiting for approval across all projects.</p></div>
                 <div class="ma-card-actions">
@@ -2086,7 +2121,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             </section>
 
             <!-- Zoho Books -->
-            <section class="ma-card ma-table-card" id="zoho-section">
+            <section class="ma-card ma-table-card" id="zoho-section" data-super-only>
               <div class="ma-card-head">
                 <div><h2>Zoho Books</h2><p>Connected Zoho organisations and the projects linked to them.</p></div>
                 <div class="ma-card-actions">
@@ -2179,6 +2214,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <label>Region <span style="font-weight:400;color:var(--g3)">(which Azure SQL server this project's database is created on)</span></label>
         <select id="cm-region"></select>
       </div>
+      <div class="field" id="cm-group-field" style="display:none">
+        <label>Group <span style="font-weight:400;color:var(--g3)">(optional — the group whose admins can manage this project)</span></label>
+        <select id="cm-group"></select>
+      </div>
       <div id="cm-admin-fields" class="field-row">
         <div class="field">
           <label>Admin Name <span style="font-weight:400;color:var(--g3)">(first login for this project)</span></label>
@@ -2220,6 +2259,87 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="modal-footer">
       <button class="btn-cancel" onclick="closeModal('company-modal')">Cancel</button>
       <button class="btn-save" id="company-save-btn" onclick="saveCompany()">Create &amp; Provision</button>
+    </div>
+  </div>
+</div>
+
+<!-- Group Modal (super admin) -->
+<div class="modal-overlay" id="group-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3 id="group-modal-title">New Group</h3>
+      <button class="modal-close" onclick="closeModal('group-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field">
+          <label>Group Name *</label>
+          <input type="text" id="gm-name" placeholder="OG Plus Group" maxlength="120"/>
+        </div>
+        <div class="field">
+          <label>Slug * <span style="font-weight:400;color:var(--g3)">(can't be changed later)</span></label>
+          <input type="text" id="gm-slug" placeholder="ogp" maxlength="60"/>
+        </div>
+      </div>
+      <div class="field" style="font-size:12px;color:var(--g3);margin-top:-6px" id="gm-url-note"></div>
+      <div class="field" id="gm-status-field">
+        <label>Status</label>
+        <select id="gm-status">
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Primary Colour</label>
+          <input type="color" id="gm-primary" value="#C0392B" style="padding:4px;height:38px"/>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="gm-secondary-on" onchange="document.getElementById('gm-secondary').disabled=!this.checked"> Secondary Colour</label>
+          <div class="ma-color-opt"><input type="color" id="gm-secondary" value="#2C3E50"/></div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="gm-accent-on" onchange="document.getElementById('gm-accent').disabled=!this.checked"> Accent Colour</label>
+          <div class="ma-color-opt"><input type="color" id="gm-accent" value="#F39C12"/></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Group Logo <span style="font-weight:400;color:var(--g3)">(PNG, JPEG, or SVG — optional)</span></label>
+        <div style="display:flex;align-items:center;gap:12px">
+          <img id="gm-logo-preview" src="" alt="" style="display:none;width:48px;height:48px;object-fit:contain;background:#f5f5f5;border:1px solid var(--border);border-radius:8px"/>
+          <input type="file" id="gm-logo-file" accept="image/png,image/jpeg,image/svg+xml" onchange="uploadGroupLogo(this)"/>
+          <span id="gm-logo-status" style="font-size:12px;color:var(--g3)"></span>
+        </div>
+        <input type="hidden" id="gm-logo" value=""/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('group-modal')">Cancel</button>
+      <button class="btn-save" id="group-save-btn" onclick="saveGroup()">Create Group</button>
+    </div>
+  </div>
+</div>
+
+<!-- Group Admins Modal (super admin) -->
+<div class="modal-overlay" id="group-admins-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3 id="group-admins-title">Group admins</h3>
+      <button class="modal-close" onclick="closeModal('group-admins-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--g3);margin:0 0 10px">Group admins sign in on the normal master-admin login and only see this group's projects. They can't create groups or other admins.</p>
+      <ul class="ma-admin-list" id="ga-list"><li class="sub">Loading…</li></ul>
+      <h4 style="font-size:13px;margin:0 0 8px">Add an admin</h4>
+      <div class="field-row">
+        <div class="field"><label>Name *</label><input type="text" id="ga-name" maxlength="120" autocomplete="off"/></div>
+        <div class="field"><label>Email *</label><input type="email" id="ga-email" maxlength="160" autocomplete="off"/></div>
+      </div>
+      <div class="field"><label>Password * <span style="font-weight:400;color:var(--g3)">(at least 8 characters — share it with them securely)</span></label><input type="password" id="ga-password" autocomplete="new-password"/></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('group-admins-modal')">Close</button>
+      <button class="btn-save" id="ga-save-btn" onclick="createGroupAdmin()">Create Admin</button>
     </div>
   </div>
 </div>
@@ -2303,6 +2423,83 @@ const MA_WANTS_AIDA = (() => {
   return parts[0] === 'master-admin' && parts[1] === 'aida';
 })();
 
+// ── Admin role (super_admin | group_admin) ──────────────────────────────────
+// Read from the JWT itself (login, /refresh and the SSO exchange all put
+// adminRole/groupId in it). A token with no adminRole — minted before groups
+// existed — is a super admin. This only decides what the UI shows: every
+// endpoint is scoped server-side by the same token.
+function maTokenPayload(){
+  try{
+    const part=String(token||'').split('.')[1]; if(!part) return {};
+    const b=part.replace(/-/g,'+').replace(/_/g,'/'), padded=b+'='.repeat((4-b.length%4)%4);
+    return JSON.parse(decodeURIComponent(escape(atob(padded))))||{};
+  }catch(e){ return {}; }
+}
+function maIsGroupAdmin(){ return maTokenPayload().adminRole==='group_admin'; }
+function maGroupId(){ return maTokenPayload().groupId||null; }
+const maSameId=(a,b)=>a!=null&&b!=null&&String(a).toLowerCase()===String(b).toLowerCase();
+
+let groups = [];          // GET /api/masteradmin/groups (super admin: all; group admin: own)
+let groupsLoadError = null;
+let groupsLoaded = false;
+const MA_ORIG_TITLE = document.title;
+let editingGroupId = null;
+let groupAdminsFor = null;
+let maMyGroup = null;      // a group admin's own group (for the sidebar name/colour)
+function maGroupName(id){ const g=groups.find(x=>maSameId(x.id,id)); return g?g.name:''; }
+const maHex=c=>/^#[0-9a-f]{6}$/i.test(String(c||''))?c:null;
+function maSetBrandColor(c){
+  const root=document.documentElement.style;
+  if(maHex(c)){ root.setProperty('--red',c); root.setProperty('--red2',c); }
+  else { root.removeProperty('--red'); root.removeProperty('--red2'); }
+}
+
+// Group-branded login: /<group-slug>/admin (redirected here by index.html as
+// ?group=<slug>) or /master-admin/<group-slug>. Branding only — the login
+// call itself never needs the slug.
+const MA_GROUP_SLUG = (() => {
+  const q = new URLSearchParams(location.search).get('group');
+  const parts = location.pathname.split('/').filter(Boolean);
+  const s = q || (parts[0] === 'master-admin' && parts[1] && parts[1] !== 'aida' ? parts[1] : '');
+  return String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+})();
+let _maLoginBranding = null;
+function maApplyLoginBranding(){
+  const b=_maLoginBranding; if(!b) return;
+  const logo=document.getElementById('login-group-logo');
+  if(b.logo){ logo.src=b.logo; logo.alt=b.name||''; logo.hidden=false; }
+  document.getElementById('login-title').textContent=b.name||b.slug;
+  document.getElementById('login-sub').textContent='Admin Portal';
+  document.title=(b.name||b.slug)+' · Admin';
+  maSetBrandColor(b.primaryColor);
+}
+async function loadGroupLoginBranding(){
+  if(!MA_GROUP_SLUG) return;
+  try{
+    const r=await fetch(`${API}/api/masteradmin/groups/by-slug/${encodeURIComponent(MA_GROUP_SLUG)}`);
+    if(r.status===403){ document.getElementById('login-sub').textContent='This group\'s portal is currently suspended.'; return; }
+    if(!r.ok) return; // unknown group → plain master-admin login
+    _maLoginBranding=await r.json();
+    if(document.getElementById('main-screen').style.display!=='block') maApplyLoginBranding();
+  }catch(e){}
+}
+loadGroupLoginBranding();
+
+// Shows/hides super-admin-only parts and relabels the shell for a group admin.
+function applyAdminRoleUi(){
+  const ga=maIsGroupAdmin();
+  document.querySelectorAll('[data-super-only]').forEach(el=>el.classList.toggle('ma-role-hidden',ga));
+  const gName=(maMyGroup&&maMyGroup.name)||'';
+  document.getElementById('ma-user-role').textContent=ga?('Group admin'+(gName?' · '+gName:'')):'Master admin';
+  document.getElementById('ma-brand-name').textContent=ga&&gName?gName:'OGTrack';
+  document.getElementById('ma-brand-sub').textContent=ga?'Group Admin':'Master Admin';
+  document.getElementById('ma-page-sub').textContent=ga
+    ?`Projects and provisioning for ${gName||'your group'}.`
+    :'Tenants, provisioning and sign-ups across every OGTrack project.';
+  maSetBrandColor(ga&&maMyGroup?maMyGroup.primary_color:null);
+  document.title=ga&&gName?gName+' · Admin':MA_ORIG_TITLE;
+}
+
 // ── Auth ───────────────────────────────────────────────────────────────────
 async function doLogin() {
   const email = document.getElementById('login-email').value.trim();
@@ -2361,6 +2558,8 @@ function signOut() {
   localStorage.removeItem('ma_admin');
   document.getElementById('main-screen').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
+  groups = []; maMyGroup = null; groupsLoadError = null; groupsLoaded = false;
+  maSetBrandColor(null); maApplyLoginBranding();
 }
 
 // Single-flight refresh — several requests can 401 around the same moment
@@ -2431,10 +2630,19 @@ function showMain() {
   // The launcher belongs on every logged-in screen — create it unconditionally,
   // the same way the tenant app's launchApp() does.
   ensureAidaOverlay();
+  applyAdminRoleUi();
   loadCompanies();
-  loadPendingUsers();
-  loadDashboardSummary();
-  loadZohoConnections();
+  loadGroups();
+  // Pending sign-ups, the dashboard summary and Zoho are platform-wide on
+  // the server (not group-scoped), so a group admin doesn't load them —
+  // their overview is built from their own (scoped) companies list instead.
+  if (!maIsGroupAdmin()) {
+    loadPendingUsers();
+    loadDashboardSummary();
+    loadZohoConnections();
+  } else {
+    _dashSummaryData = {};
+  }
   if (MA_WANTS_AIDA) openAidaOverlay({skipPush:true});
 }
 
@@ -2485,12 +2693,13 @@ function renderCompanies() {
           ? `<span class="ma-badge info"><span class="ma-i ma-spin">${maIcon('loader')}</span>Running…</span>`
           : `<span class="ma-muted">—</span>`;
     const modules = (c.enabled_modules||[]).map(m=>`<span class="ma-chip" title="${esc(m)}">${esc(maModuleLabel(m))}</span>`).join('');
-    const search = [c.name, c.slug, c.db_name, c.status, c.sql_region, ...(c.enabled_modules||[]).map(maModuleLabel)].join(' ').toLowerCase();
+    const gName = !maIsGroupAdmin() && c.group_id ? maGroupName(c.group_id) : '';
+    const search = [c.name, c.slug, c.db_name, c.status, c.sql_region, gName, ...(c.enabled_modules||[]).map(maModuleLabel)].join(' ').toLowerCase();
     return `<tr data-search="${esc(search)}">
       <td>
         <div class="ma-entity">
           ${c.logo ? `<img class="ma-entity-avatar" src="${esc(c.logo)}" alt="" style="object-fit:contain;padding:3px">` : `<div class="ma-entity-avatar">${esc((c.name||'?').charAt(0).toUpperCase())}</div>`}
-          <div><div class="ma-entity-name">${esc(c.name)}</div><div class="ma-entity-sub ma-mono">${esc(c.slug)}</div></div>
+          <div><div class="ma-entity-name">${esc(c.name)}</div><div class="ma-entity-sub ma-mono">${esc(c.slug)}</div>${gName?`<div class="ma-entity-sub" title="Group">${maIcon('layers')} ${esc(gName)}</div>`:''}</div>
         </div>
       </td>
       <td><div class="ma-mono">${esc(c.db_name)}</div>${c.sql_region ? `<div class="ma-entity-sub" title="Region">${maIcon('globe')} ${esc(c.sql_region)}</div>` : ''}</td>
@@ -2510,6 +2719,196 @@ function renderCompanies() {
   renderDashboardSummary();
   renderZohoUnconnected();
   maFilterProjects();
+  renderGroups(); // project counts per group
+}
+
+// ── Groups (super admin: create/edit groups and their admins) ───────────────
+async function loadGroups() {
+  try {
+    const r = await authFetch('/api/masteradmin/groups');
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && d.error) || `Couldn't load groups (error ${r.status})`);
+    groups = Array.isArray(d) ? d : [];
+    groupsLoadError = null;
+  } catch (e) { groups = []; groupsLoadError = e.message; }
+  groupsLoaded = true;
+  if (maIsGroupAdmin()) {
+    maMyGroup = groups.find(g => maSameId(g.id, maGroupId())) || groups[0] || null;
+    applyAdminRoleUi();
+  }
+  renderGroups();
+  if (window._maCompaniesLoaded) renderCompanies();
+}
+
+function renderGroups() {
+  const tbody = document.getElementById('groups-tbody');
+  if (!tbody || maIsGroupAdmin() || !groupsLoaded) return;
+  _maSetText('ma-group-count', groupsLoadError ? '—' : groups.length);
+  _maSetText('ma-nav-groups-count', groupsLoadError ? '—' : groups.length);
+  if (groupsLoadError) {
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('alert',"Couldn't load groups",esc(groupsLoadError)+' — has core/02_platform_groups.sql been run on OGCore?','',true)}</td></tr>`;
+    return;
+  }
+  if (!groups.length) {
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('layers','No groups yet','Create a group to give a set of projects their own admins.','<button class="ma-btn ma-btn-primary ma-btn-sm" onclick="openGroupModal()">'+maIcon('plus')+'New group</button>')}</td></tr>`;
+    return;
+  }
+  const swatch = (c, label) => maHex(c) ? `<span class="ma-swatch" style="background:${c}" title="${label} ${c}"></span>` : '';
+  tbody.innerHTML = groups.map(g => {
+    const n = (companies || []).filter(c => maSameId(c.group_id, g.id)).length;
+    const avatar = g.logo_url
+      ? `<img class="ma-entity-avatar" src="${esc(g.logo_url)}" alt="" style="object-fit:contain;padding:3px">`
+      : `<div class="ma-entity-avatar" style="${maHex(g.primary_color)?`background:${g.primary_color};color:#fff`:''}">${esc((g.name||'?').charAt(0).toUpperCase())}</div>`;
+    return `<tr>
+      <td><div class="ma-entity">${avatar}<div><div class="ma-entity-name">${esc(g.name)}</div><div class="ma-entity-sub ma-mono">${esc(g.slug)}</div></div></div></td>
+      <td>${swatch(g.primary_color,'Primary')}${swatch(g.secondary_color,'Secondary')}${swatch(g.accent_color,'Accent')}</td>
+      <td><span class="ma-badge ma-badge-dot ${g.status==='active'?'ok':'warn'}" style="text-transform:capitalize">${esc(g.status||'active')}</span></td>
+      <td>${n}</td>
+      <td class="right"><div class="ma-row-actions">
+        <button class="ma-btn ma-btn-secondary ma-btn-xs ma-btn-icon" onclick="openGroupModal('${esc(g.id)}')" title="Edit group" aria-label="Edit ${esc(g.name)}">${maIcon('pencil')}</button>
+        <button class="ma-btn ma-btn-secondary ma-btn-xs" onclick="openGroupAdmins('${esc(g.id)}')">${maIcon('userPlus')}Admins</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function openGroupModal(id) {
+  const g = id ? groups.find(x => maSameId(x.id, id)) : null;
+  editingGroupId = g ? g.id : null;
+  document.getElementById('group-modal-title').textContent = g ? 'Edit Group' : 'New Group';
+  document.getElementById('group-save-btn').textContent = g ? 'Save Changes' : 'Create Group';
+  document.getElementById('gm-name').value = g?.name || '';
+  const slug = document.getElementById('gm-slug');
+  slug.value = g?.slug || ''; slug.disabled = !!g; // slug is fixed once created
+  const note = document.getElementById('gm-url-note');
+  note.textContent = g ? `Admin login for this group: ${location.origin}/${g.slug}/admin` : 'The group\'s admins get a branded login at /<slug>/admin.';
+  document.getElementById('gm-status-field').style.display = g ? '' : 'none';
+  document.getElementById('gm-status').value = g?.status === 'suspended' ? 'suspended' : 'active';
+  document.getElementById('gm-primary').value = maHex(g?.primary_color) || '#C0392B';
+  for (const [k, def] of [['secondary','#2C3E50'],['accent','#F39C12']]) {
+    const v = maHex(g?.[k+'_color']);
+    document.getElementById(`gm-${k}-on`).checked = !!v;
+    const inp = document.getElementById(`gm-${k}`); inp.value = v || def; inp.disabled = !v;
+  }
+  document.getElementById('gm-logo').value = g?.logo_url || '';
+  const prev = document.getElementById('gm-logo-preview');
+  if (g?.logo_url) { prev.src = g.logo_url; prev.style.display = 'block'; } else { prev.src = ''; prev.style.display = 'none'; }
+  document.getElementById('gm-logo-file').value = '';
+  document.getElementById('gm-logo-status').textContent = '';
+  document.getElementById('group-modal').classList.add('open');
+  setTimeout(() => document.getElementById('gm-name').focus(), 100);
+}
+
+async function uploadGroupLogo(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('gm-logo-status');
+  const preview = document.getElementById('gm-logo-preview');
+  statusEl.textContent = 'Uploading…';
+  try {
+    const form = new FormData();
+    form.append('logo', file);
+    const r = await withTokenRefresh(() => fetch(`${API}/api/masteradmin/upload-logo`, {
+      method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: form,
+    }));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    document.getElementById('gm-logo').value = d.url;
+    preview.src = d.url; preview.style.display = 'block';
+    statusEl.textContent = 'Uploaded ✓';
+  } catch (e) {
+    statusEl.textContent = '';
+    showToast(e.message || 'Logo upload failed', 'error');
+  }
+}
+
+async function saveGroup() {
+  const name = document.getElementById('gm-name').value.trim();
+  const slug = document.getElementById('gm-slug').value.trim().toLowerCase();
+  const opt = k => document.getElementById(`gm-${k}-on`).checked ? document.getElementById(`gm-${k}`).value : null;
+  const body = {
+    name,
+    logo_url: document.getElementById('gm-logo').value.trim() || null,
+    primary_color: document.getElementById('gm-primary').value,
+    secondary_color: opt('secondary'),
+    accent_color: opt('accent'),
+  };
+  if (!name) { showToast('Group name is required', 'error'); return; }
+  if (!editingGroupId) {
+    if (!/^[a-z0-9-]+$/.test(slug)) { showToast('Slug can only use lowercase letters, numbers and dashes', 'error'); return; }
+    if (slug === 'aida' || slug === 'master-admin') { showToast(`"${slug}" is reserved — pick another slug`, 'error'); return; }
+  }
+  const btn = document.getElementById('group-save-btn');
+  btn.disabled = true; btn.textContent = editingGroupId ? 'Saving…' : 'Creating…';
+  try {
+    const r = editingGroupId
+      ? await authFetch(`/api/masteradmin/groups/${encodeURIComponent(editingGroupId)}`, { method: 'PATCH', body: JSON.stringify({ ...body, status: document.getElementById('gm-status').value }) })
+      : await authFetch('/api/masteradmin/groups', { method: 'POST', body: JSON.stringify({ ...body, slug }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Couldn't save the group (error ${r.status})`);
+    const created = !editingGroupId;
+    closeModal('group-modal');
+    showToast(created ? 'Group created — now add its first admin ✓' : 'Group updated ✓', 'success');
+    await loadGroups();
+    if (created && d && d.id) openGroupAdmins(d.id);
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = editingGroupId ? 'Save Changes' : 'Create Group';
+  }
+}
+
+async function openGroupAdmins(id) {
+  const g = groups.find(x => maSameId(x.id, id));
+  if (!g) return;
+  groupAdminsFor = g.id;
+  document.getElementById('group-admins-title').textContent = `Admins — ${g.name}`;
+  ['ga-name','ga-email','ga-password'].forEach(f => document.getElementById(f).value = '');
+  document.getElementById('group-admins-modal').classList.add('open');
+  await loadGroupAdmins();
+  setTimeout(() => document.getElementById('ga-name').focus(), 100);
+}
+
+async function loadGroupAdmins() {
+  const list = document.getElementById('ga-list');
+  const id = groupAdminsFor;
+  list.innerHTML = '<li class="sub">Loading…</li>';
+  try {
+    const r = await authFetch(`/api/masteradmin/groups/${encodeURIComponent(id)}/admins`);
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && d.error) || `error ${r.status}`);
+    if (groupAdminsFor !== id) return;
+    list.innerHTML = (Array.isArray(d) && d.length)
+      ? d.map(a => `<li><div><div><b>${esc(a.name)}</b></div><div class="sub">${esc(a.email)}</div></div><div class="sub" style="text-align:right;text-transform:capitalize">${esc(a.status||'')}${a.created_at?`<br>${esc(new Date(a.created_at).toLocaleDateString('en-GB'))}`:''}</div></li>`).join('')
+      : '<li class="sub">No admins yet — add the first one below.</li>';
+  } catch (e) {
+    list.innerHTML = `<li class="sub" style="color:var(--red)">Couldn't load admins: ${esc(e.message)}</li>`;
+  }
+}
+
+async function createGroupAdmin() {
+  const name = document.getElementById('ga-name').value.trim();
+  const email = document.getElementById('ga-email').value.trim();
+  const password = document.getElementById('ga-password').value;
+  if (!name || !email || !password) { showToast('Name, email and password are all required', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showToast('Enter a valid email address', 'error'); return; }
+  if (password.length < 8) { showToast('Password must be at least 8 characters', 'error'); return; }
+  const btn = document.getElementById('ga-save-btn');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  try {
+    const r = await authFetch(`/api/masteradmin/groups/${encodeURIComponent(groupAdminsFor)}/admins`, {
+      method: 'POST', body: JSON.stringify({ name, email, password }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Couldn't create the admin (error ${r.status})`);
+    ['ga-name','ga-email','ga-password'].forEach(f => document.getElementById(f).value = '');
+    showToast(`${name} can now sign in as this group's admin ✓`, 'success');
+    await loadGroupAdmins();
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create Admin';
+  }
 }
 
 // ── Pending Signups (all companies) ─────────────────────────────────────────
@@ -2918,6 +3317,17 @@ async function openCompanyModal(id) {
   document.getElementById('cm-admin-name').value = '';
   document.getElementById('cm-admin-email').value = '';
   await populateRegionField(company);
+  // Group picker — super admin only. A group admin's projects are always put
+  // in their own group by the server, so the field isn't shown at all.
+  const gField = document.getElementById('cm-group-field'), gSel = document.getElementById('cm-group');
+  if (!maIsGroupAdmin() && !groupsLoadError && groups.length) {
+    const cur = company && company.group_id ? (groups.find(g => maSameId(g.id, company.group_id)) || {}).id || '' : '';
+    gSel.innerHTML = '<option value="">— No group —</option>' + groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}${g.status==='active'?'':' ('+esc(g.status)+')'}</option>`).join('');
+    gSel.value = cur; gSel.dataset.orig = cur;
+    gField.style.display = '';
+  } else {
+    gSel.innerHTML = ''; gSel.dataset.orig = ''; gField.style.display = 'none';
+  }
   document.getElementById('cm-status').value = company?.status || 'active';
   document.getElementById('cm-color').value = company?.primary_color || '#C0392B';
   document.getElementById('cm-logo').value = company?.logo_url || '';
@@ -2997,6 +3407,11 @@ async function saveCompany() {
     .flatMap(v => v==='sitara_bundle' ? SITARA_MODULE_KEYS : [v]);
 
   if (!name) { showToast('Project name is required','error'); return; }
+  // Only sent when the super admin's Group picker is showing (never for a group admin).
+  const gSel = document.getElementById('cm-group');
+  const groupShown = document.getElementById('cm-group-field').style.display !== 'none' && !maIsGroupAdmin();
+  const groupVal = groupShown ? gSel.value : '';
+  const groupChanged = groupShown && groupVal !== (gSel.dataset.orig || '');
 
   const btn = document.getElementById('company-save-btn');
   btn.disabled = true; btn.textContent = editingCompanyId ? 'Saving…' : 'Creating…';
@@ -3004,7 +3419,7 @@ async function saveCompany() {
   try {
     if (editingCompanyId) {
       const r = await authFetch(`/api/masteradmin/companies/${editingCompanyId}`, {
-        method:'PATCH', body: JSON.stringify({ name, status, primary_color, logo_url, enabled_modules }),
+        method:'PATCH', body: JSON.stringify({ name, status, primary_color, logo_url, enabled_modules, ...(groupChanged ? { group_id: groupVal || null } : {}) }),
       });
       if (!r.ok) { const d=await r.json(); throw new Error(d.error); }
       showToast('Project updated ✓','success');
@@ -3014,7 +3429,7 @@ async function saveCompany() {
       if (!slug || !db_name) { showToast('Slug and database name are required','error'); return; }
       if (!admin_email) { showToast('Admin email is required — it becomes this project\'s first login','error'); return; }
       const r = await authFetch('/api/masteradmin/companies', {
-        method:'POST', body: JSON.stringify({ name, slug, db_name, primary_color, logo_url, enabled_modules, admin_name, admin_email, sql_region: document.getElementById('cm-region').value }),
+        method:'POST', body: JSON.stringify({ name, slug, db_name, primary_color, logo_url, enabled_modules, admin_name, admin_email, sql_region: document.getElementById('cm-region').value, ...(groupVal ? { group_id: groupVal } : {}) }),
       });
       if (!r.ok) { const d=await r.json(); throw new Error(d.error); }
       showToast('Project created — check the Log for the admin\'s temp password once provisioning finishes ✓','success');
@@ -3069,6 +3484,7 @@ async function showLog(companyId, companyName) {
 // Icons (Lucide, ISC licence) as inline SVG so the dashboard has one
 // consistent icon set without another CDN dependency.
 const MA_ICONS={
+  layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
   layout:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   workflow:'<rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
   building:'<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',

@@ -64,6 +64,15 @@
       window.OGTRACK_HAS_SLUG = false;
       return window.OGTRACK_DEFAULT_SLUG || 'ogtrack';
     }
+    // /<group-slug>/admin — a group's own branded admin login. Tenants have
+    // no /admin page, so hand straight over to the master-admin app (which
+    // looks up the group's branding from ?group=). Done here, before the
+    // company-branding lookup below would treat the group slug as a tenant.
+    if (seg && !seg.includes('.') && parts.length === 2 && parts[1].toLowerCase() === 'admin') {
+      location.replace('/master-admin?group=' + encodeURIComponent(seg.toLowerCase()));
+      window.OGTRACK_HAS_SLUG = false;
+      return window.OGTRACK_DEFAULT_SLUG || 'ogtrack';
+    }
     if (seg && !seg.includes('.')) {
       window.OGTRACK_HAS_SLUG = true;
       if (parts[1] === 'careers') {
