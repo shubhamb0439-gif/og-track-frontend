@@ -19060,6 +19060,65 @@ function mfgAsmBatchShortages(all){
   }));
   return Object.values(by);
 }
+// ── Rename a batch (PATCH /manufacturing/assemblies/batch/:batchId {name}) ──
+// Renames only the batch's group label — each assembly's own name underneath
+// is untouched (still edited per assembly).
+function mfgBatchTitleHtml(batchId,name){
+  const id=esc(String(batchId));
+  return `${MFG_LAYERS_ICON}<strong>Batch: ${esc(name||'—')}</strong><button type="button" title="Rename batch" aria-label="Rename batch" onclick="event.stopPropagation();mfgBatchRenameEdit('${id}')" style="background:none;border:none;padding:2px;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex">${MFG_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button>`;
+}
+function mfgBatchTitleEl(batchId){ return document.querySelector(`[data-batch-title="${CSS.escape(String(batchId))}"]`); }
+function mfgBatchName(batchId){ const a=mfgAssemblies.find(x=>x.batchId===batchId); return a?(a.batchName||''):''; }
+function mfgBatchRenameEdit(batchId){
+  const el=mfgBatchTitleEl(batchId); if(!el) return;
+  const id=esc(String(batchId));
+  const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
+  el.innerHTML=`<div onclick="event.stopPropagation()" style="width:100%">
+    <div style="display:flex;align-items:center;gap:4px">${MFG_LAYERS_ICON}<strong>Batch:</strong>
+      <input class="mfg-batch-name-in" type="text" maxlength="200" value="${esc(mfgBatchName(batchId))}" aria-label="Batch name" onkeydown="mfgBatchRenameKey(event,'${id}')" style="flex:1;min-width:120px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--white);color:var(--dark)">
+      <button type="button" class="mfg-batch-save" title="Save" onclick="mfgBatchRenameSave('${id}')" style="${btnCss};color:var(--st-done,#1E8449);font-size:14px">✓</button>
+      <button type="button" class="mfg-batch-cancel" title="Cancel" onclick="mfgBatchRenameCancel('${id}')" style="${btnCss};color:var(--red);font-size:15px">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--g3);margin-top:3px">Renames the batch only — the assemblies inside keep their own names.</div>
+    <div class="mfg-batch-err" style="display:none;color:var(--red);font-size:11px;margin-top:3px"></div>
+  </div>`;
+  const inp=el.querySelector('.mfg-batch-name-in'); inp.focus(); inp.select();
+}
+function mfgBatchRenameKey(e,batchId){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); mfgBatchRenameSave(batchId); }
+  else if(e.key==='Escape'){ e.preventDefault(); mfgBatchRenameCancel(batchId); }
+}
+function mfgBatchRenameCancel(batchId){
+  const el=mfgBatchTitleEl(batchId); if(!el||el.querySelector('.mfg-batch-save')?.disabled) return;
+  el.innerHTML=mfgBatchTitleHtml(batchId,mfgBatchName(batchId));
+}
+async function mfgBatchRenameSave(batchId){
+  const el=mfgBatchTitleEl(batchId); if(!el) return;
+  const inp=el.querySelector('.mfg-batch-name-in'), err=el.querySelector('.mfg-batch-err');
+  const controls=[...el.querySelectorAll('input,button')];
+  if(controls.some(c=>c.disabled)) return;
+  const show=m=>{ err.textContent=m; err.style.display='block'; inp.focus(); };
+  const name=String(inp.value||'').trim();
+  if(!name) return show('Batch name cannot be empty');
+  if(name.length>200) return show('Batch name must be 200 characters or fewer');
+  if(name===mfgBatchName(batchId)) return mfgBatchRenameCancel(batchId);
+  err.style.display='none';
+  controls.forEach(c=>c.disabled=true);
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/batch/${encodeURIComponent(batchId)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||(r.status===404?'Batch not found':`Could not rename the batch (error ${r.status})`));
+    const newName=d.batchName||name;
+    mfgAssemblies.forEach(a=>{ if(a.batchId===batchId) a.batchName=newName; });
+    const now=mfgBatchTitleEl(batchId);
+    if(now) now.innerHTML=mfgBatchTitleHtml(batchId,newName);
+    showToast('Batch renamed ✓','success');
+  }catch(e){
+    controls.forEach(c=>c.disabled=false);
+    show(e.message);
+  }
+}
 function mfgAsmBatchRowHtml(batchId,all,open){
   const first=all[0];
   const id=esc(String(batchId));
@@ -19080,7 +19139,7 @@ function mfgAsmBatchRowHtml(batchId,all,open){
       </div>
     </td>
     <td>
-      <div class="mfg-batch-title">${MFG_LAYERS_ICON}<strong>Batch: ${esc(first.batchName||'—')}</strong></div>
+      <div class="mfg-batch-title" data-batch-title="${id}">${mfgBatchTitleHtml(batchId,first.batchName)}</div>
       <div class="mfg-st-line">${mfgAsmBadgeHtml(cls,cls==='hold'?'On Hold':undefined)}</div>
       <div class="mfg-chips">${chips}</div>
       <div class="mfg-progress" title="${mfgFmtQty(built)} of ${mfgFmtQty(total)} units built"><span class="${cls}" style="width:${pct}%"></span></div>
@@ -22095,6 +22154,84 @@ function zohoSyncBadgeHtml(s){
   return '';
 }
 
+// ── Inline edit: sale number + sale date (PATCH /sales/:id) ──────────────────
+// The auto SALE-0001 number can be replaced with the customer's own invoice
+// reference. Server validates: not empty, ≤ 50 chars, unique per company
+// (case-insensitive) — its 400 `error` text is shown under the field.
+function salesPencilBtn(title,onclick){
+  return `<button type="button" title="${esc(title)}" aria-label="${esc(title)}" onclick="event.stopPropagation();${onclick}" style="background:none;border:none;padding:2px;margin-left:4px;cursor:pointer;color:var(--g3);line-height:0;display:inline-flex;vertical-align:middle">${MFG_ICONS.edit.replace('width="16" height="16"','width="12" height="12"')}</button>`;
+}
+function salesNumCellHtml(s){
+  return `<strong>${esc(s.saleNumber)}</strong>${salesPencilBtn('Edit sale number',`salesFieldEdit('${esc(s.id)}','num')`)}${zohoSyncBadgeHtml(s)}`;
+}
+function salesDateCellHtml(s){
+  return `${s.saleDate?new Date(s.saleDate).toLocaleDateString('en-GB'):'—'}${salesPencilBtn('Edit sale date',`salesFieldEdit('${esc(s.id)}','date')`)}`;
+}
+function salesFieldCell(id,f){ return document.querySelector(`#sales-tbody td[data-sale-${f}="${CSS.escape(String(id))}"]`); }
+function salesFieldEdit(id,f){
+  const s=salesList.find(x=>x.id===id), td=salesFieldCell(id,f);
+  if(!s||!td) return;
+  const isNum=f==='num';
+  const val=isNum?(s.saleNumber||''):(s.saleDate?String(s.saleDate).slice(0,10):'');
+  const inCss='padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--white);color:var(--dark)';
+  const btnCss='background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:5px;font-weight:700;line-height:1;font-family:inherit';
+  td.innerHTML=`<div onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:center;gap:4px">
+      <input class="sale-fld-in" type="${isNum?'text':'date'}" ${isNum?'maxlength="50" placeholder="e.g. INV-2026-001"':''} value="${esc(val)}" aria-label="${isNum?'Sale number':'Sale date'}" onkeydown="salesFieldKey(event,'${esc(id)}','${f}')" style="${isNum?'width:150px;':''}${inCss}">
+      <button type="button" class="sale-fld-save" title="Save" onclick="salesFieldSave('${esc(id)}','${f}')" style="${btnCss};color:var(--st-done,#1E8449);font-size:14px">✓</button>
+      <button type="button" class="sale-fld-cancel" title="Cancel" onclick="salesFieldCancel('${esc(id)}','${f}')" style="${btnCss};color:var(--red);font-size:15px">×</button>
+    </div>
+    <div class="sale-fld-err" style="display:none;color:var(--red);font-size:11px;margin-top:3px;max-width:240px;white-space:normal"></div>
+  </div>`;
+  const inp=td.querySelector('.sale-fld-in'); inp.focus(); if(isNum) inp.select();
+}
+function salesFieldKey(e,id,f){
+  e.stopPropagation();
+  if(e.key==='Enter'){ e.preventDefault(); salesFieldSave(id,f); }
+  else if(e.key==='Escape'){ e.preventDefault(); salesFieldCancel(id,f); }
+}
+function salesFieldCancel(id,f){
+  const s=salesList.find(x=>x.id===id), td=salesFieldCell(id,f);
+  if(!s||!td||td.querySelector('.sale-fld-save')?.disabled) return;
+  td.innerHTML=f==='num'?salesNumCellHtml(s):salesDateCellHtml(s);
+}
+async function salesFieldSave(id,f){
+  const s=salesList.find(x=>x.id===id), td=salesFieldCell(id,f);
+  if(!s||!td) return;
+  const inp=td.querySelector('.sale-fld-in'), err=td.querySelector('.sale-fld-err');
+  const controls=[...td.querySelectorAll('input,button')];
+  if(controls.some(c=>c.disabled)) return;
+  const show=m=>{ err.textContent=m; err.style.display='block'; inp.focus(); };
+  const v=String(inp.value||'').trim();
+  let body;
+  if(f==='num'){
+    if(!v) return show('Sale number cannot be empty');
+    if(v.length>50) return show('Sale number must be 50 characters or fewer');
+    if(v===s.saleNumber) return salesFieldCancel(id,f);
+    body={saleNumber:v};
+  }else{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) return show('Pick a date');
+    if(v===String(s.saleDate||'').slice(0,10)) return salesFieldCancel(id,f);
+    body={saleDate:v};
+  }
+  err.style.display='none';
+  controls.forEach(c=>c.disabled=true);
+  try{
+    const r=await fetch(`/api/sales/${encodeURIComponent(id)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not save (error ${r.status})`);
+    salesList=salesList.map(x=>x.id===id?{...x,saleNumber:d.saleNumber??x.saleNumber,saleDate:d.saleDate??x.saleDate}:x);
+    // Traceability caches each assembly's units (with their sale number) —
+    // drop it so the next visit shows the new number.
+    if(f==='num'&&typeof mfgTraceDetail==='object'&&mfgTraceDetail) Object.keys(mfgTraceDetail).forEach(k=>delete mfgTraceDetail[k]);
+    salesRerenderTableOnly();
+    showToast(f==='num'?`Sale number changed to ${d.saleNumber||v} ✓`:'Sale date updated ✓','success');
+  }catch(e){
+    controls.forEach(c=>c.disabled=false);
+    show(e.message);
+  }
+}
+
 function salesTableHtml(){
   const q=(salesSearchTerm||'').trim().toLowerCase();
   const list = q
@@ -22109,10 +22246,10 @@ function salesTableHtml(){
     : list.map(s=>{
         const cust=crmCustomerRecord?crmCustomerRecord(s.customerId):null;
         return `<tr>
-          <td><strong>${esc(s.saleNumber)}</strong>${zohoSyncBadgeHtml(s)}</td>
+          <td data-sale-num="${esc(s.id)}">${salesNumCellHtml(s)}</td>
           <td><strong>${esc(cust?.name||salesCustomerName(s.customerId))}</strong>${cust?.company?`<div style="font-size:11px;color:var(--g3)">${esc(cust.company)}</div>`:''}</td>
           <td>${esc(s.productSummary||'—')}${s.firstSerial?`<div style="font-size:11px;color:var(--g3)">SN: ${esc(s.firstSerial)}</div>`:''}</td>
-          <td>${s.saleDate?new Date(s.saleDate).toLocaleDateString('en-GB'):'—'}</td>
+          <td data-sale-date="${esc(s.id)}" style="white-space:nowrap">${salesDateCellHtml(s)}</td>
           <td style="text-align:center"><input type="checkbox" ${s.isDelivered?'checked':''} onchange="handleSaleDeliverToggle('${s.id}',this.checked)"></td>
           <td>
             ${crmIconBtn('edit','Edit',`openSaleDetailModal('${s.id}')`)}
