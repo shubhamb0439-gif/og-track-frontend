@@ -1927,6 +1927,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <aside class="dash-sidenav ma-sidebar" id="ma-sidebar" aria-label="Main navigation">
       <div class="ma-brand">
         <img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28">
+        <img id="ma-brand-group-logo" alt="" width="28" height="28" style="display:none;width:28px;height:28px;object-fit:contain;border-radius:6px;flex:none">
         <div><div class="ma-brand-name" id="ma-brand-name">OGTrack</div><div class="ma-brand-sub" id="ma-brand-sub">Master Admin</div></div>
       </div>
       <nav class="ma-nav">
@@ -2448,9 +2449,9 @@ let groupAdminsFor = null;
 let maMyGroup = null;      // a group admin's own group (for the sidebar name/colour)
 function maGroupName(id){ const g=groups.find(x=>maSameId(x.id,id)); return g?g.name:''; }
 const maHex=c=>/^#[0-9a-f]{6}$/i.test(String(c||''))?c:null;
-function maSetBrandColor(c){
+function maSetBrandColor(c,accent){
   const root=document.documentElement.style;
-  if(maHex(c)){ root.setProperty('--red',c); root.setProperty('--red2',c); }
+  if(maHex(c)){ root.setProperty('--red',c); root.setProperty('--red2',maHex(accent)||c); }
   else { root.removeProperty('--red'); root.removeProperty('--red2'); }
 }
 
@@ -2496,7 +2497,14 @@ function applyAdminRoleUi(){
   document.getElementById('ma-page-sub').textContent=ga
     ?`Projects and provisioning for ${gName||'your group'}.`
     :'Tenants, provisioning and sign-ups across every OGTrack project.';
-  maSetBrandColor(ga&&maMyGroup?maMyGroup.primary_color:null);
+  // GET /api/masteradmin/groups returns raw DB columns: logo_url, primary_color,
+  // accent_color (the camelCase logo/primaryColor shape is only the public
+  // by-slug lookup used on the login page).
+  maSetBrandColor(ga&&maMyGroup?maMyGroup.primary_color:null, ga&&maMyGroup?maMyGroup.accent_color:null);
+  const gLogo=ga&&maMyGroup&&maMyGroup.logo_url;
+  const gImg=document.getElementById('ma-brand-group-logo'), aImg=document.querySelector('.ma-brand .ma-aida-logo');
+  if(gLogo){ gImg.src=gLogo; gImg.alt=gName; gImg.style.display=''; if(aImg) aImg.style.display='none'; }
+  else { gImg.style.display='none'; gImg.removeAttribute('src'); if(aImg) aImg.style.display=''; }
   document.title=ga&&gName?gName+' · Admin':MA_ORIG_TITLE;
 }
 
