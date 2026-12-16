@@ -6007,7 +6007,10 @@ function connectSocket(){
       if(currentView!=='messages') renderView();
     }
   });
-  socket.on('bug:updated',bug=>{bugs=bugs.map(b=>b.id===bug.id?bug:b);if(openDetailId===bug.id)viewBug(bug.id);if(currentView!=='messages') renderView();});
+  socket.on('bug:updated',bug=>{
+    // Status/field updates are broadcast without attachmentCount — keep the known one so the 📎 doesn't vanish.
+    if(bug&&bug.attachmentCount==null){const prev=bugs.find(b=>b.id===bug.id);if(prev&&prev.attachmentCount!=null)bug={...bug,attachmentCount:prev.attachmentCount};}
+    bugs=bugs.map(b=>b.id===bug.id?bug:b);if(openDetailId===bug.id)viewBug(bug.id);if(currentView!=='messages') renderView();});
   socket.on('bug:deleted',({id})=>{bugs=bugs.filter(b=>b.id!==id);if(openDetailId===id){closeModal('detail-modal');openDetailId=null;}if(currentView!=='messages') renderView();});
   socket.on('testcase:created',tc=>{
     if(!currentProject||currentProject.id==='__all__'||tc.projectId===currentProject?.id){
@@ -7439,7 +7442,7 @@ const BUG_ATT_FIELD='files';            // multipart field name — must match t
 const BUG_ATT_MAX_FILES=10;
 const BUG_ATT_MAX_BYTES=10*1024*1024;
 // Client-side pre-check only; the backend has the final say (its 400 error text is shown).
-const BUG_ATT_EXTS=['png','jpg','jpeg','gif','webp','bmp','heic','heif','pdf','txt','log','csv','json','xml','zip','mp4','mov','webm','doc','docx','xls','xlsx'];
+const BUG_ATT_EXTS=['png','jpg','jpeg','gif','webp','pdf','txt','log','csv','xlsx','xls','docx','doc','zip','mp4','webm']; // = ATTACHMENT_TYPES in bugs.js
 const BUG_ATT_THUMB_RE=/^image\/(png|jpe?g|gif|webp|bmp)$/i;
 let nbAttFiles=[];          // create form: [{file, url}] (url = local preview for images)
 let nbAttUploading=false;
@@ -7579,6 +7582,7 @@ async function bugAttBlobUrl(att){
   const bugId=bugAtt.bugId;
   if(bugAtt.blobs[att.id]) return bugAtt.blobs[att.id];
   const r=await bugAttFetchFile(att,bugId);
+  if(r.status===403) throw new Error("You don't have access to these attachments");
   if(!r.ok) throw new Error(`Download failed (${r.status})`);
   const blob=await r.blob();
   if(bugAtt.bugId!==bugId) return null; // view closed / switched meanwhile — don't leak a blob URL
@@ -7632,10 +7636,11 @@ function bugAttOpen(bug){
 })();
 async function bugAttLoad(){
   const bugId=bugAtt.bugId;if(!bugId)return;
-  bugAtt.loading=true;bugAtt.error='';bugAttRender();
+  bugAtt.loading=true;bugAtt.error='';bugAtt.denied=false;bugAttRender();
   try{
     const r=await fetch(`/api/bugs/${encodeURIComponent(bugId)}/attachments`);
     const data=await r.json().catch(()=>null);
+    if(r.status===403){if(bugAtt.bugId===bugId)bugAtt.denied=true;return;}
     if(!r.ok) throw new Error((data&&data.error)||'Could not load attachments');
     if(bugAtt.bugId!==bugId) return;
     bugAtt.list=Array.isArray(data)?data:((data&&data.attachments)||[]);
@@ -7645,12 +7650,17 @@ async function bugAttLoad(){
   }catch(e){if(bugAtt.bugId===bugId)bugAtt.error=e.message;}
   finally{if(bugAtt.bugId===bugId){bugAtt.loading=false;bugAttRender();}}
 }
+// Viewing, downloading and adding are open to everyone who can open the bug
+// (assigned developer included); only Delete is limited — same rule as the
+// backend: the uploader, or a superadmin/manager.
 function bugAttCanDelete(att){
-  return isAdminRole(currentUser.role)||(!!att.uploadedBy&&att.uploadedBy===currentUser.name);
+  const norm=s=>String(s||'').trim().toLowerCase();
+  return isAdminRole(currentUser.role)||currentUser.role==='manager'||(!!att.uploadedBy&&norm(att.uploadedBy)===norm(currentUser.name));
 }
 function bugAttRender(){
   const el=document.getElementById('bug-att-section');
   if(!el||!bugAtt.bugId||bugAtt.bugId!==openDetailId) return;
+  if(bugAtt.denied){el.innerHTML='<h4>Attachments</h4><div class="batt-muted">You don\'t have access to these attachments</div>';return;}
   const list=bugAtt.list,imgs=list.filter(attIsThumb),others=list.filter(a=>!attIsThumb(a));
   const meta=a=>`${attFmtSize(a.sizeBytes)} · ${attEsc(a.uploadedBy||'—')} · ${attFmtDate(a.createdAt)}`;
   const delBtn=a=>bugAttCanDelete(a)?`<button type="button" class="batt-act del" onclick="bugAttDelete('${attEsc(a.id)}')" title="Delete" aria-label="Delete ${attEsc(a.fileName)}">${ATT_SVG_DEL}</button>`:'';
@@ -11761,14 +11771,14 @@ function _bugCard(b,isManager){
   return `<div class="story-card" style="border-left:3px solid var(--red)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <span style="font-size:10px;background:#e74c3c22;color:#E74C3C;padding:2px 8px;border-radius:10px;font-weight:700;letter-spacing:.5px">BUG</span>
-      <span style="font-size:11px;color:var(--g3);font-weight:600">${b.id}</span>
+      <span style="font-size:11px;color:var(--g3);font-weight:600">${b.id}${bugAttClipHTML(b)}</span>
     </div>
     <div style="font-weight:600;font-size:13px;margin-bottom:4px">${b.title}</div>
     ${b.extra?.severity?`<div style="font-size:11px;color:var(--g3);margin-bottom:4px">${b.extra.severity}</div>`:''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
       <span style="font-size:11px;color:var(--g3)">${b.assignee||'Unassigned'}</span>
       <div style="display:flex;gap:4px">
-        <button onclick="currentView='bugs';currentBug='${b.id}';renderView()" class="story-move-btn" title="View bug"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button onclick="viewBug('${b.id}')" class="story-move-btn" title="View bug"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
         ${isManager?`<button onclick="unlinkBugFromSprint('${b.id}')" class="story-move-btn" style="color:var(--red)" title="Remove from sprint">✕</button>`:''}
       </div>
     </div>
