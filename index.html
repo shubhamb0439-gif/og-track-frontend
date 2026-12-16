@@ -1216,6 +1216,51 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 .audit-content .what{font-size:12px;color:var(--g2);}
 .audit-content .when{font-size:11px;color:var(--g3);margin-top:1px;}
 .changes-box{background:var(--g5);border-radius:8px;padding:10px;margin-top:6px;font-size:12px;}
+/* ── Bug attachments (create form + bug detail) ── */
+.batt-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px 12px;border:1.5px dashed var(--g4);border-radius:8px;background:var(--g5);color:var(--g2);font-size:13px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;}
+.batt-drop:hover,.batt-drop.over{border-color:var(--red);background:var(--red-light);}
+.batt-drop input{display:none;}
+.batt-drop.disabled{opacity:.55;pointer-events:none;}
+.batt-hint{font-size:11px;color:var(--g3);margin-top:5px;}
+.batt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.batt-chips:empty{display:none;}
+.batt-chip{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px 4px 4px 4px;border:1px solid var(--border);border-radius:7px;background:var(--white);font-size:12px;color:var(--text);}
+.batt-chip img,.batt-chip .batt-ico{width:28px;height:28px;border-radius:4px;object-fit:cover;flex-shrink:0;}
+.batt-ico{display:flex;align-items:center;justify-content:center;background:var(--g5);color:var(--g2);}
+.batt-chip-name{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.batt-chip-size{color:var(--g3);font-size:11px;white-space:nowrap;}
+.batt-x{background:none;border:none;color:var(--g3);font-size:17px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:5px;}
+.batt-x:hover{color:var(--red);background:var(--red-light);}
+.batt-prog{margin-top:8px;font-size:12px;color:var(--g2);}
+.batt-prog-bar{height:5px;background:var(--g5);border-radius:3px;overflow:hidden;margin-top:4px;}
+.batt-prog-bar div{height:100%;width:0;background:var(--red);transition:width .15s;}
+.batt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:8px;}
+.batt-thumb{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--white);display:flex;flex-direction:column;}
+.batt-thumb-img{display:block;width:100%;aspect-ratio:4/3;border:none;padding:0;background:var(--g5);cursor:zoom-in;}
+.batt-thumb-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.batt-thumb-meta{padding:5px 6px 2px;font-size:11px;line-height:1.35;color:var(--g3);min-width:0;}
+.batt-thumb-meta b{display:block;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.batt-thumb-actions{display:flex;justify-content:flex-end;gap:2px;padding:0 4px 4px;}
+.batt-act{background:none;border:none;color:var(--g2);cursor:pointer;padding:4px 6px;border-radius:5px;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-family:inherit;}
+.batt-act:hover{background:var(--g5);color:var(--text);}
+.batt-act.del:hover{background:var(--red-light);color:var(--red);}
+.batt-rows{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;}
+.batt-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid var(--border);border-radius:8px;background:var(--white);font-size:12px;min-width:0;}
+.batt-row .batt-ico{width:30px;height:30px;border-radius:6px;flex-shrink:0;}
+.batt-row-main{flex:1;min-width:0;}
+.batt-row-main b{display:block;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.batt-row-main span{color:var(--g3);font-size:11px;}
+.batt-muted{font-size:12px;color:var(--g3);font-style:italic;margin-bottom:8px;}
+.batt-err{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:7px;background:var(--red-light);color:var(--red);font-size:12px;margin-bottom:8px;}
+.batt-clip{display:inline-block;margin-left:5px;font-size:10px;color:var(--g2);white-space:nowrap;}
+.batt-preview{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
+.batt-preview img{max-width:94vw;max-height:calc(100vh - 90px);object-fit:contain;border-radius:6px;background:#fff;}
+.batt-preview-bar{display:flex;align-items:center;gap:10px;color:#fff;font-size:13px;max-width:94vw;}
+.batt-preview-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.batt-preview-bar button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap;}
+.toast.batt-retry{flex-wrap:wrap;}
+.toast.batt-retry .batt-retry-why{font-size:11px;opacity:.75;margin-top:2px;}
+.toast.batt-retry button{background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;font:inherit;font-weight:600;}
 .confirm-delete{background:#fff8f8;border:1px solid #fcc;border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--red);display:none;flex-direction:column;gap:8px;}
 .confirm-delete.show{display:flex;}
 
@@ -3858,6 +3903,17 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <div class="form-row">
         <div class="form-group"><label>Reporter</label><input type="text" id="f-reporter" readonly style="background:var(--g5)"></div>
       </div>
+      <div class="form-row full" id="nb-att-wrap"><div class="form-group">
+        <label>Attachments</label>
+        <label class="batt-drop" id="nb-att-drop" ondragover="attDragOver(event,this)" ondragleave="attDragLeave(this)" ondrop="attDrop(event,this,'new')">
+          <input type="file" multiple id="nb-att-input" onchange="attAddFiles('new',[...this.files]);this.value=''">
+          <span>Drag files here or click to choose</span>
+          <span style="font-size:11px;color:var(--g3)">or paste a screenshot (Ctrl+V)</span>
+        </label>
+        <div class="batt-hint">Up to 10 files, 10 MB each</div>
+        <div class="batt-chips" id="nb-att-list"></div>
+        <div class="batt-prog" id="nb-att-prog" style="display:none"><span id="nb-att-prog-label">Uploading…</span><div class="batt-prog-bar"><div id="nb-att-prog-bar"></div></div></div>
+      </div></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('new-bug-modal');this.closest('.modal').querySelector('h2').textContent='Raise New Bug';this.nextElementSibling.textContent='Raise Bug';this.nextElementSibling.onclick=saveBug;">Cancel</button>
@@ -6374,7 +6430,7 @@ function renderDashboard(){
           list.map(b=>{
             const testerEntry=(b.audit||[]).filter(a=>a.action==='Reopened after retest'||a.action==='Verified & Closed').pop();
             return `<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
-              <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}</td>
+              <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
               <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
               <td class="hide-mobile">${b.extra?.component}</td>
               <td><span class="${badgeClass('status',b.status)}">${b.status}</span></td>
@@ -6514,7 +6570,7 @@ function tableHTML(data,showProject=false){
     <th class="hide-mobile">Created</th><th class="hide-mobile">Updated</th>
   </tr></thead><tbody>
     ${data.map(b=>`<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
-      <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}</td>
+      <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
       <td class="hide-mobile">${b.extra?.component}</td>
       ${showProject?`<td class="hide-mobile" style="font-size:11px;color:var(--g3)">${b.projectName||'—'}</td>`:''}
@@ -7089,6 +7145,8 @@ function openNewBugModal(){
     (!currentProject||currentProject.id==='__all__'||(currentProject.developers||[]).includes(u.name)));
   const sel=document.getElementById('f-assignee');
   sel.innerHTML='<option value="">— Unassigned —</option>'+devs.map(u=>`<option>${u.name}</option>`).join('');
+  nbAttClear();
+  document.getElementById('nb-att-wrap').style.display='';
   document.getElementById('new-bug-modal').classList.add('open');
 }
 function handleStepsPaste(e,ta){
@@ -7145,8 +7203,38 @@ async function saveBug(){
     projectId:currentProject?.id||'default',
     projectName:currentProject?.name||'',
     companyId:currentUser.companyId||undefined};
+  if(nbAttFiles.length) return saveBugWithAttachments(payload);
   try{await fetch('/api/bugs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});closeModal('new-bug-modal');showToast('Bug raised','success');}
   catch(e){showToast('Failed to save','alert');}
+}
+// Create the bug exactly as above, then upload the chosen files to it. If the
+// upload fails the bug is kept and a toast offers a retry.
+async function saveBugWithAttachments(payload){
+  if(nbAttUploading) return;
+  const btn=document.querySelector('#new-bug-modal .modal-footer .btn-primary');
+  const files=nbAttFiles.map(p=>p.file);
+  nbAttUploading=true;btn.disabled=true;nbAttRender();
+  try{
+    let saved=null,r;
+    try{r=await fetch('/api/bugs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});saved=await r.json().catch(()=>null);}
+    catch(e){showToast('Failed to save','alert');return;}
+    if(!r.ok||!saved||!saved.id){showToast((saved&&saved.error)||'Failed to save','alert');return;}
+    nbAttProgress(0,files.length);
+    try{
+      const data=await bugAttUpload(saved.id,files,p=>nbAttProgress(p,files.length));
+      bugAttApply(saved.id,data);
+      closeModal('new-bug-modal');nbAttClear();
+      showToast(`Bug raised with ${files.length} attachment${files.length!==1?'s':''}`,'success');
+    }catch(err){
+      closeModal('new-bug-modal');nbAttClear();
+      showToast('Bug raised','success');
+      bugAttShowRetryToast(saved.id,files,err.message);
+    }
+  }finally{
+    nbAttUploading=false;btn.disabled=false;
+    document.getElementById('nb-att-prog').style.display='none';
+    nbAttRender();
+  }
 }
 
 function openEditBugModal(id){
@@ -7170,6 +7258,9 @@ function openEditBugModal(id){
   const devs=allUsers.filter(u=>u.role==='developer'&&u.status==='active');
   const sel=document.getElementById('f-assignee');
   sel.innerHTML='<option value="">— Unassigned —</option>'+devs.map(u=>`<option${bug.assignee===u.name?' selected':''}>${u.name}</option>`).join('');
+  // Attachments on an existing bug are managed from its detail view, not here.
+  nbAttClear();
+  document.getElementById('nb-att-wrap').style.display='none';
   document.getElementById('new-bug-modal').classList.add('open');
 }
 async function updateBug(id){
@@ -7251,6 +7342,7 @@ function viewBug(id){
         <div class="detail-field"><div class="dl">Actual</div><div class="dv">${bug.extra?.actual||'—'}</div></div>
       </div>
     </div>
+    <div class="detail-section" id="bug-att-section"></div>
     <div class="detail-section"><h4>Fix summary</h4>
       ${canResolve?`<textarea id="fix-summary-input" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;min-height:70px;resize:vertical" placeholder="Describe what was fixed...">${bug.fixSummary||''}</textarea>`
         :`<p style="font-size:13px;line-height:1.6">${bug.fixSummary||'<span style="color:var(--g4)">No fix summary yet</span>'}</p>`}
@@ -7330,12 +7422,338 @@ function viewBug(id){
   const cl=document.createElement('button');cl.className='btn btn-ghost btn-sm';cl.textContent='Close';cl.onclick=()=>{closeModal('detail-modal');openDetailId=null;};right.appendChild(cl);
   footer.appendChild(right);
   document.getElementById('detail-modal').classList.add('open');
+  bugAttOpen(bug);
 }
 
 async function patchBug(id,updates){
   try{await fetch(`/api/bugs/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(updates)});closeModal('detail-modal');openDetailId=null;}
   catch(e){showToast('Update failed','alert');}
 }
+
+// ── Bug attachments ───────────────────────────────────────────────────────────
+// Backend: POST/GET /api/:slug/bugs/:id/attachments, GET …/:attId/download,
+// DELETE …/:attId. downloadUrl is protected by the Authorization header, so
+// files are never linked directly: they're fetched with the token, turned into
+// blob: URLs, and those are revoked when the bug detail view closes.
+const BUG_ATT_FIELD='files';            // multipart field name — must match the multer field in bugs.js
+const BUG_ATT_MAX_FILES=10;
+const BUG_ATT_MAX_BYTES=10*1024*1024;
+// Client-side pre-check only; the backend has the final say (its 400 error text is shown).
+const BUG_ATT_EXTS=['png','jpg','jpeg','gif','webp','bmp','heic','heif','pdf','txt','log','csv','json','xml','zip','mp4','mov','webm','doc','docx','xls','xlsx'];
+const BUG_ATT_THUMB_RE=/^image\/(png|jpe?g|gif|webp|bmp)$/i;
+let nbAttFiles=[];          // create form: [{file, url}] (url = local preview for images)
+let nbAttUploading=false;
+let bugAtt=bugAttEmptyState(); // detail view state for the bug that is open
+
+function bugAttEmptyState(){return {bugId:null,list:[],loaded:false,loading:false,error:'',uploading:null,failed:null,blobs:{}};}
+function attEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function attFmtSize(n){n=Number(n)||0;return n>=1024*1024?(n/1024/1024).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+function attFmtDate(s){const d=new Date(s);if(isNaN(d))return '—';return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
+function attExt(name){const m=/\.([a-z0-9]+)$/i.exec(name||'');return m?m[1].toLowerCase():'';}
+function attIsThumb(att){return BUG_ATT_THUMB_RE.test(att.contentType||'')||(!att.contentType&&/^(png|jpe?g|gif|webp|bmp)$/.test(attExt(att.fileName)));}
+function attIconSVG(name){
+  const ext=attExt(name);
+  if(['png','jpg','jpeg','gif','webp','bmp','heic','heif'].includes(ext)) return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+  if(['mp4','mov','webm'].includes(ext)) return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg>';
+  return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+}
+const ATT_SVG_DL='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ATT_SVG_DEL='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
+function bugAttClipHTML(b){
+  const n=Number(b&&b.attachmentCount)||0;
+  return n>0?`<span class="batt-clip" title="${n} attachment${n!==1?'s':''}">📎${n}</span>`:'';
+}
+
+// Reject too-large / unsupported files / over the count limit before uploading.
+function attValidate(files,alreadyCount){
+  const ok=[],errors=[];
+  for(const f of files){
+    if(!BUG_ATT_EXTS.includes(attExt(f.name))){errors.push(`${f.name}: file type not allowed`);continue;}
+    if(f.size>BUG_ATT_MAX_BYTES){errors.push(`${f.name}: larger than 10 MB`);continue;}
+    if(alreadyCount+ok.length>=BUG_ATT_MAX_FILES){errors.push(`Up to ${BUG_ATT_MAX_FILES} files — ${f.name} skipped`);continue;}
+    ok.push(f);
+  }
+  if(errors.length) showToast(errors.join(' · '),'alert');
+  return ok;
+}
+
+function attDragOver(e,el){e.preventDefault();if(!el.classList.contains('disabled'))el.classList.add('over');}
+function attDragLeave(el){el.classList.remove('over');}
+function attDrop(e,el,target){e.preventDefault();el.classList.remove('over');attAddFiles(target,[...((e.dataTransfer&&e.dataTransfer.files)||[])]);}
+function attAddFiles(target,files){if(!files.length)return;if(target==='new')nbAttAdd(files);else bugAttAddFiles(files);}
+
+// Ctrl+V a screenshot while the Raise Bug form (or a bug's detail view) is open.
+document.addEventListener('paste',e=>{
+  const files=[...((e.clipboardData&&e.clipboardData.files)||[])];
+  if(!files.length) return;
+  // Copying text from Word/Excel also puts an image of it on the clipboard:
+  // when pasting text into a text field, let the text paste happen normally.
+  const ae=document.activeElement;
+  if(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&/^(text|search|email|url|tel|)$/.test(ae.type))||ae.isContentEditable)&&(e.clipboardData.getData('text/plain')||'').trim()) return;
+  let target=null;
+  const nb=document.getElementById('new-bug-modal'),dm=document.getElementById('detail-modal');
+  if(nb&&nb.classList.contains('open')&&document.getElementById('nb-att-wrap').style.display!=='none') target='new';
+  else if(dm&&dm.classList.contains('open')&&bugAtt.bugId&&bugAtt.bugId===openDetailId) target='detail';
+  if(!target) return;
+  e.preventDefault();
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const ts=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  // Raw clipboard images arrive as "image.png" — name them screenshot-<time>.png.
+  // A real file copied from the file manager keeps its own name.
+  const named=files.map((f,i)=>{
+    if(!/^image\//.test(f.type)||!/^image\.\w+$/i.test(f.name||'image.png')) return f;
+    const ext=f.type==='image/png'?'png':(attExt(f.name)||f.type.split('/')[1]||'png');
+    return new File([f],`screenshot-${ts}${files.length>1?'-'+(i+1):''}.${ext}`,{type:f.type});
+  });
+  attAddFiles(target,named);
+});
+
+// ── Create form ──
+function nbAttAdd(files){
+  if(nbAttUploading) return;
+  attValidate(files,nbAttFiles.length).forEach(f=>nbAttFiles.push({file:f,url:BUG_ATT_THUMB_RE.test(f.type)?URL.createObjectURL(f):null}));
+  nbAttRender();
+}
+function nbAttRemove(i){
+  if(nbAttUploading) return;
+  const p=nbAttFiles.splice(i,1)[0];if(p&&p.url)URL.revokeObjectURL(p.url);
+  nbAttRender();
+}
+function nbAttClear(){
+  nbAttFiles.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url);});
+  nbAttFiles=[];nbAttRender();
+}
+function nbAttRender(){
+  const el=document.getElementById('nb-att-list');if(!el)return;
+  el.innerHTML=nbAttFiles.map((p,i)=>`<div class="batt-chip">${p.url?`<img src="${p.url}" alt="">`:`<span class="batt-ico">${attIconSVG(p.file.name)}</span>`}<span class="batt-chip-name" title="${attEsc(p.file.name)}">${attEsc(p.file.name)}</span><span class="batt-chip-size">${attFmtSize(p.file.size)}</span>${nbAttUploading?'':`<button type="button" class="batt-x" onclick="nbAttRemove(${i})" aria-label="Remove ${attEsc(p.file.name)}">×</button>`}</div>`).join('');
+  const drop=document.getElementById('nb-att-drop');if(drop)drop.classList.toggle('disabled',nbAttUploading);
+}
+function nbAttProgress(frac,n){
+  document.getElementById('nb-att-prog').style.display='';
+  const pct=Math.round(frac*100);
+  document.getElementById('nb-att-prog-bar').style.width=pct+'%';
+  document.getElementById('nb-att-prog-label').textContent=`Uploading ${n} file${n!==1?'s':''}… ${pct}%`;
+}
+
+// ── Network ──
+// XHR rather than fetch so we get upload progress. Auth header is added by hand
+// (the global fetch wrapper doesn't cover XHR); on a 401 we make one call through
+// the wrapped fetch, which refreshes the access token, then retry once.
+function bugAttUpload(bugId,files,onProgress){
+  return new Promise((resolve,reject)=>{
+    const send=retried=>{
+      const fd=new FormData();files.forEach(f=>fd.append(BUG_ATT_FIELD,f,f.name));
+      const xhr=new XMLHttpRequest();
+      xhr.open('POST',`${window.OGTRACK_API_BASE}/api/${window.OGTRACK_SLUG}/bugs/${encodeURIComponent(bugId)}/attachments`);
+      const t=window.OGTRACK_getToken();if(t)xhr.setRequestHeader('Authorization','Bearer '+t);
+      xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total);};
+      xhr.onload=()=>{
+        let data={};try{data=JSON.parse(xhr.responseText||'{}');}catch(_){}
+        if(xhr.status===401&&!retried){
+          fetch(`/api/bugs/${encodeURIComponent(bugId)}/attachments`).then(r=>r.status===401?reject(new Error('Session expired — please sign in again')):send(true),()=>reject(new Error('Network error — upload failed')));
+          return;
+        }
+        if(xhr.status>=200&&xhr.status<300){if(onProgress)onProgress(1);resolve(data);}
+        else reject(new Error(data.error||`Upload failed (${xhr.status})`));
+      };
+      xhr.onerror=()=>reject(new Error('Network error — upload failed'));
+      xhr.send(fd);
+    };
+    send(false);
+  });
+}
+// downloadUrl comes back tenant-prefixed ("/api/<slug>/bugs/…"); the fetch
+// wrapper adds the API base, slug and token itself, so strip the slug here.
+function bugAttFetchFile(att,bugId){
+  let u=att.downloadUrl||`/api/bugs/${encodeURIComponent(bugId)}/attachments/${encodeURIComponent(att.id)}/download`;
+  if(/^https?:\/\//i.test(u)){
+    const t=window.OGTRACK_getToken();
+    return fetch(u,{headers:t?{Authorization:'Bearer '+t}:{}});
+  }
+  const pre='/api/'+window.OGTRACK_SLUG+'/';
+  if(u.startsWith(pre)) u='/api/'+u.slice(pre.length);
+  return fetch(u);
+}
+async function bugAttBlobUrl(att){
+  const bugId=bugAtt.bugId;
+  if(bugAtt.blobs[att.id]) return bugAtt.blobs[att.id];
+  const r=await bugAttFetchFile(att,bugId);
+  if(!r.ok) throw new Error(`Download failed (${r.status})`);
+  const blob=await r.blob();
+  if(bugAtt.bugId!==bugId) return null; // view closed / switched meanwhile — don't leak a blob URL
+  return bugAtt.blobs[att.id]||(bugAtt.blobs[att.id]=URL.createObjectURL(blob));
+}
+
+// After an upload/delete: refresh the list (if that bug is open) and the count everywhere.
+function bugAttApply(bugId,data){
+  const list=Array.isArray(data&&data.attachments)?data.attachments:null;
+  const count=data&&data.attachmentCount!=null?Number(data.attachmentCount):(list?list.length:null);
+  if(list&&bugAtt.bugId===bugId){bugAtt.list=list;bugAtt.loaded=true;}
+  if(count!=null){
+    const b=bugs.find(x=>x.id===bugId);
+    if(b&&b.attachmentCount!==count){b.attachmentCount=count;if(currentView!=='messages')renderView();}
+  }
+  if(bugAtt.bugId===bugId) bugAttRender();
+}
+
+function bugAttShowRetryToast(bugId,files,why){
+  const t=document.createElement('div');t.className='toast alert batt-retry';
+  t.innerHTML=`<div style="flex:1;min-width:0">Bug saved, but ${files.length} file(s) didn't upload — try again from the bug<div class="batt-retry-why"></div></div><button type="button" data-r>Retry</button><button type="button" class="batt-x" style="color:#fff" aria-label="Dismiss">×</button>`;
+  const whyEl=t.querySelector('.batt-retry-why'),rb=t.querySelector('[data-r]');
+  whyEl.textContent=why||'';
+  t.querySelector('.batt-x').onclick=()=>t.remove();
+  rb.onclick=async()=>{
+    rb.disabled=true;rb.textContent='Uploading… 0%';
+    try{
+      const data=await bugAttUpload(bugId,files,p=>{rb.textContent=`Uploading… ${Math.round(p*100)}%`;});
+      bugAttApply(bugId,data);t.remove();
+      showToast(`${files.length} file${files.length!==1?'s':''} uploaded`,'success');
+    }catch(e){rb.disabled=false;rb.textContent='Retry';whyEl.textContent=e.message;}
+  };
+  document.getElementById('toasts').appendChild(t); // stays until dismissed or retried successfully
+}
+
+// ── Detail view ──
+function bugAttReset(){
+  Object.values(bugAtt.blobs).forEach(u=>URL.revokeObjectURL(u));
+  bugAtt=bugAttEmptyState();
+  bugAttClosePreview();
+}
+function bugAttOpen(bug){
+  if(bugAtt.bugId!==bug.id){bugAttReset();bugAtt.bugId=bug.id;}
+  bugAttRender();
+  if(!bugAtt.loaded&&!bugAtt.loading) bugAttLoad();
+}
+// Revoke every blob URL whenever the detail modal closes, however it's closed.
+(function(){
+  const dm=document.getElementById('detail-modal');if(!dm)return;
+  new MutationObserver(()=>{if(!dm.classList.contains('open')&&bugAtt.bugId)bugAttReset();}).observe(dm,{attributes:true,attributeFilter:['class']});
+})();
+async function bugAttLoad(){
+  const bugId=bugAtt.bugId;if(!bugId)return;
+  bugAtt.loading=true;bugAtt.error='';bugAttRender();
+  try{
+    const r=await fetch(`/api/bugs/${encodeURIComponent(bugId)}/attachments`);
+    const data=await r.json().catch(()=>null);
+    if(!r.ok) throw new Error((data&&data.error)||'Could not load attachments');
+    if(bugAtt.bugId!==bugId) return;
+    bugAtt.list=Array.isArray(data)?data:((data&&data.attachments)||[]);
+    bugAtt.loaded=true;
+    const b=bugs.find(x=>x.id===bugId);
+    if(b&&(Number(b.attachmentCount)||0)!==bugAtt.list.length){b.attachmentCount=bugAtt.list.length;if(currentView!=='messages')renderView();}
+  }catch(e){if(bugAtt.bugId===bugId)bugAtt.error=e.message;}
+  finally{if(bugAtt.bugId===bugId){bugAtt.loading=false;bugAttRender();}}
+}
+function bugAttCanDelete(att){
+  return isAdminRole(currentUser.role)||(!!att.uploadedBy&&att.uploadedBy===currentUser.name);
+}
+function bugAttRender(){
+  const el=document.getElementById('bug-att-section');
+  if(!el||!bugAtt.bugId||bugAtt.bugId!==openDetailId) return;
+  const list=bugAtt.list,imgs=list.filter(attIsThumb),others=list.filter(a=>!attIsThumb(a));
+  const meta=a=>`${attFmtSize(a.sizeBytes)} · ${attEsc(a.uploadedBy||'—')} · ${attFmtDate(a.createdAt)}`;
+  const delBtn=a=>bugAttCanDelete(a)?`<button type="button" class="batt-act del" onclick="bugAttDelete('${attEsc(a.id)}')" title="Delete" aria-label="Delete ${attEsc(a.fileName)}">${ATT_SVG_DEL}</button>`:'';
+  const up=bugAtt.uploading;
+  el.innerHTML=`<h4>Attachments (${list.length})</h4>
+    ${bugAtt.loading&&!bugAtt.loaded?'<div class="batt-muted">Loading attachments…</div>':''}
+    ${bugAtt.error?`<div class="batt-err"><span>${attEsc(bugAtt.error)}</span><button type="button" class="btn btn-ghost btn-sm" onclick="bugAttLoad()">Try again</button></div>`:''}
+    ${imgs.length?`<div class="batt-grid">${imgs.map(a=>`<div class="batt-thumb">
+        <button type="button" class="batt-thumb-img" onclick="bugAttPreview('${attEsc(a.id)}')" title="Open ${attEsc(a.fileName)}"><img data-att="${attEsc(a.id)}" alt="${attEsc(a.fileName)}"${bugAtt.blobs[a.id]?` src="${bugAtt.blobs[a.id]}"`:''}></button>
+        <div class="batt-thumb-meta"><b title="${attEsc(a.fileName)}">${attEsc(a.fileName)}</b>${meta(a)}</div>
+        <div class="batt-thumb-actions"><button type="button" class="batt-act" onclick="bugAttDownload('${attEsc(a.id)}')" title="Download" aria-label="Download ${attEsc(a.fileName)}">${ATT_SVG_DL}</button>${delBtn(a)}</div>
+      </div>`).join('')}</div>`:''}
+    ${others.length?`<div class="batt-rows">${others.map(a=>`<div class="batt-row">
+        <span class="batt-ico">${attIconSVG(a.fileName)}</span>
+        <div class="batt-row-main"><b title="${attEsc(a.fileName)}">${attEsc(a.fileName)}</b><span>${meta(a)}</span></div>
+        <button type="button" class="batt-act" onclick="bugAttDownload('${attEsc(a.id)}')">${ATT_SVG_DL} Download</button>${delBtn(a)}
+      </div>`).join('')}</div>`:''}
+    ${bugAtt.loaded&&!list.length?'<div class="batt-muted">No attachments yet</div>':''}
+    ${bugAtt.failed?`<div class="batt-err"><span>${bugAtt.failed.files.length} file(s) didn't upload: ${attEsc(bugAtt.failed.msg)}</span><button type="button" class="btn btn-ghost btn-sm" onclick="bugAttRetryFailed()">Retry</button><button type="button" class="batt-x" onclick="bugAtt.failed=null;bugAttRender()" aria-label="Dismiss">×</button></div>`:''}
+    <label class="batt-drop${up?' disabled':''}" ondragover="attDragOver(event,this)" ondragleave="attDragLeave(this)" ondrop="attDrop(event,this,'detail')">
+      <input type="file" multiple onchange="attAddFiles('detail',[...this.files]);this.value=''">
+      <span>Drag files here or click to choose</span>
+      <span style="font-size:11px;color:var(--g3)">or paste a screenshot (Ctrl+V)</span>
+    </label>
+    <div class="batt-hint">Up to 10 files, 10 MB each</div>
+    ${up?`<div class="batt-prog"><span id="batt-prog-label">Uploading ${up.n} file${up.n!==1?'s':''}… ${Math.round(up.p*100)}%</span><div class="batt-prog-bar"><div id="batt-prog-bar" style="width:${Math.round(up.p*100)}%"></div></div></div>`:''}`;
+  // Thumbnails load through the authenticated fetch.
+  imgs.forEach(a=>{
+    if(bugAtt.blobs[a.id]) return;
+    bugAttBlobUrl(a).then(u=>{
+      if(!u) return;
+      el.querySelectorAll('img[data-att]').forEach(im=>{if(im.dataset.att===a.id)im.src=u;});
+    }).catch(()=>{});
+  });
+}
+async function bugAttAddFiles(files){
+  const bugId=bugAtt.bugId;
+  if(!bugId||bugAtt.uploading) return;
+  const ok=attValidate(files,bugAtt.list.length);
+  if(!ok.length) return;
+  await bugAttUploadToOpen(bugId,ok);
+}
+async function bugAttUploadToOpen(bugId,files){
+  bugAtt.uploading={n:files.length,p:0};bugAtt.failed=null;bugAttRender();
+  try{
+    const data=await bugAttUpload(bugId,files,p=>{
+      if(bugAtt.bugId!==bugId||!bugAtt.uploading) return;
+      bugAtt.uploading.p=p;
+      const pct=Math.round(p*100),bar=document.getElementById('batt-prog-bar'),lbl=document.getElementById('batt-prog-label');
+      if(bar)bar.style.width=pct+'%';
+      if(lbl)lbl.textContent=`Uploading ${files.length} file${files.length!==1?'s':''}… ${pct}%`;
+    });
+    if(bugAtt.bugId===bugId) bugAtt.uploading=null;
+    bugAttApply(bugId,data);
+    showToast(`${files.length} file${files.length!==1?'s':''} uploaded`,'success');
+  }catch(e){
+    if(bugAtt.bugId===bugId){bugAtt.uploading=null;bugAtt.failed={files,msg:e.message};bugAttRender();}
+    else showToast(e.message,'alert');
+  }
+}
+function bugAttRetryFailed(){
+  if(!bugAtt.failed||bugAtt.uploading) return;
+  bugAttUploadToOpen(bugAtt.bugId,bugAtt.failed.files);
+}
+async function bugAttDownload(attId){
+  const att=bugAtt.list.find(a=>a.id===attId);if(!att)return;
+  try{
+    const url=await bugAttBlobUrl(att);if(!url)return;
+    const a=document.createElement('a');a.href=url;a.download=att.fileName||'attachment';a.rel='noopener';
+    document.body.appendChild(a);a.click();a.remove();
+  }catch(e){showToast(e.message,'alert');}
+}
+async function bugAttDelete(attId){
+  const bugId=bugAtt.bugId,att=bugAtt.list.find(a=>a.id===attId);if(!att)return;
+  if(!confirm(`Delete "${att.fileName}"? This cannot be undone.`)) return;
+  try{
+    const r=await fetch(`/api/bugs/${encodeURIComponent(bugId)}/attachments/${encodeURIComponent(attId)}`,{method:'DELETE'});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(data.error||'Could not delete the attachment');
+    if(bugAtt.bugId===bugId&&bugAtt.blobs[attId]){URL.revokeObjectURL(bugAtt.blobs[attId]);delete bugAtt.blobs[attId];}
+    const rest=bugAtt.bugId===bugId?bugAtt.list.filter(a=>a.id!==attId):null;
+    bugAttApply(bugId,Array.isArray(data.attachments)?data:(rest?{attachments:rest,attachmentCount:data.attachmentCount!=null?data.attachmentCount:rest.length}:data));
+    showToast('Attachment deleted','success');
+  }catch(e){showToast(e.message,'alert');}
+}
+async function bugAttPreview(attId){
+  const att=bugAtt.list.find(a=>a.id===attId);if(!att)return;
+  let url;
+  try{url=await bugAttBlobUrl(att);}catch(e){showToast(e.message,'alert');return;}
+  if(!url) return;
+  bugAttClosePreview();
+  const ov=document.createElement('div');ov.className='batt-preview';ov.id='batt-preview';
+  ov.innerHTML=`<img alt=""><div class="batt-preview-bar"><span></span><button type="button" data-dl>Download</button><button type="button" data-x>Close</button></div>`;
+  ov.querySelector('img').src=url;ov.querySelector('img').alt=att.fileName||'';
+  ov.querySelector('span').textContent=att.fileName||'';
+  ov.querySelector('[data-dl]').onclick=e=>{e.stopPropagation();bugAttDownload(attId);};
+  ov.querySelector('[data-x]').onclick=bugAttClosePreview;
+  ov.addEventListener('click',e=>{if(e.target===ov)bugAttClosePreview();});
+  document.body.appendChild(ov);
+}
+function bugAttClosePreview(){const ov=document.getElementById('batt-preview');if(ov)ov.remove();}
+// Esc closes the image preview before anything underneath it.
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('batt-preview')){e.preventDefault();e.stopImmediatePropagation();bugAttClosePreview();}},true);
 async function markFixed(id){
   closeResolveMenu();
   const bug=bugs.find(b=>b.id===id);
