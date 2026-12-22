@@ -1,0 +1,186 @@
+/* ============================================================================
+   OGTrack / AIDA — ONE colour scheme + ONE font (index.html, masteradmin.html,
+   the SSO pages and every panel / modal / AIDA window)
+   ----------------------------------------------------------------------------
+   Loaded FIRST by every page. Colours are defined only here: everything else
+   reads var(--og-*) or one of the older names mapped onto it at the bottom.
+   Light / dark: [data-theme] on <html>; dark changes values, never names.
+   Every company gets these colours (company logos and names stay their own).
+
+   Text-safe shades: primary #d97757, success #788c5d and info #6a9bcc are too
+   light for small text on light backgrounds (WCAG AA 4.5:1), so text in those
+   colours uses the --og-*-text shade; fills, lines and charts use the base.
+   ============================================================================ */
+/* Bitter is loaded by a <link> in each page's <head>. */
+
+:root,#aida-overlay[data-aida-theme="light"]{
+  /* surfaces */
+  --og-bg:#faf9f5;              /* page background */
+  --og-surface:#ffffff;         /* cards, panels, modals */
+  --og-tint:#e8e6dc;            /* tinted areas */
+  --og-tint-soft:#f3f1ea;       /* hover rows, table heads, subtle fills */
+  --og-border:#e8e6dc;
+  --og-border-strong:#d6d3c6;
+  /* text */
+  --og-text:#141413;
+  --og-text-2:#5e5d59;
+  --og-text-3:#66645f;          /* hints, placeholders (AA on every surface) */
+  --og-text-rgb:20,20,19;
+  /* sidebar (dark in both modes) and other inverse surfaces (tooltips) */
+  --og-sidebar:#141413;
+  --og-sidebar-text:#faf9f5;
+  --og-sidebar-muted:rgba(250,249,245,.64);
+  --og-sidebar-line:rgba(250,249,245,.09);
+  --og-sidebar-hover:rgba(250,249,245,.06);
+  --og-sidebar-active:rgba(250,249,245,.10);
+  /* primary — main buttons, active states, focus, first chart series */
+  --og-primary:#d97757;
+  --og-primary-rgb:217,119,87;
+  --og-on-primary:#141413;
+  --og-primary-hover:#c96a4b;
+  --og-primary-text:#a54d2e;    /* = link; AA as text */
+  --og-link:#a54d2e;            /* asked #a84f2f; 4.39:1 on #e8e6dc, so a shade darker */
+  /* status */
+  --og-success:#788c5d;  --og-success-rgb:120,140,93;  --og-success-text:#5c6c48;
+  --og-info:#6a9bcc;     --og-info-rgb:106,155,204;    --og-info-text:#48698b;
+  --og-error:#b3261e;    --og-error-rgb:179,38,30;     --og-error-text:#b3261e;  --og-on-error:#ffffff;
+  --og-neutral:#5e5d59;  --og-neutral-rgb:94,93,89;    --og-neutral-text:#5e5d59;
+  /* on solid status fills */
+  --og-on-success:#141413; --og-on-info:#141413; --og-on-neutral:#ffffff;
+  /* fonts */
+  --og-font:'Bitter',Georgia,'Times New Roman',serif;
+  --og-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  /* charts: series order */
+  --og-chart-1:#d97757; --og-chart-2:#788c5d; --og-chart-3:#6a9bcc; --og-chart-4:#5e5d59;
+}
+[data-theme="dark"],#aida-overlay[data-aida-theme="dark"]{
+  --og-bg:#1f1e1d;
+  --og-surface:#262624;
+  --og-tint:#30302e;
+  --og-tint-soft:#2c2b29;
+  --og-border:#3d3d3a;
+  --og-border-strong:#4a4945;
+  --og-text:#faf9f5;
+  --og-text-2:#b0aea5;
+  --og-text-3:#9c9a92;
+  --og-text-rgb:250,249,245;
+  --og-sidebar:#141413;
+  --og-primary:#d97757;
+  --og-on-primary:#141413;
+  --og-primary-hover:#e08a6d;
+  --og-primary-text:#e0a080;
+  --og-link:#e0a080;
+  --og-success:#9bb07f;  --og-success-rgb:155,176,127;  --og-success-text:#9bb07f;
+  --og-info:#8fb5dc;     --og-info-rgb:143,181,220;     --og-info-text:#8fb5dc;
+  --og-error:#e57368;    --og-error-rgb:229,115,104;    --og-error-text:#e9877d;  --og-on-error:#141413;
+  --og-neutral:#b0aea5;  --og-neutral-rgb:176,174,165;  --og-neutral-text:#b0aea5;
+  --og-on-neutral:#141413;
+  --og-chart-2:#9bb07f; --og-chart-3:#8fb5dc; --og-chart-4:#b0aea5;
+}
+/* tints and lines follow the surface, so they work in both modes (re-declared
+   on the AIDA window, which has its own light / dark switch) */
+:root,#aida-overlay{
+  --og-primary-tint:color-mix(in srgb,var(--og-primary) 14%,var(--og-surface));
+  --og-success-tint:color-mix(in srgb,var(--og-success) 16%,var(--og-surface));
+  --og-info-tint:color-mix(in srgb,var(--og-info) 16%,var(--og-surface));
+  --og-error-tint:color-mix(in srgb,var(--og-error) 12%,var(--og-surface));
+  --og-neutral-tint:var(--og-tint-soft);
+  --og-primary-line:color-mix(in srgb,var(--og-primary) 45%,var(--og-surface));
+  --og-success-line:color-mix(in srgb,var(--og-success) 45%,var(--og-surface));
+  --og-info-line:color-mix(in srgb,var(--og-info) 45%,var(--og-surface));
+  --og-error-line:color-mix(in srgb,var(--og-error) 40%,var(--og-surface));
+  --og-neutral-line:var(--og-border-strong);
+  --og-ring:0 0 0 3px color-mix(in srgb,var(--og-primary) 30%,transparent);
+}
+
+/* ── Older names used across the app, mapped onto the scheme ─────────────── */
+:root{
+  /* index.html + shared files */
+  --red:var(--og-primary); --red2:var(--og-primary-hover); --red-light:var(--og-primary-tint);
+  --dark:var(--og-text); --text:var(--og-text);
+  --g1:var(--og-sidebar); --g2:var(--og-text-2); --g3:var(--og-text-3); --g4:var(--og-border-strong); --g5:var(--og-tint-soft);
+  --white:var(--og-surface); --surface:var(--og-surface); --surface-2:var(--og-tint-soft);
+  --bg:var(--og-bg); --border:var(--og-border);
+  --splash-bg:var(--og-sidebar);
+  --sb-text:var(--og-sidebar-muted); --sb-hover:var(--og-sidebar-hover); --sb-active:var(--og-sidebar-active); --sb-line:var(--og-sidebar-line);
+  --placeholder:var(--og-text-3);
+  --font:var(--og-font); --font-ui:var(--og-font);
+  /* css/og-ui.css */
+  --brand:var(--og-primary); --brand-hover:var(--og-primary-hover);
+  --brand-50:color-mix(in srgb,var(--og-primary) 7%,transparent);
+  --brand-100:color-mix(in srgb,var(--og-primary) 13%,transparent);
+  --brand-200:color-mix(in srgb,var(--og-primary) 24%,transparent);
+  --ring:var(--og-ring);
+  --ok:var(--og-success-text);   --ok-bg:var(--og-success-tint);
+  --warn:var(--og-primary-text); --warn-bg:var(--og-primary-tint);
+  --info:var(--og-info-text);    --info-bg:var(--og-info-tint);
+  --violet:var(--og-neutral-text); --violet-bg:var(--og-neutral-tint);
+  --teal:var(--og-info-text);    --teal-bg:var(--og-info-tint);
+  --danger:var(--og-error);      --danger-bg:var(--og-error-tint);
+  /* css/og-dropdown.css */
+  --dd-accent:var(--og-primary); --dd-ring:var(--og-ring); --dd-tint:var(--og-primary-tint);
+  --dd-panel-bg:var(--og-surface); --dd-panel-border:var(--og-border);
+  --dd-opt-hover:color-mix(in srgb,var(--og-primary) 12%,transparent); --dd-opt-text:var(--og-text);
+  /* css/og-public.css */
+  --pub-bg:var(--og-bg); --pub-surface:var(--og-surface); --pub-subtle:var(--og-tint-soft); --pub-border:var(--og-border);
+  --pub-text:var(--og-text); --pub-text-2:var(--og-text-2); --pub-text-3:var(--og-text-3); --pub-text-4:var(--og-text-3);
+  /* css/og-masteradmin.css */
+  --ma-page:var(--og-bg); --ma-card:var(--og-surface); --ma-tint:var(--og-tint); --ma-tint-soft:var(--og-tint-soft);
+  --ma-line:var(--og-border); --ma-line-strong:var(--og-border-strong);
+  --ma-text:var(--og-text); --ma-text-2:var(--og-text-2); --ma-text-3:var(--og-text-3);
+  --ma-sidebar:var(--og-sidebar); --ma-sidebar-text:var(--og-sidebar-text); --ma-sidebar-muted:var(--og-sidebar-muted);
+  --ma-sidebar-line:var(--og-sidebar-line); --ma-sidebar-hover:var(--og-sidebar-hover); --ma-sidebar-active:var(--og-sidebar-active);
+  --ma-primary:var(--og-primary); --ma-on-primary:var(--og-on-primary); --ma-primary-soft:var(--og-primary-tint);
+  --ma-link:var(--og-link); --ma-success:var(--og-success); --ma-info:var(--og-info); --ma-error:var(--og-error);
+  --ma-ok-fg:var(--og-success-text);   --ma-ok-bg:var(--og-success-tint);
+  --ma-info-fg:var(--og-info-text);    --ma-info-bg:var(--og-info-tint);
+  --ma-err-fg:var(--og-error-text);    --ma-err-bg:var(--og-error-tint);
+  --ma-warn-fg:var(--og-primary-text); --ma-warn-bg:var(--og-primary-tint);
+  --ma-neutral-fg:var(--og-neutral-text); --ma-neutral-bg:var(--og-neutral-tint);
+  --ma-font:var(--og-font); --ma-font-head:var(--og-font); --ma-mono:var(--og-mono);
+  --ma-ring:var(--og-ring);
+  /* chat bubbles: one colour for everyone */
+  --user-bubble-color:var(--og-primary);
+}
+
+/* ── One font ───────────────────────────────────────────────────────────── */
+html,body,button,input,select,textarea,table,th,td,h1,h2,h3,h4,h5,h6,svg text{font-family:var(--og-font);}
+/* text that must line up keeps a monospace font */
+code,pre,kbd,samp,.og-mono{font-family:var(--og-mono);}
+
+/* ── Status badges: one meaning per colour ─────────────────────────────────
+   error  = Open, High, Critical, Delete, errors
+   primary= Medium, Retest, Fixed, Partial, Pending
+   success= Resolved, Closed, Delivered, Present
+   info   = Low, In progress, neutral information                          */
+:root .badge-critical,:root[data-theme] .badge-critical{background:var(--og-error);color:var(--og-on-error);box-shadow:none;}
+:root :is(.badge-high,.badge-open),:root[data-theme] :is(.badge-high,.badge-open){background:var(--og-error-tint);color:var(--og-error-text);box-shadow:none;}
+:root :is(.badge-medium,.badge-fixed,.badge-retest,.badge-partial,.badge-pending),
+:root[data-theme] :is(.badge-medium,.badge-fixed,.badge-retest,.badge-partial,.badge-pending){background:var(--og-primary-tint);color:var(--og-primary-text);box-shadow:none;}
+:root :is(.badge-closed,.badge-resolved,.badge-delivered,.badge-present),
+:root[data-theme] :is(.badge-closed,.badge-resolved,.badge-delivered,.badge-present){background:var(--og-success-tint);color:var(--og-success-text);box-shadow:none;}
+:root :is(.badge-low,.badge-inprogress),:root[data-theme] :is(.badge-low,.badge-inprogress){background:var(--og-info-tint);color:var(--og-info-text);box-shadow:none;}
+:root .badge-wontfix,:root[data-theme] .badge-wontfix{background:var(--og-neutral-tint);color:var(--og-text-2);box-shadow:none;}
+
+/* focus outline + form accents in the primary colour */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline-color:var(--og-primary);}
+input[type="checkbox"],input[type="radio"],input[type="range"],progress{accent-color:var(--og-primary);}
+a{color:var(--og-link);}
+::selection{background:color-mix(in srgb,var(--og-primary) 28%,transparent);}
+
+/* ── Sidebar: dark in both modes, so text tokens take their on-dark values
+   inside it (#faf9f5 text, muted at AA, #d97757 active marker/icon). ───── */
+#sidebar,.sidebar,#ma-sidebar,.ma-sidebar{
+  --og-text:var(--og-sidebar-text); --og-text-2:rgba(250,249,245,.74); --og-text-3:rgba(250,249,245,.62);
+  --og-border:var(--og-sidebar-line); --og-border-strong:rgba(250,249,245,.16);
+  --og-primary-text:#e0a080; --og-link:#e0a080; --og-tint-soft:var(--og-sidebar-hover);
+  --dark:var(--og-text); --text:var(--og-text); --g2:var(--og-text-2); --g3:var(--og-text-3);
+  --g4:var(--og-border-strong); --g5:var(--og-sidebar-hover); --border:var(--og-border);
+}
+
+/* a plain .btn (no variant) gets a themed surface instead of the browser's grey */
+.btn:not([class*="btn-"]):not(.action-btn){background:var(--og-surface);color:var(--og-text);border:1px solid var(--og-border-strong);}
+.btn:not([class*="btn-"]):not(.action-btn):hover{background:var(--og-tint-soft);}
+/* native controls (scrollbars, date pickers, selects) follow the mode */
+:root{color-scheme:light;}
+[data-theme="dark"]{color-scheme:dark;}

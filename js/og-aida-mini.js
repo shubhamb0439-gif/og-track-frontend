@@ -55,7 +55,7 @@
   }
 
   function brandColours(){
-    var accent=(getComputedStyle(document.documentElement).getPropertyValue('--red')||'').trim()||'#C0392B';
+    var accent=(getComputedStyle(document.documentElement).getPropertyValue('--red')||'').trim()||'#d97757';
     var h=accent.replace('#',''), f=h.length===3?h.split('').map(function(c){return c+c;}).join(''):h, light=false;
     if(/^[0-9a-f]{6}$/i.test(f)){
       var lum=[0,2,4].map(function(i){ var v=parseInt(f.slice(i,i+2),16)/255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); });
@@ -113,6 +113,9 @@
     input.addEventListener('input',autosize);
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&isOpen()) close(); });
     window.addEventListener('resize',function(){ if(isOpen()) position(); });
+    // A side panel opening / closing moves AIDA (badge ⇄ corner): follow it.
+    new MutationObserver(function(){ if(isOpen()) position(); })
+      .observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   }
 
   function autosize(){ var i=el.querySelector('#amcInput'); i.style.height='auto'; i.style.height=Math.min(i.scrollHeight,120)+'px'; }
@@ -120,10 +123,15 @@
   // Floats just above the launcher, wherever that sits on this page.
   function position(){
     var l=launcher(); if(!l||window.innerWidth<=640) return;
-    var r=l.getBoundingClientRect(); if(!r.width) return;
-    // Launcher is a badge in a side panel's header (js/og-sidepanel.js): open
-    // downward from it, centred under it and kept inside the panel.
-    if(document.documentElement.classList.contains('sp-aida-dock')){
+    var dock=document.documentElement.classList.contains('sp-aida-dock');
+    // While a side panel is open the AIDA badge in its header stands in for
+    // the launcher (js/og-sidepanel.js): open downward from it, centred under
+    // it and kept inside the panel.
+    var badge=dock&&document.querySelector('.sp-aida-badge');
+    var r=(badge||l).getBoundingClientRect(); if(!r.width&&!badge) return;
+    if(badge){
+      var bl=parseFloat(badge.style.left)||r.left, bt=parseFloat(badge.style.top)||r.top;
+      r={left:bl,right:bl+40,top:bt,bottom:bt+40};
       var pn=document.querySelector('.modal-overlay.sp.open > .modal');
       var pr=pn?pn.getBoundingClientRect():{left:0,right:window.innerWidth};
       var cw=el.offsetWidth||400, cx=(r.left+r.right)/2;

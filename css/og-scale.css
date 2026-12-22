@@ -1,0 +1,276 @@
+/* ============================================================================
+   ONE size scale for every page (index, Master Admin, login/SSO).
+   Loaded last, after og-theme.css. Sizes only: no colours, no behaviour.
+
+   Every font-size in the app uses the --fs-* steps below (rem, so they follow
+   the browser's own text-size setting). Layout sizes are here too, with one
+   set of values per screen size:
+
+     Desktop  ≥1280px   sidebar 240 · page padding 24
+     Laptop   1024–1279 sidebar 220 · page padding 16
+     Tablet   768–1023  sidebar is a drawer (menu button) · 2 stat cards a row
+     Phone    <768      drawer · top bar: menu, title, theme, "+" and "⋯" ·
+                         side panels full width · inputs 16px (no iPhone zoom)
+   ============================================================================ */
+
+:root{
+  /* Type */
+  --fs-3xs:.625rem;    /* 10px  tiny counters */
+  --fs-2xs:.6875rem;   /* 11px  meta, captions */
+  --fs-xs:.75rem;      /* 12px  small labels, badges, table headers */
+  --fs-sm:.8125rem;    /* 13px  table text, secondary text, menu items */
+  --fs-base:.875rem;   /* 14px  body text, inputs, buttons */
+  --fs-md:.9375rem;    /* 15px */
+  --fs-lg:1rem;        /* 16px  section headings (small) */
+  --fs-xl:1.125rem;    /* 18px  section headings */
+  --fs-2xl:1.25rem;    /* 20px */
+  --fs-title:1.375rem; /* 22px  page titles */
+  --fs-stat:1.75rem;   /* 28px  big stat numbers */
+
+  /* Shell */
+  --sidebar-w:15rem;            /* 240px */
+  --sidebar-w-collapsed:4rem;   /* 64px */
+  --topbar-h:3.5rem;            /* 56px */
+  --nav-h:2.25rem;              /* 36px menu item */
+  --nav-sub-h:2rem;             /* 32px sub-menu item */
+
+  /* Components */
+  --ctl-h:2.25rem;              /* 36px buttons and inputs */
+  --ctl-h-sm:1.875rem;          /* 30px small buttons (inside table rows) */
+  --row-pad-y:.6875rem;         /* → table rows about 44px */
+  --cell-pad-x:.875rem;
+  --cell-max:18rem;             /* longest a table cell gets before "…" */
+  --card-pad:1rem;              /* 16px */
+  --card-pad-lg:1.25rem;        /* 20px */
+  --gap:1rem;                   /* 16px */
+  --page-pad-x:1.5rem;          /* 24px */
+  --page-pad-y:1.25rem;         /* 20px */
+
+  /* Master Admin uses the same numbers */
+  --ma-sidebar-w:var(--sidebar-w);
+  --ma-topbar-h:var(--topbar-h);
+  --ma-pad:var(--card-pad-lg);
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────── */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body{font-size:var(--fs-base);line-height:1.45;}
+/* The page itself never scrolls sideways; wide things scroll inside their card. */
+html,body{max-width:100%;overflow-x:hidden;}
+.app,.main,#main-screen,.ma-main{min-width:0;}
+/* Long words and URLs wrap instead of stretching panels and cards. */
+.modal-body,.detail-field,.dv,.detail-section,.notif-item,.toast,.ma-card-body,.help-panel,
+.content p,.content li,.modal p{overflow-wrap:anywhere;}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;}
+img,video,canvas,svg{max-width:100%;}
+canvas{display:block;}
+
+/* ── index: app shell ─────────────────────────────────────────────────── */
+.sidebar{width:var(--sidebar-w);}
+.sidebar.collapsed{width:var(--sidebar-w-collapsed);}
+.topbar{height:var(--topbar-h);min-height:var(--topbar-h);padding:0 var(--page-pad-x);gap:.75rem;}
+.topbar h1{font-size:var(--fs-title);line-height:1.2;}
+.topbar>div:first-child{min-width:0;flex:1 1 auto;}
+.topbar-right{min-width:0;flex-wrap:nowrap;}
+.content{padding:var(--page-pad-y) var(--page-pad-x) 2.5rem;min-width:0;}
+
+/* Menu items 36px (sub-items 32px), text 13px */
+.nav-btn{min-height:var(--nav-h);padding-top:0;padding-bottom:0;font-size:var(--fs-sm);}
+.nav-btn-sub{min-height:var(--nav-sub-h);padding-top:0;padding-bottom:0;font-size:var(--fs-sm);}
+.nav-btn .nav-icon svg{width:1.125rem;height:1.125rem;}
+
+/* Top-bar icon buttons 36px */
+#theme-toggle,#report-issue-btn,.notif-bell,#help-btn,.menu-btn,.tb-more-btn{
+  height:var(--ctl-h) !important;min-width:var(--ctl-h) !important;}
+#help-btn{padding:0 .625rem;font-size:var(--fs-sm);}
+#global-currency-select{height:var(--ctl-h);}
+
+/* ── Buttons and inputs: 36px high ────────────────────────────────────── */
+.btn{min-height:var(--ctl-h);padding-top:0;padding-bottom:0;font-size:var(--fs-base);
+  display:inline-flex;align-items:center;justify-content:center;gap:.375rem;line-height:1.2;}
+.btn-sm{min-height:var(--ctl-h-sm);font-size:var(--fs-sm);padding-left:.75rem;padding-right:.75rem;}
+.topbar .btn-sm{min-height:var(--ctl-h);}
+.form-group input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="range"]),
+.form-group select,.field input:not([type="checkbox"]):not([type="radio"]),.field select,
+.search-bar input,.filter-bar select{
+  min-height:var(--ctl-h);padding-top:.375rem;padding-bottom:.375rem;font-size:var(--fs-base);}
+.form-group textarea{font-size:var(--fs-base);}
+.filter-bar select{font-size:var(--fs-sm);}
+.form-group label,.field label{font-size:var(--fs-xs);}
+.auth-btn{min-height:2.5rem;font-size:var(--fs-base);}
+
+/* ── Tables: 13px text, ~44px rows, scroll inside the card ───────────── */
+.table-wrap,.ma-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+table{font-size:var(--fs-sm);}
+th{font-size:var(--fs-xs);padding:.625rem var(--cell-pad-x);}
+td{font-size:var(--fs-sm);padding:var(--row-pad-y) var(--cell-pad-x);}
+.ma-table th{font-size:var(--fs-xs);padding:.625rem 1rem;}
+.ma-table td{padding:var(--row-pad-y) 1rem;}
+/* Long cell text stops at --cell-max with "…" (full text on hover: js/og-layout.js).
+   Cells with fields, buttons or pickers are left alone so nothing gets clipped. */
+:where(.table-wrap,.ma-table-wrap) td{max-width:var(--cell-max);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+:where(.table-wrap,.ma-table-wrap) td>div{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+:where(.table-wrap,.ma-table-wrap) td:has(input,select,textarea,button,.og-dd-panel,.badge+.badge,img){
+  max-width:none;overflow:visible;white-space:normal;}
+
+/* Badges 12px */
+.badge{font-size:var(--fs-xs);}
+
+/* ── Cards and stats ─────────────────────────────────────────────────── */
+.stats-grid{gap:var(--gap);margin-bottom:var(--gap);}
+.stat-card{padding:var(--card-pad) var(--card-pad-lg);min-width:0;}
+.stat-card .label{font-size:var(--fs-xs);}
+.stat-card .value{font-size:var(--fs-stat);line-height:1.15;}
+.stat-card .label,.stat-card .value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ceo-kpi-num{font-size:var(--fs-stat);}
+.pcard{padding:var(--card-pad-lg);}
+.search-bar{margin-bottom:var(--gap);}
+/* Any grid or flex child may shrink below its content (stops cards pushing the page wide). */
+.stats-grid>*,.ceo-kpi-grid>*,.ceo-chart-grid>*,.form-row>*{min-width:0;}
+
+/* ── Pop-ups and panels: never taller than the screen ─────────────────── */
+.modal-overlay:not(.sp)>.modal{max-height:min(92vh,calc(100dvh - 2rem));}
+.modal-overlay:not(.sp)>.modal>.modal-footer{position:sticky;bottom:0;z-index:1;}
+.modal-header h2{font-size:var(--fs-xl);}
+.modal-overlay.sp>.modal{max-width:100vw !important;}
+/* Side panels: the middle fills the height down to the footer (some bodies
+   still carry an inline max-height from their pop-up days). */
+.modal-overlay.sp>.modal>.modal-body{max-height:none !important;}
+.help-panel{max-height:100dvh;}
+
+/* ── Charts follow their card ─────────────────────────────────────────── */
+.ceo-chart-card,.ma-card,.chart-card,[class*="chart-wrap"],[class*="chart-box"]{min-width:0;}
+.ceo-chart-card canvas,.ma-card canvas{max-width:100% !important;}
+
+/* ── Master Admin shell ───────────────────────────────────────────────── */
+.ma-topbar{padding:0 var(--page-pad-x);gap:.75rem;}
+.ma-topbar h1{font-size:var(--fs-xl);}
+.ma-content{padding:var(--page-pad-y) var(--page-pad-x) 3rem;}
+.ma-page-head{margin-bottom:var(--card-pad-lg);}
+.ma-page-head h2{font-size:var(--fs-title);}
+.ma-kpis{gap:var(--gap);margin-bottom:var(--card-pad-lg);grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));}
+.ma-kpi-value{font-size:var(--fs-stat);}
+.ma-grid{gap:var(--gap);}
+.ma-sidebar .ma-nav-link{min-height:var(--nav-h);padding-top:0;padding-bottom:0;font-size:var(--fs-sm);}
+.ma-btn{height:var(--ctl-h);font-size:var(--fs-base);}
+.ma-sidebar-foot{padding:.75rem 1rem;}
+.ma-table-card{margin-bottom:var(--card-pad-lg);}
+
+/* ── Laptop 1024–1279 ─────────────────────────────────────────────────── */
+@media (max-width:1279px){
+  :root{--sidebar-w:13.75rem;--page-pad-x:1rem;--page-pad-y:1rem;--cell-pad-x:.75rem;--cell-max:15rem;}
+  /* Master Admin menu: a little less side padding so labels fit in 220px */
+  .ma-nav{padding-left:.625rem;padding-right:.625rem;}
+  .ma-sidebar .ma-nav-link{gap:.625rem;}
+  .ma-sidebar .ma-nav-link.active::before{left:-.625rem;}
+}
+
+/* Short screens (800px high and less, e.g. 1366×768, 1280×720): menu items
+   30px so the whole menu fits without scrolling. */
+@media (min-width:768px) and (max-height:800px){
+  :root{--nav-h:1.875rem;--nav-sub-h:1.75rem;}
+}
+
+/* ── Tablet 768–1023: sidebar becomes a drawer ────────────────────────── */
+@media (max-width:1023px){
+  :root{--sidebar-w:16.25rem;--cell-max:13rem;}
+  .sidebar,.sidebar.collapsed{position:fixed;top:0;left:0;height:100vh;height:100dvh;z-index:50;transform:translateX(-100%);
+    width:var(--sidebar-w) !important;box-shadow:var(--shadow-xl);}
+  .sidebar.open{transform:translateX(0);}
+  .sidebar-overlay.open{display:block;}
+  .menu-btn{display:flex;}
+  .sidebar-collapse-row{display:none !important;}
+  .main{width:100%;}
+  .stats-grid,.ceo-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ceo-chart-grid{grid-template-columns:1fr;}
+  .search-bar,.history-filters,.ma-toolbar{flex-wrap:wrap;}
+  .search-bar>*{min-width:0;}
+  .search-bar input{flex:1 1 14rem;}
+  .search-bar select{flex:1 1 9rem;}
+  /* Sticky first column (ID / title) while a wide table scrolls sideways */
+  :where(.table-wrap,.ma-table-wrap) :is(th,td):first-child{position:sticky;left:0;z-index:1;}
+  :where(.table-wrap,.ma-table-wrap) td:first-child{background:var(--white,var(--og-surface));}
+  :where(.table-wrap,.ma-table-wrap) th:first-child{z-index:2;}
+  :where(.table-wrap,.ma-table-wrap) :is(th,td):first-child{box-shadow:1px 0 0 var(--border,var(--og-border));}
+  /* Master Admin: the same drawer from 1023px down (it used to start at 900px) */
+  /* Tables that sit straight in a card (no .table-wrap) scroll inside that card too */
+  .content :is(div,section):has(>table):not(.table-wrap),.modal-body :is(div,section):has(>table):not(.table-wrap){
+    overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;}
+  /* Tab rows: scroll sideways instead of pushing the page wide */
+  .content div[style*="display:flex"][style*="border-bottom:1px solid"]:has(>button){overflow-x:auto;scrollbar-width:none;}
+  .content div[style*="display:flex"][style*="border-bottom:1px solid"]:has(>button)>button{flex:none;}
+  .ma-main{margin-left:0;}
+  .dash-sidenav.ma-sidebar{transform:translateX(-100%);transition:transform .25s var(--ease,ease);z-index:70;box-shadow:var(--ma-shadow-pop);}
+  #main-screen.ma-nav-open .dash-sidenav.ma-sidebar{transform:none;}
+  #main-screen.ma-nav-open .ma-scrim{display:block;position:fixed;inset:0;background:rgba(20,20,19,.45);z-index:69;}
+  .ma-menu-btn{display:flex;}
+}
+
+/* ── Phone <768 ───────────────────────────────────────────────────────── */
+@media (max-width:767px){
+  :root{--fs-stat:1.375rem;--page-pad-x:.875rem;--page-pad-y:.875rem;--cell-max:11rem;--ctl-h:2.5rem;--card-pad:.875rem;--card-pad-lg:1rem;--gap:.75rem;}
+  .topbar h1{font-size:var(--fs-xl);}
+  .ma-topbar h1{font-size:var(--fs-lg);}
+  .content{padding-bottom:6rem;}
+  /* Stat cards laid out as a wrapping flex row (Ops dashboard etc.): two a row */
+  .stat-card[style*="flex:1 1"]{flex-basis:40% !important;min-width:0;padding:.75rem !important;gap:.5rem;}
+  .stat-card[style*="flex:1 1"]>div:first-child{min-width:0;overflow-wrap:anywhere;}
+  .stat-card[style*="flex:1 1"]>div:last-child[style*="width:44px"]{width:2rem !important;height:2rem !important;flex:none;}
+  .ma-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ma-kpi-value{font-size:var(--fs-2xl);}
+  .form-row{grid-template-columns:1fr;}
+  /* Inline two/three-column grids (page sections, form field pairs) stack;
+     four-column ones (stat rows) go two a row. */
+  .content [style*="grid-template-columns:1fr 1fr"],.content [style*="grid-template-columns:repeat(2,1fr)"],
+  .content [style*="grid-template-columns:repeat(3,1fr)"],.content [style*="grid-template-columns:90px 1fr 1fr"],
+  .modal-body [style*="grid-template-columns:1fr 1fr"],.modal-body [style*="grid-template-columns:repeat(2,1fr)"],
+  .modal-body [style*="grid-template-columns:repeat(3,1fr)"]{grid-template-columns:minmax(0,1fr) !important;}
+  .content [style*="grid-template-columns:1fr 1fr 1fr 1fr"],.content [style*="grid-template-columns:repeat(4,1fr)"],
+  .modal-body [style*="grid-template-columns:1fr 1fr 1fr 1fr"]{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+  .content [style*="display:grid"]>*,.modal-body [style*="display:grid"]>*{min-width:0;}
+  /* Filter rows: groups inside a wrapping row wrap as well, fields shrink to fit */
+  .content [style*="flex-wrap:wrap"]>*{max-width:100%;}
+  .content [style*="flex-wrap:wrap"]>[style*="display:flex"]{flex-wrap:wrap;}
+  .content [style*="flex-wrap:wrap"] input:not([type="checkbox"]):not([type="radio"]){min-width:0;max-width:100%;}
+  /* iPhones zoom into any field under 16px: keep every field at 16px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea{font-size:max(1rem,16px) !important;}
+  /* Side panels and pop-ups use the whole width */
+  .modal-overlay.sp>.modal{width:100vw !important;}
+  .modal-overlay:not(.sp)>.modal{max-width:100vw;max-height:calc(100dvh - 1rem);}
+  .modal-header,.modal-hdr{padding-left:1rem;padding-right:1rem;}
+  .modal-body{padding-left:1rem;padding-right:1rem;}
+  /* Top bar: menu, title, theme, "+" — everything else lives in "⋯" */
+  .topbar{gap:.5rem;}
+  .topbar-right{gap:.375rem;}
+  .topbar-right>.tb-overflow-item{display:none !important;}
+}
+@media (max-width:380px){
+  .stats-grid{grid-template-columns:1fr 1fr;gap:.5rem;}
+  .ma-kpis{grid-template-columns:1fr;}
+}
+
+/* "⋯" menu (phones; built by js/og-layout.js) */
+.tb-more{position:relative;display:none;}
+@media (max-width:767px){ .tb-more.has-items{display:flex;} }
+.tb-more-btn{display:flex;align-items:center;justify-content:center;padding:0;border-radius:9px;cursor:pointer;
+  border:1px solid var(--border);background:var(--white);color:var(--g2);font:inherit;font-size:var(--fs-lg);line-height:1;}
+.tb-more-menu{position:absolute;right:0;top:calc(100% + .375rem);z-index:120;min-width:13rem;max-width:calc(100vw - 1.5rem);
+  max-height:calc(100dvh - var(--topbar-h) - 1rem);overflow:auto;display:none;flex-direction:column;align-items:stretch;gap:.5rem;padding:.625rem;
+  background:var(--white);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);}
+.tb-more.open .tb-more-menu{display:flex;}
+.tb-more-menu>*{width:100%;justify-content:flex-start;}
+.tb-more-menu .filter-bar{flex-direction:column;align-items:stretch;}
+.tb-more-menu .filter-bar select,.tb-more-menu select{width:100%;}
+.tb-more-menu .hide-mobile{display:block;}
+.tb-more-menu #help-btn .lbl{display:inline;}
+
+/* Round floating buttons (QR scan, AIDA) step aside while a panel or pop-up
+   is open, so they never cover its footer buttons. */
+body:has(.modal-overlay.open) .qr-fab{display:none !important;}
+/* Icon-only top-bar buttons get a text label inside the "⋯" menu */
+.tb-more-menu :is(#report-issue-btn,#notif-bell-btn,#theme-toggle){gap:.5rem !important;padding:0 .75rem !important;
+  font:inherit;font-size:var(--fs-sm);font-weight:600;color:var(--g2);width:100%;justify-content:flex-start !important;}
+.tb-more-menu #report-issue-btn::after{content:"Report a bug or idea";}
+.tb-more-menu #notif-bell-btn::after{content:"Notifications";order:1;}
+.tb-more-menu #notif-bell-btn .notif-badge{order:2;margin-left:auto;position:static;}
+.tb-more-menu #help-btn{justify-content:flex-start;padding:0 .75rem;width:100%;}

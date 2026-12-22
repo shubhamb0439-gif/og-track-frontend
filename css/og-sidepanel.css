@@ -62,31 +62,34 @@
   .modal-overlay.sp.open>.sp-backdrop{animation:none;}
 }
 
-/* AIDA button: while a panel is open it becomes a round badge in the centre
-   of the panel header (JS sets html.sp-aida-dock and the offset/scale
-   variables). It is the same floating button, moved with `translate` and
-   `scale` (separate from `transform`, so its own hover/press effect keeps
-   working). It sits just above the panel (190) and below centred pop-ups
-   (200+), so "Discard changes?" or a delete confirmation covers it. */
-.aida-launcher-btn{
-  transition:transform .2s,translate .3s var(--ease,ease),scale .3s var(--ease,ease),
-    background-color .3s var(--ease,ease),box-shadow .3s var(--ease,ease) !important;
-}
-.aida-launcher-btn .aida-launcher-orb{transition:scale .3s var(--ease,ease);}
-html.sp-aida-dock .aida-launcher-btn{
-  translate:var(--sp-aida-x,0) var(--sp-aida-y,0);scale:var(--sp-aida-s,1);z-index:195 !important;
-  /* 58px button × scale ≈ 40px badge; the 1.45px ring and shadow scale down too. */
-  background:var(--white,#fff) !important;
-  box-shadow:0 0 0 1.45px var(--border,#E6E8EC),0 3px 12px rgba(0,0,0,.14) !important;
-}
-/* Logo ≈ 28px inside the 40px badge. */
-html.sp-aida-dock .aida-launcher-btn .aida-launcher-orb{scale:.725;}
-html[data-theme="dark"].sp-aida-dock .aida-launcher-btn{
-  box-shadow:0 0 0 1.45px var(--border,#262A31),0 3px 14px rgba(0,0,0,.5) !important;
-}
+/* AIDA: while a panel is open the floating button shrinks away and a round
+   badge pops in at the centre of the panel header (js/og-sidepanel.js
+   places it; only scale and opacity animate). The badge sits just above the
+   panel (190) and below centred pop-ups (200+), so "Discard changes?" or a
+   delete confirmation covers it. */
+.aida-launcher-btn.sp-ab-hidden{scale:0;opacity:0;visibility:hidden;pointer-events:none;}
+.aida-launcher-btn.sp-ab-out{animation:spAbOut .18s ease-in both;pointer-events:none;}
+.aida-launcher-btn.sp-ab-pop,.sp-aida-badge.sp-ab-pop{animation:spAbPop .32s cubic-bezier(.34,1.56,.64,1) both;}
+.sp-aida-badge.sp-ab-out{animation:spAbOut .15s ease-in both;pointer-events:none;}
+@keyframes spAbOut{from{scale:1;opacity:1;}to{scale:0;opacity:0;}}
+@keyframes spAbPop{from{scale:0;opacity:0;}to{scale:1;opacity:1;}}
+
+.sp-aida-badge{position:fixed;left:-100px;top:-100px;z-index:195;width:40px;height:40px;padding:0;border:none;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:var(--white,var(--og-surface));box-shadow:0 0 0 1px var(--border,#E6E8EC),0 3px 12px rgba(0,0,0,.14);
+  scale:0;opacity:0;visibility:hidden;pointer-events:none;}
+.sp-aida-badge.sp-ab-on{scale:1;opacity:1;visibility:visible;pointer-events:auto;}
+.sp-aida-badge:hover .sp-ab-orb{transform:scale(1.07);}
+.sp-aida-badge:active .sp-ab-orb{transform:scale(.95);}
+.sp-aida-badge:focus-visible{outline:2px solid var(--red,var(--og-primary));outline-offset:2px;}
+[data-theme="dark"] .sp-aida-badge{box-shadow:0 0 0 1px var(--border,var(--og-tint)),0 3px 14px rgba(0,0,0,.5);}
+/* Logo ≈ 28px inside the 40px badge (same proportions as the launcher's). */
+.sp-ab-orb{width:28px;height:28px;position:relative;display:block;transition:transform .2s;pointer-events:none;}
+.sp-ab-orb .aida-orb{position:absolute;left:-2.2727%;top:-2.2556%;width:103.0303%;height:103.7594%;}
+
 @media (prefers-reduced-motion:reduce){
-  .aida-launcher-btn{transition:transform .2s !important;}
-  .aida-launcher-btn .aida-launcher-orb{transition:none;}
+  .aida-launcher-btn.sp-ab-out,.aida-launcher-btn.sp-ab-pop,.sp-aida-badge.sp-ab-pop,.sp-aida-badge.sp-ab-out{animation:none;}
+  .sp-ab-orb{transition:none;}
 }
 
 /* Keep the middle of the panel header clear for the badge: the title stops
@@ -110,8 +113,23 @@ html[data-theme="dark"].sp-aida-dock .aida-launcher-btn{
    under the blur like the rest of the page. */
 tr.sp-row-active>td{background:var(--g5) !important;}
 
+/* A panel opened from inside a panel: stacked on top, a little narrower,
+   with "← Back" first in its header. Its backdrop covers the panel underneath
+   (a lighter dim — the page is already dimmed) and a click there goes back. */
+.modal-overlay.sp.sp-nested>.modal{width:600px !important;}
+.modal-overlay.sp.sp-nested.sp-wide>.modal{width:min(920px,86vw) !important;}
+.modal-overlay.sp.sp-nested>.sp-backdrop{pointer-events:auto;background:rgba(10,12,16,.10);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
+[data-theme="dark"] .modal-overlay.sp.sp-nested>.sp-backdrop{background:rgba(0,0,0,.24);}
+.sp-back{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 6px;margin-right:4px;
+  border:none;border-radius:8px;background:none;color:var(--g3);font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer;}
+.sp-back:hover{background:var(--g5);color:var(--text,var(--dark));}
+.sp-back:focus-visible{outline:2px solid var(--red);outline-offset:1px;}
+.sp-back[hidden]{display:none;}
+
 /* Phones: full width, no expand. */
 @media (max-width:768px){
-  .modal-overlay.sp>.modal,.modal-overlay.sp.sp-wide>.modal{width:100vw !important;border-left:none !important;}
+  .modal-overlay.sp>.modal,.modal-overlay.sp.sp-wide>.modal,
+  .modal-overlay.sp.sp-nested>.modal,.modal-overlay.sp.sp-nested.sp-wide>.modal{width:100vw !important;border-left:none !important;}
   .sp-tool.sp-expand,.sp-tool-sep.sp-expand-sep{display:none;}
 }
