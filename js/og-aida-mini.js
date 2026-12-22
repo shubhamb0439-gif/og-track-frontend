@@ -121,6 +121,18 @@
   function position(){
     var l=launcher(); if(!l||window.innerWidth<=640) return;
     var r=l.getBoundingClientRect(); if(!r.width) return;
+    // Launcher is a badge in a side panel's header (js/og-sidepanel.js): open
+    // downward from it, centred under it and kept inside the panel.
+    if(document.documentElement.classList.contains('sp-aida-dock')){
+      var pn=document.querySelector('.modal-overlay.sp.open > .modal');
+      var pr=pn?pn.getBoundingClientRect():{left:0,right:window.innerWidth};
+      var cw=el.offsetWidth||400, cx=(r.left+r.right)/2;
+      var left=Math.min(Math.max(cx-cw/2,pr.left+12),pr.right-cw-12);
+      el.style.left=Math.round(Math.max(12,left))+'px'; el.style.right='auto';
+      el.style.top=Math.round(r.bottom+10)+'px'; el.style.bottom='auto';
+      return;
+    }
+    el.style.left=''; el.style.top='';
     el.style.right=Math.max(12,window.innerWidth-r.right)+'px';
     el.style.bottom=Math.max(12,window.innerHeight-r.top+12)+'px';
   }

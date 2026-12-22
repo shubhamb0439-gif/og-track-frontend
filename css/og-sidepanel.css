@@ -1,0 +1,117 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Side panel mode for the existing .modal-overlay / .modal pattern.
+   Add class "sp" to a .modal-overlay and it opens as a panel sliding in from the
+   right instead of a centred pop-up. Add "sp-wide" for forms with line-item
+   tables (960px). Behaviour (Esc, dim click, discard check, prev/next, expand)
+   lives in js/og-sidepanel.js. Anything without "sp" stays a centred pop-up.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Overlay: sits just under centred pop-ups (200) and above the sidebar and
+   top bar. It doesn't catch pointer events, so the list behind still scrolls
+   with the wheel; clicks on the page are stopped and close the panel in JS. */
+.modal-overlay.sp{
+  z-index:190;
+  align-items:stretch !important;justify-content:flex-end !important;
+  padding:0 !important;   /* Master Admin's overlay pads pop-ups by 20px; a panel sits flush right */
+  background:transparent !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  pointer-events:none;
+}
+/* The dim + blur behind the panel: one even layer over the whole page
+   (sidebar, top bar, list). Browsers without backdrop-filter simply skip the
+   blur and keep the dim. */
+.modal-overlay.sp>.sp-backdrop{
+  position:absolute;inset:0;pointer-events:none;
+  background:rgba(10,12,16,.16);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+}
+[data-theme="dark"] .modal-overlay.sp>.sp-backdrop{background:rgba(0,0,0,.34);}
+.modal-overlay.sp.open>.sp-backdrop{animation:ogSpFade .25s var(--ease,ease) both;}
+.modal-overlay.sp.sp-noanim.open>.sp-backdrop{animation:none;}
+@keyframes ogSpFade{from{opacity:0;}to{opacity:1;}}
+
+.modal-overlay.sp>.modal{
+  pointer-events:auto;position:relative;z-index:1;
+  width:640px !important;max-width:100vw !important;
+  height:100%;max-height:none !important;
+  margin:0 !important;border-radius:0 !important;
+  border:none !important;border-left:1px solid var(--border) !important;
+  box-shadow:-12px 0 40px rgba(0,0,0,.14) !important;
+  display:flex;flex-direction:column;overflow:hidden !important;
+  transition:width .25s var(--ease,ease);
+}
+.modal-overlay.sp.sp-wide>.modal{width:min(960px,90vw) !important;}
+[data-theme="dark"] .modal-overlay.sp>.modal{box-shadow:-12px 0 40px rgba(0,0,0,.5) !important;}
+
+/* Header and footer stay put; only the body scrolls. (index.html headers are
+   .modal-header + h2, Master Admin's are .modal-hdr + h3.) */
+.modal-overlay.sp>.modal>:is(.modal-header,.modal-hdr){flex:none;position:static;gap:8px;display:flex;align-items:center;}
+.modal-overlay.sp>.modal>:is(.modal-header,.modal-hdr)>:is(h2,h3){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.modal-overlay.sp>.modal>.modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+.modal-overlay.sp>.modal>.modal-footer{flex:none;position:static;}
+.modal-overlay.sp>.modal>.modal-footer:empty{display:none;}
+
+/* Slide in from the right (250ms). og-app.css animates every .modal with
+   !important, so this needs the same weight. */
+.modal-overlay.sp.open>.modal{animation:ogSpIn .25s var(--ease,ease) both !important;}
+.modal-overlay.sp.sp-noanim.open>.modal{animation:none !important;}
+@keyframes ogSpIn{from{transform:translateX(100%);}to{transform:none;}}
+@media (prefers-reduced-motion:reduce){
+  .modal-overlay.sp.open>.modal{animation:none !important;}
+  .modal-overlay.sp>.modal{transition:none;}
+  .modal-overlay.sp.open>.sp-backdrop{animation:none;}
+}
+
+/* AIDA button: while a panel is open it becomes a round badge in the centre
+   of the panel header (JS sets html.sp-aida-dock and the offset/scale
+   variables). It is the same floating button, moved with `translate` and
+   `scale` (separate from `transform`, so its own hover/press effect keeps
+   working). It sits just above the panel (190) and below centred pop-ups
+   (200+), so "Discard changes?" or a delete confirmation covers it. */
+.aida-launcher-btn{
+  transition:transform .2s,translate .3s var(--ease,ease),scale .3s var(--ease,ease),
+    background-color .3s var(--ease,ease),box-shadow .3s var(--ease,ease) !important;
+}
+.aida-launcher-btn .aida-launcher-orb{transition:scale .3s var(--ease,ease);}
+html.sp-aida-dock .aida-launcher-btn{
+  translate:var(--sp-aida-x,0) var(--sp-aida-y,0);scale:var(--sp-aida-s,1);z-index:195 !important;
+  /* 58px button × scale ≈ 40px badge; the 1.45px ring and shadow scale down too. */
+  background:var(--white,#fff) !important;
+  box-shadow:0 0 0 1.45px var(--border,#E6E8EC),0 3px 12px rgba(0,0,0,.14) !important;
+}
+/* Logo ≈ 28px inside the 40px badge. */
+html.sp-aida-dock .aida-launcher-btn .aida-launcher-orb{scale:.725;}
+html[data-theme="dark"].sp-aida-dock .aida-launcher-btn{
+  box-shadow:0 0 0 1.45px var(--border,#262A31),0 3px 14px rgba(0,0,0,.5) !important;
+}
+@media (prefers-reduced-motion:reduce){
+  .aida-launcher-btn{transition:transform .2s !important;}
+  .aida-launcher-btn .aida-launcher-orb{transition:none;}
+}
+
+/* Keep the middle of the panel header clear for the badge: the title stops
+   12px before it (with "…"), the header buttons stay on the right. */
+.modal-overlay.sp>.modal>:is(.modal-header,.modal-hdr){position:relative;}
+.modal-overlay.sp>.modal>:is(.modal-header,.modal-hdr)>:is(h2,h3){flex:0 1 auto !important;max-width:calc(50% - 32px);}
+.modal-overlay.sp>.modal>:is(.modal-header,.modal-hdr)>.sp-tools{margin-left:auto;}
+
+/* Header tools: previous / next record, expand. */
+.sp-tools{display:flex;align-items:center;gap:2px;flex:none;}
+.sp-tool{width:32px;height:32px;border-radius:8px;border:none;background:none;color:var(--g3);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  transition:background var(--dur,.15s) var(--ease,ease),color var(--dur,.15s) var(--ease,ease);}
+.sp-tool:hover:not(:disabled){background:var(--g5);color:var(--text,var(--dark));}
+.sp-tool:disabled{opacity:.35;cursor:default;}
+.sp-tool:focus-visible{outline:2px solid var(--red);outline-offset:1px;}
+.sp-tool svg{width:16px;height:16px;}
+.sp-tool-sep{width:1px;height:18px;background:var(--border);margin:0 4px;}
+
+/* The row whose panel is open: a light neutral "selected" background. It is
+   under the blur like the rest of the page. */
+tr.sp-row-active>td{background:var(--g5) !important;}
+
+/* Phones: full width, no expand. */
+@media (max-width:768px){
+  .modal-overlay.sp>.modal,.modal-overlay.sp.sp-wide>.modal{width:100vw !important;border-left:none !important;}
+  .sp-tool.sp-expand,.sp-tool-sep.sp-expand-sep{display:none;}
+}

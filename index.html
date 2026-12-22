@@ -3485,6 +3485,8 @@ body { transition: background .3s ease, color .3s ease; }
 <!-- Dropdowns (every <select> and searchable picker): clear focused/open look -->
 <link rel="stylesheet" href="/css/og-dropdown.css">
 <script src="/js/og-dropdown.js"></script>
+<link rel="stylesheet" href="/css/og-sidepanel.css">
+<script src="/js/og-sidepanel.js"></script>
 <link rel="stylesheet" href="/css/og-aida-mini.css">
 <script src="/js/og-aida-mini.js"></script>
 <link rel="stylesheet" href="/css/og-aida-orb.css">
@@ -3936,7 +3938,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 </div>
 
 <!-- New Bug Modal -->
-<div class="modal-overlay" id="new-bug-modal">
+<div class="modal-overlay sp" id="new-bug-modal" data-sp-form>
   <div class="modal">
     <div class="modal-header"><h2>Raise New Bug</h2><button class="modal-close" onclick="closeModal('new-bug-modal')">×</button></div>
     <div class="modal-body">
@@ -3978,7 +3980,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       </div></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('new-bug-modal');this.closest('.modal').querySelector('h2').textContent='Raise New Bug';this.nextElementSibling.textContent='Raise Bug';this.nextElementSibling.onclick=saveBug;">Cancel</button>
+      <button class="btn btn-ghost" onclick="bugFormCancel()">Cancel</button>
       <button class="btn btn-primary" onclick="saveBug()">Raise Bug</button>
     </div>
   </div>
@@ -4863,7 +4865,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 </div>
 
 <!-- Bug Detail Modal -->
-<div class="modal-overlay" id="detail-modal">
+<div class="modal-overlay sp" id="detail-modal">
   <div class="modal">
     <div class="modal-header"><h2 id="detail-title">Bug Detail</h2><button class="modal-close" onclick="closeModal('detail-modal')">×</button></div>
     <div class="modal-body" id="detail-body"></div>
@@ -6743,7 +6745,7 @@ function renderDashboard(){
         return `<div class="table-scroll"><table><thead><tr><th>ID</th><th>Title</th><th class="hide-mobile">Component</th><th>Status</th><th class="hide-mobile">Tester Action</th><th class="hide-mobile">When</th></tr></thead><tbody>${
           list.map(b=>{
             const testerEntry=(b.audit||[]).filter(a=>a.action==='Reopened after retest'||a.action==='Verified & Closed').pop();
-            return `<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
+            return `<tr data-sp-key="bug" data-sp-id="${b.id}" onclick="viewBug('${b.id}')" style="cursor:pointer">
               <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
               <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
               <td class="hide-mobile">${b.extra?.component}</td>
@@ -6883,7 +6885,7 @@ function tableHTML(data,showProject=false){
     <th class="hide-mobile">Reporter</th><th class="hide-mobile">Assigned</th>
     <th class="hide-mobile">Created</th><th class="hide-mobile">Updated</th>
   </tr></thead><tbody>
-    ${data.map(b=>`<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
+    ${data.map(b=>`<tr data-sp-key="bug" data-sp-id="${b.id}" onclick="viewBug('${b.id}')" style="cursor:pointer">
       <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
       <td class="hide-mobile">${b.extra?.component}</td>
@@ -7461,8 +7463,27 @@ function openNewBugModal(){
   sel.innerHTML='<option value="">— Unassigned —</option>'+devs.map(u=>`<option>${u.name}</option>`).join('');
   nbAttClear();
   document.getElementById('nb-att-wrap').style.display='';
+  bugFormResetMode();
   document.getElementById('new-bug-modal').classList.add('open');
+  ogPanel.markClean('new-bug-modal');
 }
+// The bug form is one panel used for both "Raise" and "Edit". bugFormEditId is
+// the bug being edited (null = raising a new one); Save/Cancel on an edit go
+// back to that bug's details.
+let bugFormEditId=null;
+function bugFormResetMode(){
+  bugFormEditId=null;
+  const m=document.getElementById('new-bug-modal');
+  m.querySelector('h2').textContent='Raise New Bug';
+  const b=m.querySelector('.modal-footer .btn-primary');
+  b.textContent='Raise Bug';b.onclick=saveBug;
+}
+function bugFormCancel(){
+  const id=bugFormEditId;
+  ogPanel.requestClose('new-bug-modal',()=>{ if(id&&bugs.find(b=>b.id===id)) viewBug(id); });
+}
+ogPanel.onClose('new-bug-modal',bugFormResetMode);
+ogPanel.onClose('detail-modal',()=>{openDetailId=null;});
 function handleStepsPaste(e,ta){
   e.preventDefault();
   const raw=(e.clipboardData||window.clipboardData).getData('text');
@@ -7575,7 +7596,9 @@ function openEditBugModal(id){
   // Attachments on an existing bug are managed from its detail view, not here.
   nbAttClear();
   document.getElementById('nb-att-wrap').style.display='none';
+  bugFormEditId=id;
   document.getElementById('new-bug-modal').classList.add('open');
+  ogPanel.markClean('new-bug-modal');
 }
 async function updateBug(id){
   const title=document.getElementById('f-title').value.trim();
@@ -7600,12 +7623,14 @@ async function updateBug(id){
     document.querySelector('#new-bug-modal .btn-primary').textContent='Raise Bug';
     document.querySelector('#new-bug-modal .btn-primary').onclick=saveBug;
     showToast('Bug updated','success');
+    if(bugs.find(b=>b.id===id)) viewBug(id); // back to the details in the panel
   }catch(e){showToast('Failed to update','alert');}
 }
 // ── View Bug ──────────────────────────────────────────────────────────────────
 function viewBug(id){
   const bug=bugs.find(b=>b.id===id);if(!bug)return;
   openDetailId=id;
+  ogPanel.setRecord('bug',id);
   document.getElementById('detail-title').textContent=`${id}`;
   const role=currentUser.role;
   const isSuperAdmin=role==='superadmin';
