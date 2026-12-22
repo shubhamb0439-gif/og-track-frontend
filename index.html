@@ -1348,6 +1348,67 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 .inv-ri-chg-row.head{color:var(--g3);font-size:11px;margin-bottom:3px}
 .inv-ri-chg-row input{width:100%;min-width:0;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px}
 .inv-ri-chg-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ── Help panel (HELP_CONTENT) ── */
+#help-btn{padding:6px 10px;border-radius:7px;border:1px solid var(--border);background:none;cursor:pointer;line-height:1;display:flex;align-items:center;gap:5px;font:inherit;font-size:13px;font-weight:600;color:var(--dark)}
+#help-btn:hover{background:var(--g5)}
+#help-btn .q{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1.6px solid currentColor;font-size:11px;font-weight:700}
+@media (max-width:600px){ #help-btn .lbl{display:none} #help-btn{padding:7px} }
+.help-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:1500;display:none}
+.help-backdrop.open{display:block}
+.help-panel{position:fixed;top:0;right:0;bottom:0;width:380px;max-width:100vw;background:var(--white);color:var(--dark);border-left:1px solid var(--border);box-shadow:-8px 0 30px rgba(0,0,0,.18);z-index:1501;display:none;flex-direction:column;font-size:15.5px;line-height:1.55}
+.help-panel.open{display:flex}
+.help-panel.wide{width:min(1060px,100vw)}
+@media (max-width:600px){ .help-panel,.help-panel.wide{width:100vw;border-left:none} }
+.help-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border)}
+.help-head h2{font-size:18px;font-weight:700;margin:0}
+.help-x{background:none;border:none;cursor:pointer;font-size:26px;line-height:1;color:var(--g3);padding:2px 6px;border-radius:6px}
+.help-x:hover{background:var(--g5);color:var(--dark)}
+.help-body{flex:1;overflow-y:auto;padding:16px 20px 28px}
+.help-ov-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--g5);color:var(--dark);font:inherit;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:18px}
+.help-ov-btn:hover{border-color:var(--g3)}
+.help-back{display:inline-block;margin-bottom:14px;color:#2980B9;font-weight:600;cursor:pointer;background:none;border:none;font:inherit;font-size:15px;padding:0}
+.help-blk{margin-bottom:22px}
+.help-blk h3{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin:0 0 8px}
+.help-blk h3 svg{flex-shrink:0;color:#2980B9}
+.help-blk ul,.help-blk ol{margin:0;padding-left:22px}
+.help-blk li{margin-bottom:6px}
+.help-blk ul.check{list-style:none;padding-left:2px}
+.help-blk ul.check li{display:flex;gap:8px;align-items:flex-start}
+.help-blk ul.check li:before{content:'☐';color:var(--g3);flex-shrink:0}
+.help-sub{font-weight:600;margin:10px 0 4px}
+.help-sub:first-of-type{margin-top:0}
+.help-link{color:#2980B9;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.help-link:hover{text-decoration:underline}
+.help-muted{color:var(--g3)}
+[data-theme="dark"] .help-link,[data-theme="dark"] .help-back,[data-theme="dark"] .help-blk h3 svg{color:#5DADE2}
+.help-mini{margin-left:auto;margin-right:8px;width:24px;height:24px;border-radius:50%;border:1.6px solid var(--border);background:none;color:var(--g3);font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.help-mini:hover{color:var(--dark);border-color:var(--g3)}
+/* Overview drawing */
+.help-ov-scroll{overflow-x:auto;margin:0 -4px 14px;padding:0 4px}
+.help-ov-svg{display:block;width:100%;min-width:760px;height:auto}
+.help-ov-svg .bx{cursor:pointer}
+.help-ov-svg .bx rect{stroke-width:1.5}
+.help-ov-svg .bx:hover rect,.help-ov-svg .bx:focus rect{stroke-width:3}
+.help-ov-svg .bx:focus{outline:none}
+.help-ov-svg text{font-family:inherit;font-size:17px;fill:var(--dark)}
+.help-ov-svg text.sub{font-size:14.5px;fill:var(--g3)}
+.help-ov-svg .row-lbl{font-size:16px;font-weight:700;fill:var(--g3)}
+.help-ov-svg .r1 rect{fill:#EAF2FB;stroke:#2980B9}
+.help-ov-svg .r2 rect{fill:#E9F7EF;stroke:#1E8449}
+[data-theme="dark"] .help-ov-svg .r1 rect{fill:#16283A;stroke:#5DADE2}
+[data-theme="dark"] .help-ov-svg .r2 rect{fill:#14301F;stroke:#58D68D}
+.help-ov-svg .arr{stroke:var(--g3);stroke-width:2;fill:none}
+.help-ov-svg .conn{stroke:#B9770E;stroke-width:2.2;fill:none;stroke-dasharray:6 4}
+.help-ov-svg .conn-lbl{font-size:15px;font-weight:600;fill:#B9770E}
+[data-theme="dark"] .help-ov-svg .conn{stroke:#F5B041}
+[data-theme="dark"] .help-ov-svg .conn-lbl{fill:#F5B041}
+.help-notes{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.help-note{flex:1 1 200px;border:1px dashed var(--border);border-radius:10px;padding:10px 12px;font-size:14.5px;cursor:pointer;background:none;color:var(--dark);text-align:left;font:inherit}
+.help-note:hover{border-color:var(--g3)}
+.help-note b{color:#2980B9}
+[data-theme="dark"] .help-note b{color:#5DADE2}
+.help-lines{margin:0;padding-left:20px}
+.help-lines li{margin-bottom:8px}
 @keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes fadeOut{from{opacity:1}to{opacity:0}}
 @keyframes highlightPulse{0%{transform:scale(.97);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -3856,6 +3917,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <select id="global-currency-select" onchange="setGlobalFxTarget(this.value)" title="Show money figures in another currency" style="display:none;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;background:none"></select>
         <button id="font-btn" onclick="toggleFontPicker()" title="Change font">Aa</button>
         <button id="theme-toggle" onclick="toggleTheme()" title="Toggle theme" style="padding:7px;border-radius:7px;border:1px solid var(--border);background:none;cursor:pointer;line-height:1;transition:all .2s;display:flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <button id="help-btn" onclick="openHelp()" title="Help for this page" aria-label="Help for this page"><span class="q">?</span><span class="lbl">Help</span></button>
         <button id="report-issue-btn" onclick="openReportIssueModal()" title="Report a bug or feature idea" style="display:none;padding:7px;border-radius:7px;border:1px solid var(--border);background:none;cursor:pointer;line-height:1;transition:all .2s;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="6"/><path d="M12 7V4M9 4 7.5 2.5M15 4l1.5-1.5M6 11H3M6 15H3M18 11h3M18 15h3M8 19l-2 2M16 19l2 2"/></svg></button>
         <button class="notif-bell" id="notif-bell-btn" onclick="toggleNotifs()" style="display:none;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="notif-badge" id="notif-count"></span></button>
         <button class="btn btn-ghost btn-sm" id="import-btn" style="display:none" onclick="document.getElementById('excel-import-input').click()" title="Import bugs from Excel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Import</button>
@@ -6246,6 +6308,255 @@ function fireOsNotif(title,body){
     n.onclick=()=>{window.focus();n.close();};setTimeout(()=>n.close(),8000);
   }
 }
+// ══ Help panel ══════════════════════════════════════════════════════════════
+// ALL help text lives in HELP_CONTENT (keyed by the view name used by showView).
+//   purpose: one sentence
+//   needs:   [{text, view}]   (empty = "Nothing — you can start right away.")
+//   needsNote: optional plain line shown under the needs list
+//   steps:   [{title, items:[...]}]   (max 6 items each)
+//   next:    [{text, view}]   (empty = nothing more to do)
+//   tips:    [...]            (max 3)
+const HELP_VIEW_LABELS={ops_dashboard:'Ops Dashboard',crm_leads:'Leads',crm_prospects:'Prospects',crm_customers:'Customers',crm_orders:'Orders',
+  sales:'Sales',deliveries:'Deliveries',inv_vendors:'Vendors',inv_items:'Items',inv_purchases:'Purchases',inv_issues:'Inward Outward',
+  mfg_bom:'BOM',mfg_assembly:'Assembly',mfg_traceability:'Traceability'};
+const HELP_CONTENT={
+  ops_dashboard:{
+    purpose:'See sales, purchasing and stock at a glance.',
+    needs:[],
+    steps:[{title:'Reading it',items:['Top row = sales and customer orders.','Second row = purchases, vendors, items and stock alerts.','Stock Alerts = items running low (open Items to see them).','The lists below show the latest activity.']}],
+    next:[{text:'Low stock?',view:'inv_purchases'}],
+    tips:['Refresh the page to see changes made by others.']},
+  crm_leads:{
+    purpose:'Keep track of possible customers.',
+    needs:[],
+    steps:[{title:'Add a lead',items:['Click "+ Add Lead".','Enter name, company, email and phone.','Keep Status as New.','Save.']},
+           {title:'Lead is interested',items:['Click Edit.','Set Status to Qualified.','Save — it moves to Prospects.']}],
+    next:[{text:'Qualified leads',view:'crm_prospects'}],
+    tips:['Use Lost if they\'re not interested.']},
+  crm_prospects:{
+    purpose:'Follow up on interested customers until they buy.',
+    needs:[{text:'A qualified lead (or add one here)',view:'crm_leads'}],
+    steps:[{title:'Move a deal forward',items:['Click Edit.','Update Status as you progress (Demo, Proposal, Negotiation).','When they agree, set Won and save — they become a Customer.']}],
+    next:[{text:'Won',view:'crm_customers'}],
+    tips:['Set Lost if the deal doesn\'t happen.']},
+  crm_customers:{
+    purpose:'Your customers, their orders and sales.',
+    needs:[], needsNote:'Customers also come from Prospects.',
+    steps:[{title:'Create the customer\'s order',items:['Click the cart icon on the customer.','Enter their PO number.','Add products (BOM), quantity and price.','Click Create PO.']},
+           {title:'Sell to the customer',items:['Click the sale icon on the customer.','Choose their order (prices fill in).','Pick the built unit(s) and click "+ Add Unit".','Click Record Sale.']}],
+    next:[{text:'Track progress',view:'crm_orders'},{text:'Deliver',view:'sales'}],
+    tips:['You can only sell units that have been built (→ Assembly).']},
+  crm_orders:{
+    purpose:'Track customer orders and how much is still to be supplied.',
+    needs:[{text:'A customer',view:'crm_customers'}],
+    steps:[{title:'Read the status',items:['Open = nothing supplied yet.','Partial 10/50 = 10 of 50 supplied.','Fulfilled = everything sold and delivered.']},
+           {title:'Change an order',items:['Click the pencil.','Edit what you need.','Save Changes.']}],
+    next:[{text:'Build the products',view:'mfg_assembly'},{text:'Then sell',view:'crm_customers'}],
+    tips:['Creating an order does not use stock.']},
+  sales:{
+    purpose:'All sales, and delivering them.',
+    needs:[{text:'A customer',view:'crm_customers'},{text:'A built unit',view:'mfg_assembly'}],
+    steps:[{title:'Deliver a sale',items:['Tick the Deliver box on the sale.','Check the units and date.','Click DELIVER — stock goes down.']}],
+    next:[{text:'Delivered sales',view:'deliveries'}],
+    tips:['New sales are recorded from Customers (sale icon).']},
+  deliveries:{
+    purpose:'See and update deliveries.',
+    needs:[{text:'A sale',view:'sales'}],
+    steps:[{title:'Change a delivery',items:['Click Edit.','Update date, address or notes.','Save.']}],
+    next:[],
+    tips:['Deliveries are created from Sales (Deliver box).']},
+  inv_vendors:{
+    purpose:'The suppliers you buy from.',
+    needs:[],
+    steps:[{title:'Add a vendor',items:['Click "+ Add Vendor".','Enter name, Vendor ID and currency.','Add contact details.','Save Vendor.']}],
+    next:[{text:'Buy from them',view:'inv_purchases'}],
+    tips:['Click the arrow on a vendor to see what you bought from them.']},
+  inv_items:{
+    purpose:'Everything you keep in stock.',
+    needs:[],
+    steps:[{title:'Add an item',items:['Click "+ Add Item".','Enter code and name.','Group: Part/Component (you buy it) or Product (you build it).','Set Min Stock for low-stock alerts.','Save Item.']}],
+    next:[{text:'Buy it',view:'inv_purchases'},{text:'Build it',view:'mfg_bom'}],
+    tips:['You don\'t type stock here — it updates by itself.','Use "Find duplicates" to clean up repeated items.']},
+  inv_purchases:{
+    purpose:'Order from vendors and receive the goods.',
+    needs:[{text:'A vendor',view:'inv_vendors'},{text:'Items',view:'inv_items'}],
+    steps:[{title:'Place an order',items:['Click "+ Make Purchase".','Choose vendor, date and PO number.','Add items with quantity and price.','Click Create Purchase.']},
+           {title:'Goods arrived',items:['Click the pencil on the order.','Set the Receive Date.','Type what arrived in "Receive now".','Save, then enter the invoice number (and rate for USD/EUR). Stock goes up.']}],
+    next:[{text:'Parts ready',view:'mfg_assembly'}],
+    tips:['"Received so far" = already in; "Receive now" = arriving today.','Every PO number must be different.']},
+  inv_issues:{
+    purpose:'Stock in or out that isn\'t a purchase or a sale.',
+    needs:[{text:'An item',view:'inv_items'},{text:'A customer',view:'crm_customers'},{text:'or a vendor',view:'inv_vendors'}],
+    steps:[{title:'Stock coming in',items:['Click "Record Inward".','Choose customer or vendor.','Add items, quantity and cost.','Click Receive.']},
+           {title:'Stock going out',items:['Click "Record Outward".','Choose item and customer.','Enter quantity.','Click Send to Customer.']}],
+    next:[],
+    tips:['Goods bought on a PO → use Purchases instead.']},
+  mfg_bom:{
+    purpose:'The recipe for each product: which parts and how many.',
+    needs:[{text:'The product and its parts as items',view:'inv_items'}],
+    steps:[{title:'Make a recipe',items:['Click "+ New BOM".','Give it a clear name and choose the product.','Click Create BOM.','Select it and "+ Add Component" for each part with quantity.']}],
+    next:[{text:'Build it',view:'mfg_assembly'}],
+    tips:['One product = one BOM.','Use clear names (e.g. "Compact UV – Atlas RH").']},
+  mfg_assembly:{
+    purpose:'Build finished products from their parts.',
+    needs:[{text:'A BOM',view:'mfg_bom'},{text:'Enough parts in stock',view:'inv_purchases'}],
+    steps:[{title:'Build products',items:['Click "+ Add Assembly".','Choose the BOM and quantity ("+ BOM" for more).','For a customer order, tick the PO box and choose it.','Set the date (empty = today).','Click Create.']},
+           {title:'Not enough parts',items:['Click "Create (On Hold)".','Use the cart button to order the missing parts.','When they arrive it shows "Ready to build" — click Build Assembly.']}],
+    next:[{text:'Add serials',view:'mfg_traceability'},{text:'Sell',view:'crm_customers'}],
+    tips:['Check the quantity — the form remembers your last entry.','Building uses up the parts from stock.']},
+  mfg_traceability:{
+    purpose:'Serial numbers and history of each built unit.',
+    needs:[{text:'A built assembly',view:'mfg_assembly'}],
+    steps:[{title:'Add serial numbers',items:['Search for the assembly.','Open it, then open a unit.','Type the serial and click Save.']}],
+    next:[{text:'Sell the units',view:'crm_customers'}],
+    tips:['Each serial can be used only once.','Use "Serials missing" to find units without serials.']},
+};
+// The "?" on main forms → which page's help to open (a function = depends on the current page).
+const HELP_FORM_VIEWS={
+  'inv-po-modal':'inv_purchases','inv-purchase-edit-modal':'inv_purchases',
+  'inv-inward-modal':'inv_issues','inv-outward-modal':'inv_issues',
+  'mfg-bom-modal':'mfg_bom','mfg-add-component-modal':'mfg_bom','mfg-assembly-modal':'mfg_assembly',
+  'crm-po-modal':'crm_customers','sale-modal':'crm_customers',
+  'delivery-modal':()=>currentView==='deliveries'?'deliveries':'sales',
+  'crm-lead-modal':()=>/^crm_(leads|prospects|customers)$/.test(currentView)?currentView:'crm_leads',
+  'inv-vendor-modal':'inv_vendors','inv-item-modal':'inv_items',
+};
+let helpView=null, helpMode='page';
+const HELP_ICONS={
+  purpose:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>',
+  needs:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>',
+  steps:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1"/></svg>',
+  next:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  tips:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>',
+  map:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M18 9v3H12v3"/></svg>',
+};
+function helpEsc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function helpLinkHtml(view){
+  const label=HELP_VIEW_LABELS[view]||view;
+  return `<a class="help-link" role="link" tabindex="0" onclick="helpGo('${view}')" onkeydown="if(event.key==='Enter'){helpGo('${view}')}">${helpEsc(label)}</a>`;
+}
+function helpEnsureDom(){
+  if(document.getElementById('help-panel')) return;
+  const bd=document.createElement('div'); bd.id='help-backdrop'; bd.className='help-backdrop'; bd.onclick=closeHelp;
+  const p=document.createElement('aside'); p.id='help-panel'; p.className='help-panel'; p.setAttribute('role','dialog'); p.setAttribute('aria-modal','true'); p.setAttribute('aria-labelledby','help-title');
+  p.innerHTML=`<div class="help-head"><h2 id="help-title">Help</h2><button type="button" class="help-x" onclick="closeHelp()" aria-label="Close help">×</button></div><div class="help-body" id="help-body"></div>`;
+  document.body.appendChild(bd); document.body.appendChild(p);
+}
+function openHelp(view){
+  helpEnsureDom();
+  helpView=view||currentView; helpMode='page';
+  renderHelp();
+  document.getElementById('help-backdrop').classList.add('open');
+  document.getElementById('help-panel').classList.add('open');
+  setTimeout(()=>{ const x=document.querySelector('#help-panel .help-x'); if(x) x.focus(); },30);
+}
+function closeHelp(){
+  const p=document.getElementById('help-panel'); if(!p) return;
+  p.classList.remove('open','wide');
+  document.getElementById('help-backdrop').classList.remove('open');
+}
+function helpIsOpen(){ const p=document.getElementById('help-panel'); return !!(p&&p.classList.contains('open')); }
+function helpShowOverview(){ helpMode='overview'; renderHelp(); }
+function helpShowPage(){ helpMode='page'; renderHelp(); }
+// Link → open that page and close the panel.
+function helpGo(view){ closeHelp(); if(typeof showView==='function') showView(view); }
+function renderHelp(){
+  const p=document.getElementById('help-panel'), body=document.getElementById('help-body'), title=document.getElementById('help-title');
+  if(!p||!body) return;
+  p.classList.toggle('wide',helpMode==='overview');
+  body.scrollTop=0;
+  if(helpMode==='overview'){ title.textContent='How CAJO fits together'; body.innerHTML=helpOverviewHtml(); return; }
+  const c=HELP_CONTENT[helpView];
+  const pageName=HELP_VIEW_LABELS[helpView]||(document.getElementById('view-title')||{}).textContent||'This page';
+  title.textContent='Help: '+pageName;
+  const blk=(icon,head,inner)=>`<section class="help-blk"><h3>${HELP_ICONS[icon]}${head}</h3>${inner}</section>`;
+  let h=`<button type="button" class="help-ov-btn" onclick="helpShowOverview()">${HELP_ICONS.map} How CAJO fits together</button>`;
+  if(!c){ body.innerHTML=h+blk('purpose','What this page is for','<p style="margin:0">Help for this page is coming soon.</p>'); return; }
+  h+=blk('purpose','What this page is for',`<p style="margin:0">${helpEsc(c.purpose)}</p>`);
+  const needs=(c.needs||[]).length
+    ? `<ul class="check">${c.needs.map(n=>`<li><span>${helpEsc(n.text)}${n.view?' → '+helpLinkHtml(n.view):''}</span></li>`).join('')}</ul>`
+    : '<p style="margin:0">Nothing — you can start right away.</p>';
+  h+=blk('needs','Before you start, you need',needs+(c.needsNote?`<p class="help-muted" style="margin:6px 0 0">${helpEsc(c.needsNote)}</p>`:''));
+  h+=blk('steps','How to do it',(c.steps||[]).map(s=>`${(c.steps.length>1||s.title)?`<div class="help-sub">${helpEsc(s.title)}</div>`:''}<ol>${s.items.slice(0,6).map(i=>`<li>${helpEsc(i)}</li>`).join('')}</ol>`).join(''));
+  h+=blk('next','What happens next',(c.next||[]).length
+    ? c.next.map(n=>`<div>${helpEsc(n.text)} → ${helpLinkHtml(n.view)}</div>`).join('')
+    : '<p style="margin:0">Nothing more — this is the last step.</p>');
+  if((c.tips||[]).length) h+=blk('tips','Good to know',`<ul>${c.tips.slice(0,3).map(t=>`<li>${helpEsc(t)}</li>`).join('')}</ul>`);
+  body.innerHTML=h;
+}
+// Overview: two rows of clickable boxes (SVG), a "sold to customers" connector, side notes, 4 lines.
+function helpOverviewHtml(){
+  const W=158,H=70,G=16,X0=8;
+  const x=i=>X0+i*(W+G);
+  const box=(i,y,lines,view,cls,h)=>{
+    h=h||H;
+    const ty=y+h/2-(lines.length-1)*9;
+    return `<g class="bx ${cls}" role="link" tabindex="0" aria-label="${helpEsc(lines.join(' '))}" onclick="helpGo('${view}')" onkeydown="if(event.key==='Enter'){helpGo('${view}')}">
+      <rect x="${x(i)}" y="${y}" width="${W}" height="${h}" rx="10"/>
+      ${lines.map((t,k)=>`<text x="${x(i)+W/2}" y="${ty+k*19+6}" text-anchor="middle"${k?' class="sub"':' font-weight="700"'}>${helpEsc(t)}</text>`).join('')}
+    </g>`;
+  };
+  const arrows=y=>[0,1,2,3,4].map(i=>`<path class="arr" d="M${x(i)+W+3} ${y+H/2} H${x(i+1)-4}" marker-end="url(#help-ah)"/>`).join('');
+  const Y1=40, Y2=230;
+  const r1=[
+    // slot 0 holds two small boxes: Vendors + Items
+    box(0,Y1-4,['Vendors'],'inv_vendors','r1',36),
+    box(0,Y1+H-32,['Items'],'inv_items','r1',36),
+    box(1,Y1,['Purchases','(order & receive)'],'inv_purchases','r1'),
+    box(2,Y1,['Stock goes up'],'inv_items','r1'),
+    box(3,Y1,['BOM','(recipe)'],'mfg_bom','r1'),
+    box(4,Y1,['Assembly','(build)'],'mfg_assembly','r1'),
+    box(5,Y1,['Finished products','in stock'],'inv_items','r1'),
+  ].join('');
+  const r2=[
+    box(0,Y2,['Leads'],'crm_leads','r2'),box(1,Y2,['Prospects'],'crm_prospects','r2'),box(2,Y2,['Customers'],'crm_customers','r2'),
+    box(3,Y2,['Orders','(customer PO)'],'crm_orders','r2'),box(4,Y2,['Sales'],'sales','r2'),box(5,Y2,['Deliveries','(stock goes down)'],'deliveries','r2'),
+  ].join('');
+  const fx=x(5)+W/2, sx=x(4)+W/2, midY=(Y1+H+Y2)/2+6;
+  const conn=`<path class="conn" d="M${fx} ${Y1+H+4} V${midY} H${sx} V${Y2-5}" marker-end="url(#help-ah2)"/>
+    <text class="conn-lbl" x="${(fx+sx)/2}" y="${midY-8}" text-anchor="middle">sold to customers</text>`;
+  const svg=`<svg class="help-ov-svg" viewBox="0 0 1052 330" role="img" aria-label="How CAJO fits together">
+    <defs>
+      <marker id="help-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--g3)"/></marker>
+      <marker id="help-ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#B9770E"/></marker>
+    </defs>
+    <text class="row-lbl" x="${X0}" y="${Y1-16}">1 · Buying and building</text>
+    ${arrows(Y1)}${r1}
+    ${conn}
+    <text class="row-lbl" x="${X0}" y="${Y2-16}">2 · Selling</text>
+    ${arrows(Y2)}${r2}
+  </svg>`;
+  const note=(b,t,view)=>`<button type="button" class="help-note" onclick="helpGo('${view}')"><b>${helpEsc(b)}:</b> ${helpEsc(t)}</button>`;
+  return `<button type="button" class="help-back" onclick="helpShowPage()">← Back to this page's help</button>
+    <div class="help-ov-scroll">${svg}</div>
+    <div class="help-notes">
+      ${note('Inward / Outward','stock in or out without a purchase or sale.','inv_issues')}
+      ${note('Traceability','serial numbers for every built unit.','mfg_traceability')}
+      ${note('Ops Dashboard','shows everything at a glance.','ops_dashboard')}
+    </div>
+    <ul class="help-lines">
+      <li>To build a product you need: items → a BOM → enough stock (from Purchases).</li>
+      <li>To sell a product you need: a customer → (optional) their order → a built unit.</li>
+      <li>Stock goes <b>UP</b> when you receive a purchase, record an Inward, or build an assembly.</li>
+      <li>Stock goes <b>DOWN</b> when you build (parts are used), record an Outward, or deliver a sale.</li>
+    </ul>`;
+}
+// Small "?" in the header of the main forms.
+function helpAddFormButtons(){
+  Object.keys(HELP_FORM_VIEWS).forEach(id=>{
+    const head=document.querySelector(`#${id} .modal-header`);
+    if(!head||head.querySelector('.help-mini')) return;
+    const b=document.createElement('button');
+    b.type='button'; b.className='help-mini'; b.textContent='?'; b.title='Help for this form'; b.setAttribute('aria-label','Help for this form');
+    b.onclick=e=>{ e.stopPropagation(); const v=HELP_FORM_VIEWS[id]; openHelp(typeof v==='function'?v():v); };
+    const x=head.querySelector('.modal-close');
+    if(x) head.insertBefore(b,x); else head.appendChild(b);
+  });
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',helpAddFormButtons); else helpAddFormButtons();
+// Escape closes the help first (capture phase, so an open form underneath stays open).
+window.addEventListener('keydown',e=>{ if(e.key==='Escape'&&helpIsOpen()){ e.preventDefault(); e.stopImmediatePropagation(); closeHelp(); } },true);
+
 function closeModal(id){
   const el = document.getElementById(id);
   if (!el) return;
