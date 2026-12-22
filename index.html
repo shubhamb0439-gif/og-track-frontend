@@ -39,7 +39,7 @@
   //     safely fall back to location.origin the way same-origin apps can.
   window.OGTRACK_API_BASE =
     (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-      ? 'http://localhost:3000'
+      ? 'http://localhost:3001'
       : (location.hostname.endsWith('.azurestaticapps.net') && location.hostname !== 'polite-ground-0d0cadb00.azurestaticapps.net')
         ? 'https://og-track-backend-preview-guanf2ggc8ctgmbe.centralindia-01.azurewebsites.net'
         : (window.OGTRACK_API_BASE || 'https://og-track-backend-c9ergsc8fchygmez.centralindia-01.azurewebsites.net');
@@ -535,6 +535,24 @@ body{font-family:var(--font);background:var(--g5);color:var(--dark);font-size:14
 .btn-danger{background:none;border:1px solid var(--red);color:var(--red);box-shadow:none;}
 .btn-danger:hover{background:var(--red);color:#fff;box-shadow:0 3px 10px rgba(192,57,43,.3);}
 .btn-sm{padding:6px 12px;font-size:12px;border-radius:8px;}
+/* OG Plus / Drug Assist admin */
+.drug-toggle{position:relative;display:inline-block;width:36px;height:20px;cursor:pointer;vertical-align:middle;}
+.drug-toggle input{opacity:0;width:0;height:0;position:absolute;}
+.drug-toggle span{position:absolute;inset:0;background:#C9CED6;border-radius:20px;transition:background .15s;}
+.drug-toggle span::before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.2);}
+.drug-toggle input:checked+span{background:#16A085;}
+.drug-toggle input:checked+span::before{transform:translateX(16px);}
+.drug-toggle input:disabled+span{opacity:.5;cursor:wait;}
+.drug-snippet{display:flex;gap:6px;align-items:flex-start;}
+.drug-snippet textarea{flex:1;min-width:0;font-family:Consolas,Menlo,monospace;font-size:11px;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--g1,#F7F7F7);color:inherit;resize:vertical;}
+.drug-help{font-size:12px;color:var(--g3);margin-top:4px;line-height:1.4;}
+.drug-err{background:#FDEDEC;color:#C0392B;border:1px solid #F5B7B1;border-radius:8px;padding:8px 12px;font-size:13px;margin:10px 0;}
+.drug-ad-preview{border:1px dashed var(--border);border-radius:8px;padding:8px;margin-bottom:12px;text-align:center;}
+.drug-ad-preview img{max-width:100%;max-height:220px;border-radius:6px;display:block;margin:0 auto;}
+.drug-ad-empty{font-size:12px;color:var(--g3);padding:24px 0;}
+.drug-ad-cap{text-align:left;margin-top:8px;}
+.drug-ad-cap .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--g3);}
+.drug-ad-cap .t{font-size:14px;font-weight:600;}
 .btn:hover{transform:translateY(-1px);}
 .btn:active{transform:translateY(0) scale(.97);filter:brightness(.96);box-shadow:0 1px 2px rgba(0,0,0,.12);}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;filter:none!important;box-shadow:none!important;}
@@ -5890,8 +5908,19 @@ function buildSidebar(){
     if(perms.includes('messages')) navItems.push(['messages','Messages','#E74C3C']);
     if(!navItems.length) navItems=[['attendance','Attendance','#27AE60'],['messages','Messages','#E74C3C']];
   }
+  // OG Plus / Drug Assist — superadmin only, and only when the company has
+  // the drug_assist module enabled (the backend 403s every /drugs route
+  // otherwise). Placed just above the always-last Attendance/History/Messages.
+  if(drugsAvailable()&&role==='superadmin'){
+    const drugGroup={group:'ogplus_drug_group',label:'OG Plus / Drug Assist',color:'#0E7490',children:[['drug_api_keys','Partner API Keys'],['drug_ad_campaigns','Ad Campaigns']]};
+    const tailAt=navItems.findIndex(it=>Array.isArray(it)&&['attendance','history','messages'].includes(it[0]));
+    if(tailAt<0) navItems.push(drugGroup); else navItems.splice(tailAt,0,drugGroup);
+  }
   const _si='stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"';
   const _navIcons={
+    ogplus_drug_group:`<svg width="18" height="18" viewBox="0 0 18 18" ${_si}><rect x="2" y="6.5" width="14" height="5" rx="2.5" transform="rotate(-45 9 9)"/><line x1="7" y1="7" x2="11" y2="11"/></svg>`,
+    drug_api_keys:`<svg width="16" height="16" viewBox="0 0 18 18" ${_si}><circle cx="6" cy="9" r="3.5"/><path d="M9.5 9H16M13 9v3M15.5 9v2"/></svg>`,
+    drug_ad_campaigns:`<svg width="16" height="16" viewBox="0 0 18 18" ${_si}><path d="M3 7v4h3l5 3V4L6 7H3z"/><path d="M14 7.5c.7.7.7 2.3 0 3"/></svg>`,
     dashboard:`<svg width="18" height="18" viewBox="0 0 18 18" ${_si}><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="10" y="2" width="6" height="6" rx="1"/><rect x="2" y="10" width="6" height="6" rx="1"/><rect x="10" y="10" width="6" height="6" rx="1"/></svg>`,
     projects:`<svg width="18" height="18" viewBox="0 0 18 18" ${_si}><path d="M2 6a1 1 0 011-1h3.5l2 2H15a1 1 0 011 1v6a1 1 0 01-1 1H3a1 1 0 01-1-1V6z"/></svg>`,
     sprints:`<svg width="18" height="18" viewBox="0 0 18 18" ${_si}><polyline points="11,2 7,9 11,9 7,16"/></svg>`,
@@ -6135,6 +6164,10 @@ function connectSocket(){
   // status / readyToBuild) change on these — refetch the purchases list.
   ['inv:purchase_updated','inv:stock_changed','mfg:assembly_updated','mfg:assembly_built','mfg:assembly_reversed','mfg:assembly_deleted']
     .forEach(ev=>socket.on(ev,()=>{ try{ invSchedulePurchasesRefresh(); }catch(e){} }));
+  // Item / Vendor rows → Inward sections: an Inward create/edit/delete fires
+  // inv:item_updated (plus inv:return_updated / inv:return_deleted).
+  ['inv:item_updated','inv:return_updated','inv:return_deleted']
+    .forEach(ev=>socket.on(ev,()=>{ try{ invInwardScheduleRefresh(); }catch(e){} }));
   socket.on('inv:serial_unit_updated',u=>{
     const group=invSerialUnitGroups.find(g=>(g.units||[]).some(x=>x.id===u.id));
     if(group){
@@ -6295,6 +6328,392 @@ function showView(v){
   if(_hrViews.includes(v)){loadHrData().then(()=>renderView());}
   else{renderView();}
 }
+// ── OG Plus / Drug Assist admin (ogplus tenant only) ─────────────────
+// Two independent screens: Partner API Keys and Ad Campaigns. Both call
+// /api/drugs/... which the fetch wrapper turns into /api/ogplus/drugs/...
+// The backend 404s these routes for every other tenant, so the sidebar
+// only offers them when the slug is ogplus (see buildSidebar()).
+const DRUG_SLUG_RE=/^[a-z0-9-]*$/;
+const DRUG_SLUG_HELP='The ref slug tags this partner’s traffic, so ads booked for that partner (Ad Campaigns → ref slug) show on their pages. Leave it blank if the partner has no ads of their own: they get the house ads.';
+let drugKeys=[],drugKeysLoaded=false,drugKeysError='';
+let drugAds=[],drugAdsLoaded=false,drugAdsError='';
+const DRUG_NOT_ENABLED='Drug Assist isn’t enabled for this company. A master admin can switch it on in the company’s modules.';
+// drug_assist is a normal company module: only companies with it in
+// enabled_modules can reach /api/:slug/drugs at all.
+function drugsAvailable(){ return ((window.COMPANY_CONTEXT&&window.COMPANY_CONTEXT.modules)||[]).includes('drug_assist'); }
+async function drugApi(method,path,body){
+  const opt={method,headers:{'Content-Type':'application/json'}};
+  if(body!==undefined) opt.body=JSON.stringify(body);
+  const r=await fetch('/api/drugs/'+path,opt);
+  let d=null; try{ d=await r.json(); }catch(e){}
+  if(r.status===403&&d&&d.module){
+    // Module switched off (or never on) for this company: not a hard error.
+    const e=new Error(DRUG_NOT_ENABLED); e.notEnabled=true; throw e;
+  }
+  if(!r.ok) throw new Error((d&&d.error)||('Request failed ('+r.status+')'));
+  return d;
+}
+function drugNotEnabledHtml(title){
+  return `<h1 style="font-size:22px;font-weight:700;margin-bottom:12px">${esc(title)}</h1>
+    <div style="padding:28px;border:1px dashed var(--border);border-radius:10px;color:var(--g3);font-size:14px;text-align:center">${esc(DRUG_NOT_ENABLED)}</div>`;
+}
+let drugKeysOff=false, drugAdsOff=false;
+function drugDate(v){
+  if(!v) return '—';
+  const d=new Date(v);
+  return isNaN(d)?esc(v):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+function drugToggleHtml(checked,onchange,title){
+  return `<label class="drug-toggle" title="${esc(title||'')}"><input type="checkbox" ${checked?'checked':''} onchange="${onchange}"><span></span></label>`;
+}
+// One reusable modal for both screens' forms.
+function drugModal(title,bodyHtml,saveLabel,onSave){
+  let ov=document.getElementById('drug-modal');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.className='modal-overlay'; ov.id='drug-modal';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML=`<div class="modal" style="max-width:640px">
+    <div class="modal-header"><h2>${esc(title)}</h2><button class="modal-close" onclick="closeModal('drug-modal')">×</button></div>
+    <div class="modal-body">${bodyHtml}<div id="drug-modal-err" class="drug-err" style="display:none"></div></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('drug-modal')">Cancel</button>
+      <button class="btn btn-primary" id="drug-modal-save" onclick="${onSave}">${esc(saveLabel)}</button>
+    </div></div>`;
+  ov.classList.add('open');
+  const first=ov.querySelector('input,select,textarea'); if(first) first.focus();
+}
+function drugModalErr(m){
+  const e=document.getElementById('drug-modal-err');
+  if(!e) return;
+  e.textContent=m||''; e.style.display=m?'block':'none';
+}
+function drugModalBusy(b){
+  const ov=document.getElementById('drug-modal'); if(!ov) return;
+  ov.querySelectorAll('input,select,textarea,button').forEach(c=>c.disabled=b);
+  const s=document.getElementById('drug-modal-save'); if(s&&b) s.textContent='Saving…';
+}
+function drugVal(id){ const el=document.getElementById(id); return el?String(el.value||'').trim():''; }
+
+// ── Partner API Keys ──
+async function loadDrugKeys(){
+  try{ drugKeys=await drugApi('GET','api-keys')||[]; drugKeysError=''; drugKeysOff=false; }
+  catch(e){ drugKeysOff=!!e.notEnabled; drugKeysError=e.notEnabled?'':e.message; }
+  drugKeysLoaded=true;
+}
+function renderDrugApiKeys(){
+  const ca=document.getElementById('content-area');
+  if(!drugsAvailable()){ ca.innerHTML=drugNotEnabledHtml('Partner API Keys'); return; }
+  if(!drugKeysLoaded){
+    ca.innerHTML='<div class="loading">Loading API keys…</div>';
+    loadDrugKeys().then(()=>{ if(currentView==='drug_api_keys') renderView(); });
+    return;
+  }
+  if(drugKeysOff){ ca.innerHTML=drugNotEnabledHtml('Partner API Keys'); return; }
+  const rows=drugKeys.map(k=>`<tr data-key-id="${esc(k.id)}">
+      <td style="font-weight:600">${esc(k.label)}</td>
+      <td>${k.refSlug?`<code>${esc(k.refSlug)}</code>`:'<span style="color:var(--g3)">—</span>'}</td>
+      <td>${drugToggleHtml(k.enabled,`drugKeyToggle('${esc(k.id)}',this)`,k.enabled?'Enabled — click to disable':'Disabled — click to enable')}</td>
+      <td style="white-space:nowrap">${drugDate(k.createdAt)}</td>
+      <td style="min-width:320px">
+        <div class="drug-snippet">
+          <textarea readonly rows="2" onclick="this.select()">${esc(k.scriptSnippet||'')}</textarea>
+          <button class="btn btn-ghost btn-sm" onclick="drugCopySnippet('${esc(k.id)}',this)">Copy</button>
+        </div>
+      </td>
+      <td><button class="btn btn-ghost btn-sm" onclick="drugKeyForm('${esc(k.id)}')">Edit</button></td>
+    </tr>`).join('');
+  ca.innerHTML=`
+    <h1 style="font-size:22px;font-weight:700;margin-bottom:2px">Partner API Keys</h1>
+    <div style="font-size:13px;color:var(--g3);margin-bottom:16px">OG Plus / Drug Assist — one key per partner site. Paste the script snippet into the partner’s page.</div>
+    ${drugKeysError?`<div class="drug-err">Couldn’t load keys: ${esc(drugKeysError)} <button class="btn btn-ghost btn-sm" onclick="drugKeysLoaded=false;renderView()">Retry</button></div>`:''}
+    <div class="table-wrap">
+      <div class="table-toolbar"><h3>${drugKeys.length} key${drugKeys.length!==1?'s':''}</h3>
+        <button class="btn btn-primary btn-sm" onclick="drugKeyForm()">+ New key</button></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Label</th><th>Ref slug</th><th>Enabled</th><th>Created</th><th>Script snippet</th><th></th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="6" style="text-align:center;color:var(--g3);padding:24px">No API keys yet. Create one for each partner.</td></tr>`}</tbody>
+      </table></div>
+    </div>
+    <div style="font-size:12px;color:var(--g3);margin-top:10px">Keys can’t be deleted: disable one instead. Turning a key off can take up to a minute to take effect.</div>`;
+}
+function drugKeyForm(id){
+  const k=id?drugKeys.find(x=>String(x.id)===String(id)):null;
+  if(id&&!k) return;
+  drugModal(k?'Edit API key':'New API key',`
+    <div class="form-row full"><div class="form-group"><label>Label *</label>
+      <input type="text" id="drug-k-label" maxlength="200" placeholder="e.g. Apollo Pharmacy website" value="${esc(k?k.label:'')}"></div></div>
+    <div class="form-row full"><div class="form-group"><label>Ref slug (optional)</label>
+      <input type="text" id="drug-k-ref" maxlength="100" placeholder="e.g. apollo" value="${esc(k&&k.refSlug?k.refSlug:'')}">
+      <div class="drug-help">${esc(DRUG_SLUG_HELP)} Lowercase letters, numbers and hyphens only.</div></div></div>`,
+    k?'Save':'Create key',`drugKeySave(${k?`'${esc(k.id)}'`:'null'})`);
+}
+async function drugKeySave(id){
+  const label=drugVal('drug-k-label'), refSlug=drugVal('drug-k-ref');
+  if(!label) return drugModalErr('Label is required');
+  if(!DRUG_SLUG_RE.test(refSlug)) return drugModalErr('Ref slug may only contain lowercase letters, numbers and hyphens');
+  drugModalErr(''); drugModalBusy(true);
+  try{
+    if(id){
+      const row=await drugApi('PATCH','api-keys/'+encodeURIComponent(id),{label,refSlug:refSlug||null});
+      const i=drugKeys.findIndex(x=>String(x.id)===String(id));
+      if(i>=0) drugKeys[i]=Object.assign({},drugKeys[i],row||{label,refSlug:refSlug||null});
+      showToast('API key updated','success');
+    }else{
+      const row=await drugApi('POST','api-keys',refSlug?{label,refSlug}:{label});
+      if(row) drugKeys.unshift(row); else drugKeysLoaded=false;
+      showToast('API key created — copy its script snippet into the partner’s page','success');
+    }
+    closeModal('drug-modal');
+    if(currentView==='drug_api_keys') renderView();
+  }catch(e){
+    drugModalBusy(false);
+    const s=document.getElementById('drug-modal-save'); if(s) s.textContent=id?'Save':'Create key';
+    drugModalErr(e.message);
+  }
+}
+async function drugKeyToggle(id,cb){
+  const k=drugKeys.find(x=>String(x.id)===String(id)); if(!k) return;
+  const enabled=cb.checked;
+  cb.disabled=true;
+  try{
+    const row=await drugApi('PATCH','api-keys/'+encodeURIComponent(id),{enabled});
+    Object.assign(k,row||{enabled});
+    showToast(enabled?`“${k.label}” enabled`:`“${k.label}” disabled — this may take up to a minute to take effect`,'success');
+  }catch(e){
+    cb.checked=!enabled;
+    showToast('Couldn’t update key: '+e.message,'error');
+  }
+  cb.disabled=false;
+  const tr=cb.closest('label'); if(tr) tr.title=k.enabled?'Enabled — click to disable':'Disabled — click to enable';
+}
+async function drugCopySnippet(id,btn){
+  const k=drugKeys.find(x=>String(x.id)===String(id)); if(!k) return;
+  const text=k.scriptSnippet||'';
+  let ok=false;
+  try{ await navigator.clipboard.writeText(text); ok=true; }
+  catch(e){
+    const ta=btn.parentElement.querySelector('textarea');
+    if(ta){ ta.select(); try{ ok=document.execCommand('copy'); }catch(_){} }
+  }
+  if(ok){ btn.textContent='Copied ✓'; setTimeout(()=>{ btn.textContent='Copy'; },1500); }
+  else showToast('Couldn’t copy — select the snippet and press Ctrl+C','error');
+}
+
+// ── Ad Campaigns ──
+const DRUG_SCOPES=[['both','Both pages'],['drug','Drug page'],['diagnosis','Diagnosis page']];
+async function loadDrugAds(){
+  try{ drugAds=await drugApi('GET','ad-campaigns')||[]; drugAdsError=''; drugAdsOff=false; }
+  catch(e){ drugAdsOff=!!e.notEnabled; drugAdsError=e.notEnabled?'':e.message; }
+  drugAdsLoaded=true;
+}
+function renderDrugAdCampaigns(){
+  const ca=document.getElementById('content-area');
+  if(!drugsAvailable()){ ca.innerHTML=drugNotEnabledHtml('Ad Campaigns'); return; }
+  if(!drugAdsLoaded){
+    ca.innerHTML='<div class="loading">Loading ad campaigns…</div>';
+    loadDrugAds().then(()=>{ if(currentView==='drug_ad_campaigns') renderView(); });
+    return;
+  }
+  if(drugAdsOff){ ca.innerHTML=drugNotEnabledHtml('Ad Campaigns'); return; }
+  const scopeLabel=s=>(DRUG_SCOPES.find(x=>x[0]===s)||[s,s||'—'])[1];
+  const rows=drugAds.map(a=>`<tr data-ad-id="${esc(a.id)}">
+      <td><div style="display:flex;align-items:center;gap:10px">
+        ${a.imageUrl?`<img src="${esc(a.imageUrl)}" alt="" style="width:48px;height:32px;object-fit:cover;border-radius:4px;border:1px solid var(--border)" onerror="this.style.visibility='hidden'">`:''}
+        <div><div style="font-weight:600">${esc(a.companyName)}</div>${a.titleText?`<div style="font-size:12px;color:var(--g3)">${esc(a.titleText)}</div>`:''}</div></div></td>
+      <td>${a.refSlug?`<code>${esc(a.refSlug)}</code>`:'<span class="badge" style="background:#E8F6F3;color:#0E7490">House ad</span>'}</td>
+      <td>${esc(scopeLabel(a.pageScope))}</td>
+      <td>${esc(a.weight)}</td>
+      <td>${drugToggleHtml(a.enabled,`drugAdToggle('${esc(a.id)}',this)`,a.enabled?'Enabled — click to disable':'Disabled — click to enable')}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-ghost btn-sm" onclick="drugAdForm('${esc(a.id)}')">Edit</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="drugAdDelete('${esc(a.id)}')">Delete</button>
+      </td>
+    </tr>`).join('');
+  ca.innerHTML=`
+    <h1 style="font-size:22px;font-weight:700;margin-bottom:2px">Ad Campaigns</h1>
+    <div style="font-size:13px;color:var(--g3);margin-bottom:16px">OG Plus / Drug Assist — ads shown on partner pages. An ad with a ref slug only shows on that partner’s traffic; one without is a house ad shown everywhere else.</div>
+    ${drugAdsError?`<div class="drug-err">Couldn’t load campaigns: ${esc(drugAdsError)} <button class="btn btn-ghost btn-sm" onclick="drugAdsLoaded=false;renderView()">Retry</button></div>`:''}
+    <div class="table-wrap">
+      <div class="table-toolbar"><h3>${drugAds.length} campaign${drugAds.length!==1?'s':''}</h3>
+        <button class="btn btn-primary btn-sm" onclick="drugAdForm()">+ New campaign</button></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Company</th><th>Ref slug</th><th>Page scope</th><th>Weight</th><th>Enabled</th><th></th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="6" style="text-align:center;color:var(--g3);padding:24px">No ad campaigns yet.</td></tr>`}</tbody>
+      </table></div>
+    </div>
+    <div style="font-size:12px;color:var(--g3);margin-top:10px">Weight sets how often an ad is picked against the others that match: weight 2 shows about twice as often as weight 1.</div>`;
+}
+function drugAdForm(id){
+  const a=id?drugAds.find(x=>String(x.id)===String(id)):null;
+  if(id&&!a) return;
+  const v=(k,d)=>esc(a&&a[k]!=null?a[k]:(d==null?'':d));
+  drugModal(a?'Edit ad campaign':'New ad campaign',`
+    <div class="form-row">
+      <div class="form-group"><label>Company name *</label><input type="text" id="drug-a-company" maxlength="200" value="${v('companyName')}"></div>
+      <div class="form-group"><label>Ref slug (optional)</label><input type="text" id="drug-a-ref" maxlength="100" placeholder="Blank = house ad" value="${v('refSlug')}"></div>
+    </div>
+    <div class="drug-help" style="margin:-6px 0 10px">Set a partner’s ref slug (from Partner API Keys) to show this ad only on that partner’s traffic. Leave blank for a house ad.</div>
+    <div class="form-row full"><div class="form-group"><label>Image URL *</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="url" id="drug-a-image" style="flex:1;min-width:0" placeholder="https://…" value="${v('imageUrl')}" oninput="drugAdPreview()">
+        <button type="button" class="btn btn-ghost btn-sm" id="drug-a-upload-btn" style="white-space:nowrap" onclick="document.getElementById('drug-a-file').click()">Upload image</button>
+      </div>
+      <input type="file" id="drug-a-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none" onchange="drugAdUpload(this)">
+      <div class="drug-help" id="drug-a-upload-status">Upload a PNG, JPEG, WEBP or SVG (5 MB max), or paste the link to an image that’s already online.</div></div></div>
+    <div class="drug-ad-preview" id="drug-a-preview"></div>
+    <div class="form-row full"><div class="form-group"><label>Link URL *</label>
+      <input type="url" id="drug-a-link" placeholder="https://…" value="${v('linkUrl')}"></div></div>
+    <div class="form-row">
+      <div class="form-group"><label>Kicker text</label><input type="text" id="drug-a-kicker" maxlength="200" placeholder="e.g. Sponsored" value="${v('kickerText')}" oninput="drugAdPreview()"></div>
+      <div class="form-group"><label>Title text</label><input type="text" id="drug-a-title" maxlength="300" value="${v('titleText')}" oninput="drugAdPreview()"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Page scope</label><select id="drug-a-scope">
+        ${DRUG_SCOPES.map(([k,l])=>`<option value="${k}" ${(a?a.pageScope:'both')===k?'selected':''}>${l}</option>`).join('')}
+      </select></div>
+      <div class="form-group"><label>Weight</label><input type="number" id="drug-a-weight" min="0.01" step="any" value="${v('weight',1)}"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:4px"><input type="checkbox" id="drug-a-enabled" ${!a||a.enabled?'checked':''}> Enabled</label>`,
+    a?'Save':'Create campaign',`drugAdSave(${a?`'${esc(a.id)}'`:'null'})`);
+  drugAdPreview();
+}
+function drugAdPreview(){
+  const box=document.getElementById('drug-a-preview'); if(!box) return;
+  const url=drugVal('drug-a-image'), kicker=drugVal('drug-a-kicker'), title=drugVal('drug-a-title');
+  if(!url){ box.innerHTML='<div class="drug-ad-empty">Image preview appears here</div>'; return; }
+  box.innerHTML=`<img src="${esc(url)}" alt="Ad preview" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'drug-ad-empty',textContent:'Couldn’t load this image'}))">
+    ${kicker||title?`<div class="drug-ad-cap">${kicker?`<div class="k">${esc(kicker)}</div>`:''}${title?`<div class="t">${esc(title)}</div>`:''}</div>`:''}`;
+}
+// "Upload image" in the campaign form: uploads only, then drops the returned
+// URL into the Image URL field. The campaign itself is still saved by
+// drugAdSave() with that URL, same as a pasted one.
+const DRUG_IMG_TYPES=['image/png','image/jpeg','image/webp','image/svg+xml'];
+const DRUG_IMG_MAX=5*1024*1024;
+function drugImageDecodes(file){
+  // Catches a non-image renamed to .png: the browser reports image/png from
+  // the extension, but the bytes won't decode.
+  return new Promise(res=>{
+    const u=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(u); res(true); };
+    img.onerror=()=>{ URL.revokeObjectURL(u); res(false); };
+    img.src=u;
+  });
+}
+async function drugUploadErrorText(r){
+  const txt=await r.text().catch(()=>'');
+  let msg='';
+  try{ const d=JSON.parse(txt); if(d&&d.module) return DRUG_NOT_ENABLED; if(d&&d.error) msg=d.error; }catch(e){}
+  if(!msg){
+    // multer's type/size rejections reach Express's default error page
+    // (HTML, message inside <pre>) rather than a JSON body.
+    const m=txt.match(/<pre>([\s\S]*?)<\/pre>/i);
+    if(m){
+      const tmp=document.createElement('textarea');
+      tmp.innerHTML=m[1].replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'');
+      msg=(tmp.value.split('\n')[0]||'').replace(/ /g,' ').replace(/^\s*(Multer)?Error:\s*/,'').trim();
+    }
+  }
+  if(/file too large/i.test(msg)||r.status===413) return 'Image is too large: 5 MB max';
+  return msg||('Upload failed ('+r.status+')');
+}
+async function drugAdUpload(input){
+  const file=input.files&&input.files[0];
+  input.value='';
+  if(!file) return;
+  const st=document.getElementById('drug-a-upload-status');
+  const say=(m,bad)=>{ if(st){ st.textContent=m; st.style.color=bad?'#C0392B':''; } };
+  if(!DRUG_IMG_TYPES.includes(file.type)) return say(`“${file.name}” isn’t a PNG, JPEG, WEBP or SVG image.`,true);
+  if(file.size>DRUG_IMG_MAX) return say(`“${file.name}” is over the 5 MB limit.`,true);
+  if(!(await drugImageDecodes(file))) return say(`“${file.name}” isn’t a readable image. It may be a different kind of file with an image extension.`,true);
+  const btn=document.getElementById('drug-a-upload-btn'), save=document.getElementById('drug-modal-save');
+  if(btn){ btn.disabled=true; btn.textContent='Uploading…'; }
+  if(save) save.disabled=true;
+  say(`Uploading ${file.name}…`);
+  try{
+    const fd=new FormData(); fd.append('image',file,file.name);
+    const r=await fetch('/api/drugs/ad-campaigns/upload-image',{method:'POST',body:fd});
+    if(!r.ok) throw new Error(await drugUploadErrorText(r));
+    const d=await r.json().catch(()=>null);
+    if(!d||!d.url) throw new Error('the server didn’t return an image URL');
+    const inp=document.getElementById('drug-a-image');
+    if(inp){ inp.value=d.url; drugAdPreview(); }
+    say(`Uploaded ${file.name}. Save the campaign to use it.`);
+  }catch(e){
+    say('Upload failed: '+e.message,true);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='Upload image'; }
+    if(save) save.disabled=false;
+  }
+}
+async function drugAdSave(id){
+  const body={
+    companyName:drugVal('drug-a-company'),
+    refSlug:drugVal('drug-a-ref')||null,
+    imageUrl:drugVal('drug-a-image'),
+    linkUrl:drugVal('drug-a-link'),
+    kickerText:drugVal('drug-a-kicker')||null,
+    titleText:drugVal('drug-a-title')||null,
+    pageScope:drugVal('drug-a-scope')||'both',
+    weight:Number(drugVal('drug-a-weight')||1),
+    enabled:!!(document.getElementById('drug-a-enabled')||{}).checked,
+  };
+  if(!body.companyName) return drugModalErr('Company name is required');
+  if(!body.imageUrl) return drugModalErr('Image URL is required');
+  if(!body.linkUrl) return drugModalErr('Link URL is required');
+  if(body.refSlug&&!DRUG_SLUG_RE.test(body.refSlug)) return drugModalErr('Ref slug may only contain lowercase letters, numbers and hyphens');
+  if(!(body.weight>0)) return drugModalErr('Weight must be a positive number');
+  drugModalErr(''); drugModalBusy(true);
+  try{
+    if(id){
+      const row=await drugApi('PATCH','ad-campaigns/'+encodeURIComponent(id),body);
+      const i=drugAds.findIndex(x=>String(x.id)===String(id));
+      if(i>=0) drugAds[i]=Object.assign({},drugAds[i],row||body);
+      showToast('Ad campaign updated','success');
+    }else{
+      const row=await drugApi('POST','ad-campaigns',body);
+      if(row) drugAds.unshift(row); else drugAdsLoaded=false;
+      showToast('Ad campaign created','success');
+    }
+    closeModal('drug-modal');
+    if(currentView==='drug_ad_campaigns') renderView();
+  }catch(e){
+    drugModalBusy(false);
+    const s=document.getElementById('drug-modal-save'); if(s) s.textContent=id?'Save':'Create campaign';
+    drugModalErr(e.message);
+    // The campaign was deleted elsewhere: drop it from the list.
+    if(id&&/not found/i.test(e.message)){ drugAds=drugAds.filter(x=>String(x.id)!==String(id)); if(currentView==='drug_ad_campaigns') renderView(); }
+  }
+}
+async function drugAdToggle(id,cb){
+  const a=drugAds.find(x=>String(x.id)===String(id)); if(!a) return;
+  const enabled=cb.checked;
+  cb.disabled=true;
+  try{
+    const row=await drugApi('PATCH','ad-campaigns/'+encodeURIComponent(id),{enabled});
+    Object.assign(a,row||{enabled});
+    showToast(`“${a.companyName}” ${enabled?'enabled':'disabled'}`,'success');
+  }catch(e){
+    cb.checked=!enabled;
+    showToast('Couldn’t update campaign: '+e.message,'error');
+  }
+  cb.disabled=false;
+}
+async function drugAdDelete(id){
+  const a=drugAds.find(x=>String(x.id)===String(id)); if(!a) return;
+  if(!confirm(`Delete the “${a.companyName}” ad campaign? This can’t be undone.`)) return;
+  try{
+    await drugApi('DELETE','ad-campaigns/'+encodeURIComponent(id));
+    drugAds=drugAds.filter(x=>String(x.id)!==String(id));
+    showToast('Ad campaign deleted','success');
+  }catch(e){
+    if(/not found/i.test(e.message)) drugAds=drugAds.filter(x=>String(x.id)!==String(id));
+    showToast('Couldn’t delete campaign: '+e.message,'error');
+  }
+  if(currentView==='drug_ad_campaigns') renderView();
+}
+
 function renderView(){
   // Add enter animation to content area
   const ca = document.getElementById('content-area');
@@ -6347,6 +6766,8 @@ function renderView(){
   if(currentView==='sitara_business_razorpay') return renderSitaraRazorpay();
   if(currentView==='sitara_business_expenses') return renderSitaraExpenses();
   if(currentView==='zoho_books') return renderZohoBooks();
+  if(currentView==='drug_api_keys')     return renderDrugApiKeys();
+  if(currentView==='drug_ad_campaigns') return renderDrugAdCampaigns();
   renderBugTable();
 }
 
@@ -14761,7 +15182,9 @@ let invPurchaseFilters={search:'',status:'',vendorId:'',forAssemblies:false};
 let invExpandedVendors=new Set();
 let invExpandedItems=new Set();
 let invExpandedPurchases=new Set();
-let invItemHistoryCache={}; // itemId -> {purchases, assemblies, usage, deliveries}
+let invItemHistoryCache={}; // itemId -> {purchases, inward, assemblies, usage, deliveries}
+let invVendorInwardCache={};   // vendorId -> vendor-inward rows[] | {error}
+let invVendorInwardLoading={}; // vendorId -> true while fetching
 
 const INV_VENDOR_GROUPS=['Manufacturer','Distributor','Retailer'];
 const INV_ITEM_GROUPS=['Part','Component','Product'];
@@ -14777,6 +15200,7 @@ async function loadInvData(){
       fetch('/api/inventory/items/summary').then(r=>r.json()).catch(()=>null),
     ]);
   }catch(e){ invVendors=[];invItems=[];invPurchases=[];invStockSummary=null; }
+  invVendorInwardCache={};
   invLoaded=true;
 }
 
@@ -14928,9 +15352,66 @@ function invVendorLineValues(l){
     charges,
   };
 }
+// "Inward" = an inv_stock_returns row (Inventory → Inward/Outward → Inward).
+// Only the vendor-attributed ones belong on the Item / Vendor rows; rows with
+// a customerId are customer returns.
+function invIsVendorInward(r){ return !!(r&&r.vendorId&&!r.customerId); }
+function invInwardDate(r){ const d=r&&(r.returnDate||r.createdAt); return d&&!isNaN(new Date(d))?new Date(d).toLocaleDateString('en-GB'):'—'; }
+async function loadInvVendorInward(vendorId){
+  if(invVendorInwardLoading[vendorId]) return;
+  invVendorInwardLoading[vendorId]=true;
+  try{
+    const r=await fetch(`/api/inventory/returns?vendorId=${encodeURIComponent(vendorId)}`);
+    const d=await r.json().catch(()=>null);
+    if(!r.ok) throw new Error((d&&d.error)||'Could not load inward entries');
+    invVendorInwardCache[vendorId]=(Array.isArray(d)?d:[]).filter(invIsVendorInward);
+  }catch(e){
+    invVendorInwardCache[vendorId]={error:e.message||'Could not load inward entries'};
+  }finally{
+    delete invVendorInwardLoading[vendorId];
+  }
+  if(currentView==='inv_vendors'&&invExpandedVendors.has(vendorId)) invVendorsRerenderTableOnly();
+}
+function invVendorInwardHtml(vendor){
+  const c=invVendorInwardCache[vendor.id];
+  if(c===undefined) loadInvVendorInward(vendor.id);
+  let body;
+  if(c===undefined) body='<div style="font-size:13px;color:var(--g3)">Loading…</div>';
+  else if(c.error) body=`<div style="font-size:13px;color:var(--red)">${esc(c.error)} <button class="btn btn-ghost" style="padding:2px 8px;font-size:12px" onclick="delete invVendorInwardCache['${esc(vendor.id)}'];invVendorsRerenderTableOnly()">Retry</button></div>`;
+  else if(!c.length) body='<div style="font-size:13px;color:var(--g3)">No inward entries for this vendor.</div>';
+  else body=`<div style="padding:10px;background:var(--white);border:1px solid var(--border);border-radius:8px">
+      <table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Item</th><th>Quantity</th><th>Unit Cost</th><th>Invoice #</th><th style="text-align:left">Notes</th></tr></thead>
+        <tbody>${c.map(r=>`<tr>
+          <td>${invInwardDate(r)}</td>
+          <td>${esc(r.itemName||invItemName(r.itemId))}${r.itemCode?`<div style="font-size:11px;color:var(--g3);font-family:monospace">${esc(r.itemCode)}</div>`:''}</td>
+          <td style="text-align:center;color:#27AE60">${esc(r.quantity)}</td>
+          <td style="text-align:center">${invMoney(r.unitCost,r.currency)}</td>
+          <td style="text-align:center">${esc(r.invoiceNumber||'—')}</td>
+          <td>${esc(r.details||'—')}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+  return `<div style="margin-top:14px"><div style="font-weight:600;margin-bottom:8px">Inward</div>${body}</div>`;
+}
+// Socket-driven refresh of both Inward sections (debounced: one Inward batch
+// fires an event per line). Expanded rows refetch in place, keeping their
+// current rows on screen meanwhile; everything else just refetches next open.
+let _invInwardRefreshTimer=null;
+function invInwardScheduleRefresh(){
+  clearTimeout(_invInwardRefreshTimer);
+  _invInwardRefreshTimer=setTimeout(()=>{
+    const onVendors=currentView==='inv_vendors';
+    Object.keys(invVendorInwardCache).forEach(id=>{ if(!onVendors||!invExpandedVendors.has(id)) delete invVendorInwardCache[id]; });
+    if(onVendors) invExpandedVendors.forEach(id=>loadInvVendorInward(id));
+    if(currentView==='inv_items') invExpandedItems.forEach(id=>loadInvItemHistory(id));
+  },400);
+}
 function invVendorHistoryHtml(vendor){
+  return invVendorPurchaseHistoryHtml(vendor)+invVendorInwardHtml(vendor);
+}
+function invVendorPurchaseHistoryHtml(vendor){
   const purchases=invPurchases.filter(p=>p.vendorId===vendor.id);
-  if(!purchases.length) return '<div style="font-size:13px;color:var(--g3)">No purchase history for this vendor.</div>';
+  if(!purchases.length) return '<div style="font-weight:600;margin-bottom:8px">Purchase History</div><div style="font-size:13px;color:var(--g3)">No purchase history for this vendor.</div>';
   return `
     <div style="font-weight:600;margin-bottom:8px">Purchase History</div>
     ${purchases.map(p=>{
@@ -15146,6 +15627,7 @@ function invItemHistoryHtml(item){
   if(!cached){
     return invItemSoldUsedHtml(item)+[
       section('Purchase History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
+      section('Inward History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
       section('Assembled History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
       section('Used History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
       section('Delivered History','<div style="font-size:13px;color:var(--g3)">Loading…</div>'),
@@ -15167,6 +15649,23 @@ function invItemHistoryHtml(item){
         </tr>`).join('')}</tbody>
       </table>`
     : '<div style="font-size:13px;color:var(--g3)">No purchase history.</div>';
+  // Vendor-attributed Inward entries (no PO): null = couldn't load.
+  const inward=cached.inward;
+  const inwardRows = inward==null
+    ? '<div style="font-size:13px;color:var(--red)">Couldn’t load inward history.</div>'
+    : inward.length
+    ? `<table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Vendor</th><th>Quantity</th><th>Unit Cost</th><th>Invoice #</th><th style="text-align:left">Notes</th></tr></thead>
+        <tbody>${inward.map(r=>`<tr>
+          <td>${invInwardDate(r)}</td>
+          <td>${esc(r.vendorName||invVendorName(r.vendorId))}</td>
+          <td style="text-align:center">${esc(r.quantity)}</td>
+          <td style="text-align:center">${invMoney(r.unitCost,r.currency)}</td>
+          <td style="text-align:center">${esc(r.invoiceNumber||'—')}</td>
+          <td>${esc(r.details||'—')}</td>
+        </tr>`).join('')}</tbody>
+      </table>`
+    : '<div style="font-size:13px;color:var(--g3)">No inward history.</div>';
   const assemblyRows = cached.assemblies.length
     ? `<table style="width:100%;font-size:13px"><tbody>${cached.assemblies.map(a=>`<tr><td>${esc(a.assemblyNumber)}</td><td>${a.createdAt?new Date(a.createdAt).toLocaleDateString('en-GB'):'—'}</td><td>${a.quantityUsed}</td></tr>`).join('')}</tbody></table>`
     : '<div style="font-size:13px;color:var(--g3)">No assembly history.</div>';
@@ -15178,6 +15677,7 @@ function invItemHistoryHtml(item){
     : '<div style="font-size:13px;color:var(--g3)">No delivery history.</div>';
   return invItemSoldUsedHtml(item)+[
     section('Purchase History',purchaseRows),
+    section('Inward History',inwardRows),
     section('Assembled History',assemblyRows),
     section('Used History',usageRows),
     section('Delivered History',deliveryRows),
@@ -15185,6 +15685,10 @@ function invItemHistoryHtml(item){
 }
 async function loadInvItemHistory(itemId){
   try{
+    const inwardP=fetch(`/api/inventory/returns?itemId=${encodeURIComponent(itemId)}`)
+      .then(r=>r.ok?r.json():null)
+      .then(d=>Array.isArray(d)?d.filter(invIsVendorInward):null)
+      .catch(()=>null);
     const purchaseLines=[];
     for(const p of invPurchases){
       const lines=invPurchaseLinesCache[p.id] || await loadInvPurchaseLines(p.id);
@@ -15193,7 +15697,8 @@ async function loadInvItemHistory(itemId){
     // Assembly/usage/delivery history endpoints don't exist yet on the
     // backend — surfaced as empty until that's wired up, rather than
     // silently guessing at data that isn't really there.
-    invItemHistoryCache[itemId]={purchases:purchaseLines, assemblies:[], usage:[], deliveries:[]};
+    const inward=await inwardP;
+    invItemHistoryCache[itemId]={purchases:purchaseLines, inward, assemblies:[], usage:[], deliveries:[]};
     const el=document.getElementById('inv-item-detail-'+itemId);
     const item=invItems.find(i=>i.id===itemId);
     if(el&&item) el.innerHTML=invItemHistoryHtml(item);

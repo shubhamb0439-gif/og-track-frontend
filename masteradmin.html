@@ -2372,7 +2372,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 // too. A frontend-only preview still works fine against the preview slot,
 // since it's the same app as production.
 const API = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-  ? 'http://localhost:3000'
+  ? 'http://localhost:3001'
   : (location.hostname.endsWith('.azurestaticapps.net') && location.hostname !== 'polite-ground-0d0cadb00.azurestaticapps.net')
     ? 'https://og-track-backend-preview-guanf2ggc8ctgmbe.centralindia-01.azurewebsites.net'
     : 'https://og-track-backend-c9ergsc8fchygmez.centralindia-01.azurewebsites.net';
@@ -2400,6 +2400,7 @@ const ALL_MODULES = [
   { key:'sales',        label:'Sales & Deliveries (needs CRM + Inventory + Manufacturing)' },
   { key:'ops_dashboard',label:'Ops Dashboard (Sales/Inventory/Manufacturing overview)' },
   { key:'zoho_books',   label:'Zoho Books (financial data integration)' },
+  { key:'drug_assist',  label:'Drug Assist (partner API keys & ad campaigns)' },
   { key:'admin',        label:'User Mgmt' },
   { key:'roles',        label:'Roles' },
 ];
