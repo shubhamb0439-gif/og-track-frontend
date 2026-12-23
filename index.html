@@ -39,7 +39,7 @@
   //     safely fall back to location.origin the way same-origin apps can.
   window.OGTRACK_API_BASE =
     (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-      ? 'http://localhost:3001'
+      ? 'http://localhost:3000'
       : (location.hostname.endsWith('.azurestaticapps.net') && location.hostname !== 'polite-ground-0d0cadb00.azurestaticapps.net')
         ? 'https://og-track-backend-preview-guanf2ggc8ctgmbe.centralindia-01.azurewebsites.net'
         : (window.OGTRACK_API_BASE || 'https://og-track-backend-c9ergsc8fchygmez.centralindia-01.azurewebsites.net');
@@ -1271,6 +1271,48 @@ mark.mfg-bom-hl{background:#F7DC6F88;color:inherit;border-radius:2px;padding:0;}
 .batt-muted{font-size:12px;color:var(--g3);font-style:italic;margin-bottom:8px;}
 .batt-err{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:7px;background:var(--red-light);color:var(--red);font-size:12px;margin-bottom:8px;}
 .batt-clip{display:inline-block;margin-left:5px;font-size:10px;color:var(--g2);white-space:nowrap;}
+/* Sub-bugs */
+.modal-overlay.subbug-stacked{z-index:210;}
+#subbug-block-modal{z-index:220;}
+.subbug-tag{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:500;line-height:1.5;background:var(--g5);color:var(--g2);border:1px solid var(--border);white-space:nowrap;vertical-align:middle;}
+.subbug-tag.parent{background:var(--red-light);color:var(--red);border-color:transparent;}
+.subbug-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.subbug-meta{font-size:12px;color:var(--g3);}
+.subbug-list{display:flex;flex-direction:column;gap:6px;}
+.subbug-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--white);cursor:pointer;font-size:12px;color:var(--dark);text-align:left;width:100%;font-family:inherit;}
+.subbug-row:hover,.subbug-row:focus-visible{background:var(--g5);}
+.subbug-row .sb-id{font-size:11px;font-weight:600;color:var(--g3);white-space:nowrap;}
+.subbug-row .sb-title{flex:1 1 160px;min-width:0;overflow-wrap:anywhere;font-weight:500;}
+.subbug-row .sb-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--g3);}
+.subbug-empty{font-size:13px;color:var(--g3);}
+.subbug-parent-link{display:inline-block;margin-bottom:10px;padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--red);cursor:pointer;text-align:left;overflow-wrap:anywhere;}
+.subbug-parent-link:hover{text-decoration:underline;}
+.nb-sub-banner{margin-bottom:12px;padding:8px 12px;border-radius:8px;background:var(--red-light);color:var(--red);font-size:12px;font-weight:500;overflow-wrap:anywhere;}
+.nb-back-btn{border:0;background:none;font:inherit;font-size:13px;color:var(--g2);cursor:pointer;padding:4px 6px;margin-right:4px;border-radius:6px;}
+.nb-back-btn:hover{background:var(--g5);}
+.subbug-open-list{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;}
+.subbug-open-list li{font-size:12px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere;}
+/* Sub-bugs nested under their parent in bug lists */
+:root{--subbug-tint:rgba(0,0,0,.025);--subbug-line:#B5B5B5;}
+[data-theme="dark"]{--subbug-tint:rgba(255,255,255,.035);--subbug-line:#4A4A4A;}
+.sb-tog,.sb-tog-sp{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 4px 0 -4px;vertical-align:middle;}
+.sb-tog{padding:0;border:0;border-radius:4px;background:none;color:var(--g2);font:inherit;font-size:11px;line-height:1;cursor:pointer;}
+.sb-tog:hover,.sb-tog:focus-visible{background:var(--g5);}
+.sb-tog svg{transition:transform .15s;}
+.sb-tog[aria-expanded="true"] svg{transform:rotate(90deg);}
+button.subbug-tag{font-family:inherit;cursor:pointer;}
+button.subbug-tag:hover{text-decoration:underline;}
+tr.sb-child>td{background:var(--subbug-tint);}
+tr.sb-child>td:first-child{position:relative;padding-left:36px;}
+tr.sb-child>td:first-child::before{content:'';position:absolute;left:20px;top:0;bottom:0;border-left:1px solid var(--subbug-line);}
+tr.sb-child>td:first-child::after{content:'';position:absolute;left:20px;top:50%;width:8px;border-top:1px solid var(--subbug-line);}
+tr.sb-child.sb-last>td:first-child::before{bottom:50%;}
+.sb-arrow{font-size:10px;color:var(--g3);margin-right:4px;}
+tr.sb-faded>td{opacity:.55;}
+tr[data-bug-id]:focus-visible{outline:2px solid var(--red);outline-offset:-2px;}
+.sb-tools{display:inline-flex;gap:6px;flex-wrap:wrap;}
+.sb-tool{border:1px solid var(--border);background:var(--white);color:var(--g2);font:inherit;font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;}
+.sb-tool:hover{background:var(--g5);}
 .batt-preview{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
 .batt-preview img{max-width:94vw;max-height:calc(100vh - 90px);object-fit:contain;border-radius:6px;background:#fff;}
 .batt-preview-bar{display:flex;align-items:center;gap:10px;color:#fff;font-size:13px;max-width:94vw;}
@@ -3894,9 +3936,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <!-- New Bug Modal -->
 <div class="modal-overlay" id="new-bug-modal">
   <div class="modal">
-    <div class="modal-header"><h2>Raise New Bug</h2><button class="modal-close" onclick="closeModal('new-bug-modal')">×</button></div>
+    <div class="modal-header"><div style="display:flex;align-items:center;min-width:0"><button type="button" class="nb-back-btn" id="nb-back-btn" style="display:none" onclick="subBugBack()">← Back</button><h2>Raise New Bug</h2></div><button class="modal-close" onclick="closeModal('new-bug-modal')">×</button></div>
     <div class="modal-body">
-      <div class="form-row full"><div class="form-group"><label>Project</label><input type="text" id="f-project" readonly style="background:var(--g5)"></div></div>
+      <div class="nb-sub-banner" id="nb-sub-banner" style="display:none"></div>
+      <div class="form-row full"><div class="form-group"><label>Project</label><input type="text" id="f-project" readonly style="background:var(--g5)"><select id="f-project-sel" style="display:none" onchange="subBugProjectChanged()"></select></div></div>
       <div class="form-row">
         <div class="form-group"><label>Title *</label><input type="text" id="f-title" placeholder="Short description"></div>
         <div class="form-group"><label>Component *</label><input type="text" id="f-component" placeholder="e.g. Login"></div>
@@ -5092,6 +5135,14 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 </div>
 
 <!-- Delete Confirmation Modal -->
+<div class="modal-overlay" id="subbug-block-modal">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header"><h2>Can't close this bug yet</h2><button class="modal-close" onclick="closeModal('subbug-block-modal')">×</button></div>
+    <div class="modal-body" id="subbug-block-body"></div>
+    <div class="modal-footer" id="subbug-block-footer"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="delete-modal">
   <div class="modal" style="max-width:400px">
     <div class="modal-header" style="border-bottom:none;padding-bottom:8px">
@@ -6035,12 +6086,16 @@ function connectSocket(){
       if(!bugs.find(b=>b.id===bug.id)) bugs.unshift(bug);
       if(currentView!=='messages') renderView();
     }
+    if(bug&&bug.parentBugId) subBugRefreshParent(bug.parentBugId);
   });
   socket.on('bug:updated',bug=>{
     // Status/field updates are broadcast without attachmentCount — keep the known one so the 📎 doesn't vanish.
     if(bug&&bug.attachmentCount==null){const prev=bugs.find(b=>b.id===bug.id);if(prev&&prev.attachmentCount!=null)bug={...bug,attachmentCount:prev.attachmentCount};}
+    // Keep sub-bug data the broadcast may leave out.
+    {const prev=bugs.find(b=>b.id===bug.id);if(prev){if(bug.parentBugId===undefined&&prev.parentBugId!==undefined)bug={...bug,parentBugId:prev.parentBugId};if(!bug.subBugCounts&&prev.subBugCounts)bug={...bug,subBugCounts:prev.subBugCounts};if(!bug.subBugs&&prev.subBugs)bug={...bug,subBugs:prev.subBugs};}}
+    if(bug.parentBugId) subBugRefreshParent(bug.parentBugId);
     bugs=bugs.map(b=>b.id===bug.id?bug:b);if(openDetailId===bug.id)viewBug(bug.id);if(currentView!=='messages') renderView();});
-  socket.on('bug:deleted',({id})=>{bugs=bugs.filter(b=>b.id!==id);if(openDetailId===id){closeModal('detail-modal');openDetailId=null;}if(currentView!=='messages') renderView();});
+  socket.on('bug:deleted',({id})=>{const dp=bugs.find(b=>b.id===id)?.parentBugId;if(dp)subBugRefreshParent(dp);bugs=bugs.filter(b=>b.id!==id);if(openDetailId===id){closeModal('detail-modal');openDetailId=null;}if(currentView!=='messages') renderView();});
   socket.on('testcase:created',tc=>{
     if(!currentProject||currentProject.id==='__all__'||tc.projectId===currentProject?.id){
       if(!testCases.find(t=>t.id===tc.id)) testCases.unshift(tc);
@@ -6843,18 +6898,19 @@ function renderDashboard(){
       </select>
       <button id="dash-clear-btn" class="clear-btn" onclick="clearDash()" style="display:${hasFilter?'inline-block':'none'}">✕ Clear</button>
     </div>
-    <div class="table-wrap"><div class="table-toolbar"><h3>${filtered.length} bug${filtered.length!==1?'s':''}</h3></div><div class="table-scroll">${tableHTML(filtered,role==='superadmin'||role==='manager')}</div></div>
+    <div class="table-wrap"><div class="table-toolbar"><h3>${bugCountTitle(filtered)}</h3>${subBugToolbarHTML(filtered,base)}</div><div class="table-scroll">${tableHTML(filtered,role==='superadmin'||role==='manager',base)}</div></div>
     ${role==='developer'?(()=>{
       const myAll=bugs.filter(b=>b.assignee===currentUser.name);
       const reopened=myAll.filter(b=>(b.audit||[]).some(a=>a.action==='Reopened after retest'));
       const closedByTester=myAll.filter(b=>b.status==='Closed');
       function resolutionTable(list){
         if(!list.length) return '<div style="padding:12px 16px;font-size:13px;color:var(--g3);font-style:italic">None</div>';
+        const rows=subBugArrange(list,list),grouped=rows.some(r=>r.kids);
         return `<div class="table-scroll"><table><thead><tr><th>ID</th><th>Title</th><th class="hide-mobile">Component</th><th>Status</th><th class="hide-mobile">Tester Action</th><th class="hide-mobile">When</th></tr></thead><tbody>${
-          list.map(b=>{
+          rows.map(r=>{const b=r.b;
             const testerEntry=(b.audit||[]).filter(a=>a.action==='Reopened after retest'||a.action==='Verified & Closed').pop();
-            return `<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
-              <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
+            return `<tr onclick="viewBug('${b.id}')" ${subBugRowAttrs(r)}>
+              <td style="color:var(--g3);font-size:11px;white-space:nowrap">${subBugIdCellHTML(r,grouped)}</td>
               <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
               <td class="hide-mobile">${b.extra?.component}</td>
               <td><span class="${badgeClass('status',b.status)}">${b.status}</span></td>
@@ -6943,7 +6999,7 @@ function renderAdminBugs(){
       </select>
       <button id="dash-clear-btn" class="clear-btn" onclick="clearDash()" style="display:${hasFilter?'inline-block':'none'}">✕ Clear</button>
     </div>
-    <div class="table-wrap"><div class="table-toolbar"><h3>${filtered.length} bug${filtered.length!==1?'s':''}</h3></div><div class="table-scroll">${tableHTML(filtered,true)}</div></div>`;
+    <div class="table-wrap"><div class="table-toolbar"><h3>${bugCountTitle(filtered)}</h3>${subBugToolbarHTML(filtered,bugs)}</div><div class="table-scroll">${tableHTML(filtered,true,bugs)}</div></div>`;
 }
 
 // ── Bug Table ─────────────────────────────────────────────────────────────────
@@ -6952,6 +7008,7 @@ function renderBugTable(){
   let data=[...bugs];
   if(currentView==='mybugs'&&role==='developer') data=bugs.filter(b=>b.assignee===currentUser.name);
   if(currentView==='mybugs'&&role==='tester')    data=bugs.filter(b=>b.reporter===currentUser.name);
+  const base=data;
   const fs=document.getElementById('filter-status')?.value;
   const fv=document.getElementById('filter-sev')?.value;
   if(fs) data=data.filter(b=>fs==='Resolved'?(b.status==='Resolved'||b.status==='Fixed'):b.status===fs);
@@ -6962,7 +7019,7 @@ function renderBugTable(){
       <input type="text" id="table-search" placeholder="Search bugs..." value="${tableSearch}" oninput="onTableSearch(this.value)">
       ${tableSearch?`<button class="clear-btn" onclick="clearTable()">✕ Clear</button>`:''}
     </div>
-    <div class="table-wrap"><div class="table-toolbar"><h3>${data.length} bug${data.length!==1?'s':''}</h3></div><div class="table-scroll">${tableHTML(data,true)}</div></div>`;
+    <div class="table-wrap"><div class="table-toolbar"><h3>${bugCountTitle(data)}</h3>${subBugToolbarHTML(data,base)}</div><div class="table-scroll">${tableHTML(data,true,base)}</div></div>`;
 }
 let _histSearchTimer;
 function onHistSearch(v){
@@ -6984,8 +7041,9 @@ function onTableSearch(v){
 }
 function clearTable(){tableSearch='';renderBugTable();}
 
-function tableHTML(data,showProject=false){
+function tableHTML(data,showProject=false,base){
   if(!data.length) return '<div class="empty-state"><p>No bugs found</p></div>';
+  const rows=subBugArrange(data,base),grouped=rows.some(r=>r.kids);
   return `<table><thead><tr>
     <th>ID</th><th>Title</th><th class="hide-mobile">Component</th>
     ${showProject?'<th class="hide-mobile">Project</th>':''}
@@ -6993,8 +7051,8 @@ function tableHTML(data,showProject=false){
     <th class="hide-mobile">Reporter</th><th class="hide-mobile">Assigned</th>
     <th class="hide-mobile">Created</th><th class="hide-mobile">Updated</th>
   </tr></thead><tbody>
-    ${data.map(b=>`<tr onclick="viewBug('${b.id}')" style="cursor:pointer">
-      <td style="color:var(--g3);font-size:11px;white-space:nowrap">${b.id}${bugAttClipHTML(b)}</td>
+    ${rows.map(r=>{const b=r.b;return `<tr onclick="viewBug('${b.id}')" ${subBugRowAttrs(r)}>
+      <td style="color:var(--g3);font-size:11px;white-space:nowrap">${subBugIdCellHTML(r,grouped)}</td>
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.title}</td>
       <td class="hide-mobile">${b.extra?.component}</td>
       ${showProject?`<td class="hide-mobile" style="font-size:11px;color:var(--g3)">${b.projectName||'—'}</td>`:''}
@@ -7004,7 +7062,7 @@ function tableHTML(data,showProject=false){
       <td class="hide-mobile">${b.assignee||'<span style="color:var(--g4)">—</span>'}</td>
       <td class="hide-mobile" style="font-size:11px;color:var(--g3)">${fmt(b.createdAt).split(',')[0]}</td>
       <td class="hide-mobile" style="font-size:11px;color:var(--g3)">${b.updatedAt?fmt(b.updatedAt).split(',')[0]:'<span style="color:var(--g4)">—</span>'}</td>
-    </tr>`).join('')}
+    </tr>`;}).join('')}
   </tbody></table>`;
 }
 
@@ -7558,6 +7616,7 @@ async function linkUserCompany(userId){
 
 // ── New Bug ───────────────────────────────────────────────────────────────────
 function openNewBugModal(){
+  subBugExitMode();
   ['f-title','f-desc','f-steps','f-expected','f-actual','f-component'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('f-repro-rate').value='';
   document.getElementById('f-severity').value='High';
@@ -7627,7 +7686,22 @@ async function saveBug(){
     projectId:currentProject?.id||'default',
     projectName:currentProject?.name||'',
     companyId:currentUser.companyId||undefined};
+  const sub=subBugCtx;
+  if(sub){
+    payload.parentBugId=sub.parentId;
+    const pr=allProjects.find(x=>x.id===document.getElementById('f-project-sel').value);
+    if(pr){payload.projectId=pr.id;payload.projectName=pr.name||'';}
+  }
   if(nbAttFiles.length) return saveBugWithAttachments(payload);
+  if(sub){
+    // Sub-bugs check the answer: the backend can refuse (400/403) with a message.
+    let r,saved=null;
+    try{r=await fetch('/api/bugs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});saved=await r.json().catch(()=>null);}
+    catch(e){showToast('Failed to save','alert');return;}
+    if(!r.ok||!saved||!saved.id){showToast((saved&&(saved.error||saved.message))||'Failed to save','alert');return;}
+    subBugSaved(sub.parentId,saved,'Sub-bug added');
+    return;
+  }
   try{await fetch('/api/bugs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});closeModal('new-bug-modal');showToast('Bug raised','success');}
   catch(e){showToast('Failed to save','alert');}
 }
@@ -7642,16 +7716,23 @@ async function saveBugWithAttachments(payload){
     let saved=null,r;
     try{r=await fetch('/api/bugs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});saved=await r.json().catch(()=>null);}
     catch(e){showToast('Failed to save','alert');return;}
-    if(!r.ok||!saved||!saved.id){showToast((saved&&saved.error)||'Failed to save','alert');return;}
+    if(!r.ok||!saved||!saved.id){showToast((saved&&(saved.error||saved.message))||'Failed to save','alert');return;}
+    const sub=payload.parentBugId?subBugCtx:null;
     nbAttProgress(0,files.length);
     try{
       const data=await bugAttUpload(saved.id,files,p=>nbAttProgress(p,files.length));
       bugAttApply(saved.id,data);
+      if(sub){nbAttClear();subBugSaved(sub.parentId,saved,`Sub-bug added with ${files.length} attachment${files.length!==1?'s':''}`);}
+      else{
       closeModal('new-bug-modal');nbAttClear();
       showToast(`Bug raised with ${files.length} attachment${files.length!==1?'s':''}`,'success');
+      }
     }catch(err){
+      if(sub){nbAttClear();subBugSaved(sub.parentId,saved,'Sub-bug added');}
+      else{
       closeModal('new-bug-modal');nbAttClear();
       showToast('Bug raised','success');
+      }
       bugAttShowRetryToast(saved.id,files,err.message);
     }
   }finally{
@@ -7663,6 +7744,7 @@ async function saveBugWithAttachments(payload){
 
 function openEditBugModal(id){
   const bug=bugs.find(b=>b.id===id);if(!bug)return;
+  subBugExitMode();
   closeModal('detail-modal');openDetailId=null;
   document.getElementById('new-bug-modal').querySelector('h2').textContent='Edit Bug';
   document.querySelector('#new-bug-modal .btn-primary').textContent='Save Changes';
@@ -7704,7 +7786,7 @@ async function updateBug(id){
     assignee:document.getElementById('f-assignee').value,
     audit:[...(bug.audit||[]),{who:currentUser.name,action:'Bug edited',when:new Date().toISOString(),note:''}]};
   try{
-    await patchBug(id,payload);
+    if(!(await patchBug(id,payload)))return;
     closeModal('new-bug-modal');
     document.getElementById('new-bug-modal').querySelector('h2').textContent='Raise New Bug';
     document.querySelector('#new-bug-modal .btn-primary').textContent='Raise Bug';
@@ -7714,7 +7796,7 @@ async function updateBug(id){
 }
 // ── View Bug ──────────────────────────────────────────────────────────────────
 function viewBug(id){
-  const bug=bugs.find(b=>b.id===id);if(!bug)return;
+  const bug=bugs.find(b=>b.id===id);if(!bug){subBugOpenRemote(id);return;}
   openDetailId=id;
   document.getElementById('detail-title').textContent=`${id}`;
   const role=currentUser.role;
@@ -7741,6 +7823,7 @@ function viewBug(id){
   const canChange =canComment;
 
   document.getElementById('detail-body').innerHTML=`
+    ${bug.parentBugId?`<button type="button" class="subbug-parent-link" id="subbug-parent-link" onclick="viewBug('${esc(bug.parentBugId)}')">${subBugParentLabel(bug)}</button>`:''}
     <div style="font-size:14px;font-weight:500;margin-bottom:14px">${bug.title}</div>
     <div class="detail-section"><h4>Overview</h4>
       <div class="detail-grid">
@@ -7759,6 +7842,7 @@ function viewBug(id){
       </div>
     </div>
     <div class="detail-section"><h4>Description</h4><p style="font-size:13px;line-height:1.6">${bug.description||'—'}</p></div>
+    ${bug.parentBugId?'':`<div class="detail-section" id="subbug-section">${subBugSectionHTML(bug)}</div>`}
     <div class="detail-section"><h4>Steps to reproduce</h4><pre style="font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--g2)">${bug.extra?.steps||'—'}</pre></div>
     <div class="detail-section"><h4>Expected vs Actual</h4>
       <div class="detail-grid">
@@ -7847,11 +7931,292 @@ function viewBug(id){
   footer.appendChild(right);
   document.getElementById('detail-modal').classList.add('open');
   bugAttOpen(bug);
+  subBugLoad(bug.id);
 }
 
 async function patchBug(id,updates){
-  try{await fetch(`/api/bugs/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(updates)});closeModal('detail-modal');openDetailId=null;}
-  catch(e){showToast('Update failed','alert');}
+  let r;
+  try{r=await fetch(`/api/bugs/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(updates)});}
+  catch(e){showToast('Update failed','alert');return false;}
+  if(!r.ok){
+    const j=await r.json().catch(()=>null);
+    const msg=(j&&(j.error||j.message))||'Update failed';
+    if(updates&&updates.status&&subBugIsDone(updates.status)&&!updates.force&&subBugLooksBlocked(id,msg)) subBugShowBlocked(id,updates,msg,j);
+    else showToast(msg,'alert');
+    return false;
+  }
+  closeModal('detail-modal');openDetailId=null;
+  return true;
+}
+
+// ── Sub-bugs ─────────────────────────────────────────────────────────────────
+// A sub-bug is a normal bug with parentBugId set (one level only). The list
+// gives parentBugId + subBugCounts {total,open}; GET /api/bugs/:id adds
+// subBugs [{id,title,status,assignee,reporter,createdAt,attachmentCount}].
+const SUBBUG_DONE=['Resolved','Fixed','Closed','Wont Fix','Not a Bug','Expected Behavior'];
+let subBugCtx=null;          // {parentId,parentTitle} while the form is adding a sub-bug
+const subBugTitles={};       // id → title for parents not in the list
+function subBugIsDone(s){return SUBBUG_DONE.includes(s);}
+function subBugIsAdminRole(){return ['superadmin','masteradmin','manager'].includes(currentUser?.role);}
+function subBugTagsHTML(b,opt){
+  if(!b) return '';
+  opt=opt||{};
+  let h='';
+  if(b.parentBugId&&!opt.nested) h+=`<button type="button" class="subbug-tag" title="Sub-bug of ${esc(b.parentBugId)} — open the parent" onclick="event.stopPropagation();viewBug('${esc(b.parentBugId)}')">↳ ${esc(b.parentBugId)}</button>`;
+  const c=b.subBugCounts;
+  if(c&&Number(c.total)>0){const t=Number(c.total),o=Number(c.open)||0,txt=`${t} sub-bug${t!==1?'s':''} · ${o} open`;
+    h+=opt.toggle?`<button type="button" class="subbug-tag parent" onclick="event.stopPropagation();subBugToggle('${esc(b.id)}',this)">${txt}</button>`:`<span class="subbug-tag parent">${txt}</span>`;}
+  return h;
+}
+// ── Nesting sub-bugs under their parent in bug lists ──
+// matched = the rows the filters/search kept; base = the list the view loaded
+// before filtering. A sub-bug whose parent is in base sits under it; one whose
+// parent isn't is a normal row. A parent that didn't match but has matching
+// sub-bugs is shown faded and opened.
+const subBugExpanded=new Set();
+function subBugArrange(matched,base){
+  base=base||matched;
+  const inBase=new Set(base.map(b=>b.id)),hit=new Set(matched.map(b=>b.id)),kids={};
+  const nested=b=>b.parentBugId&&b.parentBugId!==b.id&&inBase.has(b.parentBugId);
+  matched.forEach(b=>{if(nested(b))(kids[b.parentBugId]=kids[b.parentBugId]||[]).push(b);});
+  const rows=[];
+  base.forEach(b=>{
+    if(nested(b)) return;
+    const k=kids[b.id]||[],m=hit.has(b.id);
+    if(!m&&!k.length) return;
+    const open=!m||subBugExpanded.has(b.id);
+    k.sort((x,y)=>new Date(x.createdAt||0)-new Date(y.createdAt||0));
+    rows.push({b,depth:0,faded:!m,kids:k.length,open});
+    k.forEach((c,i)=>rows.push({b:c,depth:1,open,last:i===k.length-1}));
+  });
+  return rows;
+}
+function bugCountTitle(list){
+  const sub=list.filter(b=>b.parentBugId).length,top=list.length-sub;
+  return `${top} bug${top!==1?'s':''}${sub?` · ${sub} sub-bug${sub!==1?'s':''}`:''}`;
+}
+function subBugToolbarHTML(matched,base){
+  if(!subBugArrange(matched,base).some(r=>r.kids)) return '';
+  return `<span class="sb-tools"><button type="button" class="sb-tool" onclick="subBugExpandAll(true,this)">Expand all</button><button type="button" class="sb-tool" onclick="subBugExpandAll(false,this)">Collapse all</button></span>`;
+}
+function subBugRowAttrs(r){
+  const b=r.b,cls=[];
+  if(r.depth)cls.push('sb-child');if(r.last)cls.push('sb-last');if(r.faded)cls.push('sb-faded');
+  return `data-bug-id="${esc(b.id)}" tabindex="0"${cls.length?` class="${cls.join(' ')}"`:''}${r.depth?` data-sb-parent="${esc(b.parentBugId)}"`:''}${r.kids?` data-open="${r.open?1:0}"`:''} onkeydown="subBugRowKey(event,'${esc(b.id)}')" style="cursor:pointer${r.depth&&!r.open?';display:none':''}"`;
+}
+function subBugIdCellHTML(r,grouped){
+  const b=r.b;
+  const lead=r.kids?`<button type="button" class="sb-tog" aria-expanded="${r.open}" title="${r.open?'Hide':'Show'} sub-bugs" onclick="event.stopPropagation();subBugToggle('${esc(b.id)}',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`
+    :(grouped&&!r.depth?'<span class="sb-tog-sp"></span>':'');
+  return `${lead}${r.depth?'<span class="sb-arrow">↳</span>':''}${b.id}${bugAttClipHTML(b)}${subBugTagsHTML(b,{nested:!!r.depth,toggle:!!r.kids})}`;
+}
+function subBugToggle(id,el,force){
+  const scope=(el&&el.closest('table'))||document;
+  const row=scope.querySelector(`tr[data-bug-id="${CSS.escape(id)}"][data-open]`);if(!row) return;
+  const open=force!=null?force:row.dataset.open!=='1';
+  if(open)subBugExpanded.add(id);else subBugExpanded.delete(id);
+  row.dataset.open=open?'1':'0';
+  const t=row.querySelector('.sb-tog');if(t){t.setAttribute('aria-expanded',open);t.title=(open?'Hide':'Show')+' sub-bugs';}
+  scope.querySelectorAll(`tr[data-sb-parent="${CSS.escape(id)}"]`).forEach(c=>c.style.display=open?'':'none');
+}
+function subBugExpandAll(open,btn){
+  const wrap=btn.closest('.table-wrap')||document;
+  wrap.querySelectorAll('tr[data-open]').forEach(r=>subBugToggle(r.dataset.bugId,r,open));
+}
+function subBugRowKey(e,id){
+  const tr=e.currentTarget;
+  if(e.target!==tr) return;
+  if(e.key==='Enter'){e.preventDefault();viewBug(id);return;}
+  if(e.key==='ArrowRight'&&tr.dataset.open!=null){e.preventDefault();subBugToggle(id,tr,true);return;}
+  if(e.key==='ArrowLeft'){
+    if(tr.dataset.open!=null){e.preventDefault();subBugToggle(id,tr,false);}
+    else if(tr.dataset.sbParent){e.preventDefault();tr.closest('table').querySelector(`tr[data-bug-id="${CSS.escape(tr.dataset.sbParent)}"][data-open]`)?.focus();}
+    return;
+  }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    const rows=[...tr.closest('tbody').querySelectorAll('tr[data-bug-id]')].filter(r=>r.offsetParent!==null);
+    const n=rows[rows.indexOf(tr)+(e.key==='ArrowDown'?1:-1)];
+    if(n){e.preventDefault();n.focus();}
+  }
+}
+// ↑/↓ while a bug's detail is open: move through the list's rows in the order
+// they're shown (expanded sub-bugs included).
+document.addEventListener('keydown',e=>{
+  if((e.key!=='ArrowDown'&&e.key!=='ArrowUp')||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!openDetailId) return;
+  if(!document.getElementById('detail-modal')?.classList.contains('open')) return;
+  if(document.querySelector('.modal-overlay.open:not(#detail-modal)')||document.getElementById('batt-preview')) return;
+  const ae=document.activeElement;
+  if(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable)) return;
+  const ids=[];
+  document.querySelectorAll('#content-area tr[data-bug-id]').forEach(r=>{if(r.offsetParent!==null&&!ids.includes(r.dataset.bugId))ids.push(r.dataset.bugId);});
+  const i=ids.indexOf(openDetailId);if(i<0) return;
+  const next=ids[i+(e.key==='ArrowDown'?1:-1)];if(!next) return;
+  e.preventDefault();viewBug(next);
+});
+function subBugParentTitle(pid){return bugs.find(b=>b.id===pid)?.title||subBugTitles[pid]||'';}
+function subBugParentLabel(bug){const t=subBugParentTitle(bug.parentBugId);return `↳ Sub-bug of ${esc(bug.parentBugId)}${t?' – '+esc(t):''}`;}
+function subBugCanAdd(bug){
+  if(!bug||bug.parentBugId) return false;
+  const proj=allProjects.find(p=>p.id===bug.projectId);
+  const me=currentUser.name;
+  return subBugIsAdminRole()||bug.reporter===me||bug.assignee===me||
+    (proj?.testers||[]).includes(me)||(proj?.managers||[]).includes(me);
+}
+function subBugSectionHTML(bug){
+  const list=Array.isArray(bug.subBugs)?bug.subBugs:null;
+  const c=bug.subBugCounts||(list?{total:list.length,open:list.filter(s=>!subBugIsDone(s.status)).length}:null);
+  const total=list?list.length:(Number(c?.total)||0);
+  const open=c?(Number(c.open)||0):0;
+  const add=subBugCanAdd(bug)?`<button type="button" class="btn btn-ghost btn-sm" onclick="openSubBugModal('${esc(bug.id)}')">+ Add sub-bug</button>`:'';
+  let body;
+  if(!list) body=`<div class="subbug-empty">${bug._subBugErr?esc(bug._subBugErr):'Loading…'}</div>`;
+  else if(!list.length) body='<div class="subbug-empty">No sub-bugs yet</div>';
+  else body='<div class="subbug-list">'+list.map(s=>`<button type="button" class="subbug-row" onclick="viewBug('${esc(s.id)}')">
+      <span class="sb-id">${esc(s.id)}</span>
+      <span class="sb-title">${esc(s.title||'')}</span>
+      <span class="sb-sub"><span class="${badgeClass('status',s.status)}">${esc(s.status||'')}</span><span>${esc(s.assignee||'Unassigned')}</span>${bugAttClipHTML(s)}<span>${s.createdAt?fmt(s.createdAt):''}</span></span>
+    </button>`).join('')+'</div>';
+  return `<h4>Sub-bugs (${total})</h4>
+    <div class="subbug-bar"><span class="subbug-meta">${total?`${open} of ${total} open`:''}</span>${add}</div>
+    ${body}`;
+}
+function subBugRenderSection(id){
+  if(openDetailId!==id) return;
+  const bug=bugs.find(b=>b.id===id);
+  const el=document.getElementById('subbug-section');
+  if(bug&&el) el.innerHTML=subBugSectionHTML(bug);
+  const link=document.getElementById('subbug-parent-link');
+  if(bug&&link) link.innerHTML=subBugParentLabel(bug);
+}
+function subBugMerge(id,d){
+  const b=bugs.find(x=>x.id===id);if(!b||!d) return;
+  if(d.parentBugId!==undefined) b.parentBugId=d.parentBugId;
+  if(Array.isArray(d.subBugs)) b.subBugs=d.subBugs;
+  if(d.subBugCounts) b.subBugCounts=d.subBugCounts;
+  else if(Array.isArray(d.subBugs)) b.subBugCounts={total:d.subBugs.length,open:d.subBugs.filter(s=>!subBugIsDone(s.status)).length};
+  delete b._subBugErr;
+}
+async function subBugFetch(id){
+  try{
+    const r=await fetch('/api/bugs/'+encodeURIComponent(id));
+    const j=await r.json().catch(()=>null);
+    if(!r.ok||!j) return {error:(j&&(j.error||j.message))||'Could not load this bug'};
+    const d=j.bug&&j.bug.id?j.bug:j;
+    if(d.title) subBugTitles[d.id||id]=d.title;
+    return {data:d};
+  }catch(e){return {error:'Could not load this bug'};}
+}
+// Called when a bug's detail opens: fetch its sub-bugs (or its parent's title).
+async function subBugLoad(id){
+  const res=await subBugFetch(id);
+  const bug=bugs.find(b=>b.id===id);if(!bug) return;
+  if(res.error){if(!Array.isArray(bug.subBugs)){bug._subBugErr="Couldn't load sub-bugs";subBugRenderSection(id);}return;}
+  subBugMerge(id,res.data);
+  if(bug.parentBugId&&!subBugParentTitle(bug.parentBugId)) await subBugFetch(bug.parentBugId);
+  subBugRenderSection(id);
+}
+// Refresh a parent's counts and list (after a sub-bug is added, changed or removed).
+async function subBugRefreshParent(pid){
+  if(!pid) return;
+  const res=await subBugFetch(pid);
+  if(res.error) return;
+  subBugMerge(pid,res.data);
+  subBugRenderSection(pid);
+  if(currentView!=='messages') renderView();
+}
+// Open a bug that isn't in the loaded list (e.g. a sub-bug or a parent).
+async function subBugOpenRemote(id){
+  const res=await subBugFetch(id);
+  if(res.error){showToast(res.error,'alert');return;}
+  const d=res.data;
+  const inScope=currentUser.role==='superadmin'||!currentProject||currentProject.id==='__all__'||d.projectId===currentProject?.id;
+  if(!inScope){showToast(`${id} is in ${d.projectName||'another project'} — switch to that project to open it`,'alert');return;}
+  if(!bugs.find(b=>b.id===d.id)) bugs.push(d);
+  viewBug(d.id);
+}
+function subBugExitMode(){
+  subBugCtx=null;
+  const m=document.getElementById('new-bug-modal');
+  m.classList.remove('subbug-stacked');
+  m.querySelector('h2').textContent='Raise New Bug';
+  const btn=m.querySelector('.modal-footer .btn-primary');btn.textContent='Raise Bug';btn.onclick=saveBug;
+  document.getElementById('nb-back-btn').style.display='none';
+  document.getElementById('nb-sub-banner').style.display='none';
+  document.getElementById('f-project').style.display='';
+  document.getElementById('f-project-sel').style.display='none';
+}
+function subBugFillAssignees(projectId,keep){
+  const proj=allProjects.find(p=>p.id===projectId);
+  const names=allUsers.filter(u=>u.role==='developer'&&u.status==='active'&&(!proj||(proj.developers||[]).includes(u.name))).map(u=>u.name);
+  if(keep&&!names.includes(keep)) names.unshift(keep);
+  document.getElementById('f-assignee').innerHTML='<option value="">— Unassigned —</option>'+names.map(n=>`<option${n===keep?' selected':''}>${esc(n)}</option>`).join('');
+}
+function subBugProjectChanged(){
+  subBugFillAssignees(document.getElementById('f-project-sel').value,document.getElementById('f-assignee').value);
+}
+// "+ Add sub-bug": the normal form, stacked above the parent's detail.
+function openSubBugModal(parentId){
+  const parent=bugs.find(b=>b.id===parentId);if(!parent) return;
+  openNewBugModal();
+  subBugCtx={parentId,parentTitle:parent.title||''};
+  const m=document.getElementById('new-bug-modal');
+  m.classList.add('subbug-stacked');
+  m.querySelector('h2').textContent='Add Sub-bug';
+  m.querySelector('.modal-footer .btn-primary').textContent='Add Sub-bug';
+  document.getElementById('nb-back-btn').style.display='';
+  const ban=document.getElementById('nb-sub-banner');
+  ban.textContent=`Sub-bug of ${parentId} – ${parent.title||''}`;ban.style.display='';
+  const projs=allProjects.filter(p=>p.id&&p.id!=='__all__');
+  if(parent.projectId&&!projs.find(p=>p.id===parent.projectId)) projs.unshift({id:parent.projectId,name:parent.projectName||parent.projectId});
+  const ps=document.getElementById('f-project-sel');
+  ps.innerHTML=projs.map(p=>`<option value="${esc(p.id)}"${p.id===parent.projectId?' selected':''}>${esc(p.name||p.id)}</option>`).join('');
+  document.getElementById('f-project').style.display='none';ps.style.display='';
+  subBugFillAssignees(parent.projectId,parent.assignee||'');
+  document.getElementById('f-reporter').value=currentUser.name;
+  setTimeout(()=>document.getElementById('f-title').focus(),50);
+}
+function subBugBack(){
+  closeModal('new-bug-modal');nbAttClear();subBugExitMode();
+}
+// After a sub-bug is created: back to the parent, list refreshed.
+function subBugSaved(parentId,saved,msg){
+  closeModal('new-bug-modal');subBugExitMode();
+  showToast(`${msg}: ${saved.id}`,'success');
+  const p=bugs.find(b=>b.id===parentId);
+  if(p&&Array.isArray(p.subBugs)&&!p.subBugs.find(s=>s.id===saved.id)){
+    p.subBugs=[...p.subBugs,{id:saved.id,title:saved.title,status:saved.status||'Open',assignee:saved.assignee,reporter:saved.reporter,createdAt:saved.createdAt,attachmentCount:saved.attachmentCount||0}];
+    const c=p.subBugCounts||{total:0,open:0};p.subBugCounts={total:(Number(c.total)||0)+1,open:(Number(c.open)||0)+1};
+  }
+  subBugRenderSection(parentId);
+  subBugRefreshParent(parentId);
+}
+function subBugLooksBlocked(id,msg){
+  const b=bugs.find(x=>x.id===id);
+  return /sub-?bug/i.test(msg||'')||Number(b?.subBugCounts?.open)>0;
+}
+// Closing a parent that still has open sub-bugs: the backend's message, the
+// open ones, and for admins "Close anyway" (same update with force:true).
+async function subBugShowBlocked(id,updates,msg,j){
+  const bug=bugs.find(b=>b.id===id);
+  const isAdmin=subBugIsAdminRole()||(allProjects.find(p=>p.id===bug?.projectId)?.managers||[]).includes(currentUser.name);
+  const body=document.getElementById('subbug-block-body'),foot=document.getElementById('subbug-block-footer');
+  const listHTML=list=>list.length?`<ul class="subbug-open-list">${list.map(s=>`<li><strong>${esc(s.id)}</strong> · ${esc(s.title||'')} <span class="${badgeClass('status',s.status)}" style="margin-left:4px">${esc(s.status||'')}</span></li>`).join('')}</ul>`:'';
+  const draw=list=>{body.innerHTML=`<p style="font-size:13px;line-height:1.6;margin:0">${esc(msg)}</p>${listHTML(list)}`;};
+  let open=Array.isArray(j?.openSubBugs)?j.openSubBugs:(Array.isArray(bug?.subBugs)?bug.subBugs.filter(s=>!subBugIsDone(s.status)):[]);
+  draw(open);
+  foot.innerHTML='';
+  const ok=document.createElement('button');ok.className='btn btn-ghost btn-sm';ok.textContent='OK';ok.onclick=()=>closeModal('subbug-block-modal');foot.appendChild(ok);
+  if(isAdmin){
+    const f=document.createElement('button');f.className='btn btn-primary btn-sm';f.textContent='Close anyway';
+    f.onclick=async()=>{f.disabled=true;const done=await patchBug(id,{...updates,force:true});f.disabled=false;
+      if(done){closeModal('subbug-block-modal');showToast(`${id} set to ${updates.status}`,'success');}};
+    foot.appendChild(f);
+  }
+  document.getElementById('subbug-block-modal').classList.add('open');
+  if(!Array.isArray(j?.openSubBugs)){
+    const res=await subBugFetch(id);
+    if(res.data){subBugMerge(id,res.data);if(Array.isArray(res.data.subBugs))draw(res.data.subBugs.filter(s=>!subBugIsDone(s.status)));}
+  }
 }
 
 // ── Bug attachments ───────────────────────────────────────────────────────────
@@ -8189,7 +8554,7 @@ async function markFixed(id){
   closeResolveMenu();
   const bug=bugs.find(b=>b.id===id);
   const summary=document.getElementById('fix-summary-input')?.value||'';
-  await patchBug(id,{status:'Resolved',fixSummary:summary,audit:[...(bug.audit||[]),{who:currentUser.name,action:'Marked as Resolved',when:new Date().toISOString(),note:summary?`Fix: ${summary}`:''}]});
+  if(!(await patchBug(id,{status:'Resolved',fixSummary:summary,audit:[...(bug.audit||[]),{who:currentUser.name,action:'Marked as Resolved',when:new Date().toISOString(),note:summary?`Fix: ${summary}`:''}]})))return;
   showToast('Bug marked Resolved — tester notified','success');
 }
 
@@ -8212,7 +8577,7 @@ function closeReopenMenu(){
 async function changeStatusTo(id,status){
   closeReopenMenu();
   const bug=bugs.find(b=>b.id===id);
-  await patchBug(id,{status,audit:[...(bug.audit||[]),{who:currentUser.name,action:`Status changed to "${status}"`,when:new Date().toISOString(),note:''}]});
+  if(!(await patchBug(id,{status,audit:[...(bug.audit||[]),{who:currentUser.name,action:`Status changed to "${status}"`,when:new Date().toISOString(),note:''}]})))return;
   showToast(`Status set to ${status}`,'success');
 }
 // Close resolve menu on outside click
@@ -8235,14 +8600,14 @@ async function resolveAs(id, resolution){
     const entry={who:currentUser.name,role:currentUser.role,note:comment,when:now};
     const actionMap={'Not a Bug':'Marked as Not a Bug','Wont Fix':'Marked as Won\'t Fix','Expected Behavior':'Marked as Expected Behavior'};
     const action=actionMap[resolution];
-    await patchBug(id,{status:resolution,furtherChanges:[...(bug.furtherChanges||[]),entry],audit:[...(bug.audit||[]),{who:currentUser.name,action:'Comment added',when:now,note:comment},{who:currentUser.name,action,when:now,note:''}],_furtherChange:comment});
+    if(!(await patchBug(id,{status:resolution,furtherChanges:[...(bug.furtherChanges||[]),entry],audit:[...(bug.audit||[]),{who:currentUser.name,action:'Comment added',when:now,note:comment},{who:currentUser.name,action,when:now,note:''}],_furtherChange:comment})))return;
     showToast(`Bug marked: ${resolution}`,'success');
     return;
   }
   const bug=bugs.find(b=>b.id===id);
   const actionMap={'Expected Behavior':'Marked as Expected Behavior'};
   const action=actionMap[resolution]||`Marked as ${resolution}`;
-  await patchBug(id,{status:resolution,audit:[...(bug.audit||[]),{who:currentUser.name,action,when:new Date().toISOString(),note:''}]});
+  if(!(await patchBug(id,{status:resolution,audit:[...(bug.audit||[]),{who:currentUser.name,action,when:new Date().toISOString(),note:''}]})))return;
   showToast(`Bug marked: ${resolution}`,'success');
 }
 async function retestedStatus(id,result){
@@ -8257,7 +8622,7 @@ async function retestedStatus(id,result){
   const now=new Date().toISOString();
   const entry={who:currentUser.name,role:currentUser.role,note:comment,when:now};
   const action=result==='Closed'?'Verified & Closed':'Reopened after retest';
-  await patchBug(id,{status:result,_retested:true,_source:'retest',furtherChanges:[...(bug.furtherChanges||[]),entry],audit:[...(bug.audit||[]),{who:currentUser.name,action:'Comment added',when:now,note:comment},{who:currentUser.name,action,when:now,note:''}],_furtherChange:comment});
+  if(!(await patchBug(id,{status:result,_retested:true,_source:'retest',furtherChanges:[...(bug.furtherChanges||[]),entry],audit:[...(bug.audit||[]),{who:currentUser.name,action:'Comment added',when:now,note:comment},{who:currentUser.name,action,when:now,note:''}],_furtherChange:comment})))return;
   showToast(result==='Closed'?'Bug closed':'Bug reopened','success');
 }
 async function addFurtherChange(id){
@@ -8288,8 +8653,16 @@ function cancelDelete(){
 async function deleteBug(id, silent=false){
   try{
     const url = '/api/bugs/' + id + (silent ? '?silent=true' : '');
-    await fetch(url, {method:'DELETE'});
+    const r = await fetch(url, {method:'DELETE'});
+    if(!r.ok){
+      const j=await r.json().catch(()=>null);
+      closeModal('delete-modal');
+      showToast((j&&(j.error||j.message))||'Failed to delete','alert');
+      return;
+    }
+    const parentId=bugs.find(b=>b.id===id)?.parentBugId;
     bugs=bugs.filter(b=>b.id!==id);
+    if(parentId) subBugRefreshParent(parentId);
     closeModal('delete-modal');
     closeModal('detail-modal');
     openDetailId=null;
@@ -12192,7 +12565,7 @@ function _bugCard(b,isManager){
   return `<div class="story-card" style="border-left:3px solid var(--red)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <span style="font-size:10px;background:#e74c3c22;color:#E74C3C;padding:2px 8px;border-radius:10px;font-weight:700;letter-spacing:.5px">BUG</span>
-      <span style="font-size:11px;color:var(--g3);font-weight:600">${b.id}${bugAttClipHTML(b)}</span>
+      <span style="font-size:11px;color:var(--g3);font-weight:600">${b.id}${bugAttClipHTML(b)}${subBugTagsHTML(b)}</span>
     </div>
     <div style="font-weight:600;font-size:13px;margin-bottom:4px">${b.title}</div>
     ${b.extra?.severity?`<div style="font-size:11px;color:var(--g3);margin-bottom:4px">${b.extra.severity}</div>`:''}
