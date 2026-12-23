@@ -797,7 +797,7 @@
    rather than crashing or showing nothing. */
 .aida-code-block{
   margin:10px 0; padding:10px 12px; border-radius:8px;
-  background:rgba(0,0,0,.05); font-family:ui-monospace,Menlo,Consolas,monospace;
+  background:rgba(0,0,0,.05); font-family:var(--font);
   font-size:var(--fs-xs); line-height:1.5; white-space:pre-wrap; word-break:break-word;
   overflow-x:auto;
 }
@@ -1784,7 +1784,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 /* compare_datasets' dedicated form — same card language as .aida-flow-field,
    one card per labeled section instead of per raw schema property. */
 .aida-flow-compare-section{ background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:11px 12px; margin-bottom:10px; }
-.aida-flow-compare-preview{ font-family:monospace; font-size:var(--fs-2xs); line-height:1.5; background:var(--white); border:1px solid var(--border); border-radius:7px; padding:8px; white-space:pre-wrap; word-break:break-all; margin:0; color:var(--g2); }
+.aida-flow-compare-preview{ font-family:var(--font); font-size:var(--fs-2xs); line-height:1.5; background:var(--white); border:1px solid var(--border); border-radius:7px; padding:8px; white-space:pre-wrap; word-break:break-all; margin:0; color:var(--g2); }
 
 .aida-flow-pause{ margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--border); }
 .aida-flow-pause label{ display:flex; align-items:center; gap:8px; font-size:var(--fs-xs); font-weight:600; color:var(--g2); cursor:pointer; }
@@ -1808,7 +1808,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
    literal mode. See insertAidaFlowFieldRef. */
 .aida-flow-literal-row{ display:flex; gap:6px; }
 .aida-flow-literal-row input[type=text]{ flex:1; }
-.aida-flow-insert-btn{ flex-shrink:0; border:1px solid var(--border); background:var(--bg); color:var(--g3); font-size:var(--fs-2xs); font-weight:700; padding:0 9px; border-radius:7px; cursor:pointer; font-family:monospace; }
+.aida-flow-insert-btn{ flex-shrink:0; border:1px solid var(--border); background:var(--bg); color:var(--g3); font-size:var(--fs-2xs); font-weight:700; padding:0 9px; border-radius:7px; cursor:pointer; font-family:var(--font); }
 .aida-flow-insert-btn:hover{ border-color:var(--red); color:var(--og-primary-text); }
 .aida-flow-insert-picker{ display:none; gap:6px; margin-top:6px; }
 .aida-flow-insert-picker.open{ display:flex; }
@@ -1972,7 +1972,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <div class="ma-scrim" onclick="maToggleNav(false)"></div>
 
     <div class="ma-main">
-      <!-- Top bar: page title · search · theme · profile -->
+      <!-- Top bar: page title · search · theme (the profile is the sidebar's user block) -->
       <header class="ma-topbar">
         <div class="ma-topbar-left">
           <button type="button" class="ma-menu-btn" onclick="maToggleNav()" aria-label="Open menu">
@@ -1990,17 +1990,6 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         </div>
         <div class="ma-topbar-right">
           <button type="button" id="theme-toggle" onclick="toggleTheme(this)" title="Switch light / dark" aria-label="Switch light or dark mode"></button>
-          <div class="ma-profile">
-            <button type="button" class="ma-profile-btn" id="ma-profile-btn" aria-label="Profile menu">
-              <span class="ma-avatar" id="ma-top-avatar">A</span>
-              <svg class="ma-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div class="ma-menu" id="ma-profile-menu" role="menu" hidden>
-              <div class="ma-menu-head"><strong id="ma-menu-name"></strong><span id="ma-menu-role">Master admin</span></div>
-              <button type="button" class="ma-menu-item" role="menuitem" onclick="toggleTheme(this)"><span class="ma-i" data-icon="moon"></span><span id="ma-menu-theme">Dark mode</span></button>
-              <button type="button" class="ma-menu-item" role="menuitem" onclick="signOut()"><span class="ma-i" data-icon="logout"></span>Sign out</button>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -2569,7 +2558,6 @@ function applyAdminRoleUi(){
   document.querySelectorAll('[data-super-only]').forEach(el=>el.classList.toggle('ma-role-hidden',ga));
   const gName=(maMyGroup&&maMyGroup.name)||'';
   document.getElementById('ma-user-role').textContent=ga?('Group admin'+(gName?' · '+gName:'')):'Master admin';
-  _maSetText('ma-menu-role', ga?('Group admin'+(gName?' · '+gName:'')):'Master admin');
   if(ga&&MA_PAGES[maCurrentPage]&&MA_PAGES[maCurrentPage].superOnly) switchDashPage('overview');
   document.getElementById('ma-brand-name').textContent=ga&&gName?gName:'OGTrack';
   document.getElementById('ma-brand-sub').textContent=ga?'Group Admin':'Master Admin';
@@ -3722,6 +3710,10 @@ function maChart(hostId,config){
   if(!host) return;
   if(!window.Chart){ host.innerHTML=maEmpty('alert','Chart unavailable','The charting library did not load.','',true); return; }
   if(window.Chart.defaults){ Chart.defaults.font.family="'Bitter',Georgia,serif"; }
+  // Once Bitter has loaded, redraw charts drawn before it (their labels and
+  // the donut centre text would otherwise keep the fallback font).
+  if(document.fonts&&document.fonts.ready&&!window.__maFontRedraw){ window.__maFontRedraw=true;
+    document.fonts.ready.then(()=>{ if(window.Chart&&Chart.instances) Object.values(Chart.instances).forEach(c=>{ try{ c.update('none'); }catch(e){} }); }); }
   const existing=_maCharts[hostId];
   if(existing&&host.contains(existing.canvas)&&existing.config.type===config.type){
     existing.data=config.data; existing.options=config.options; existing.update(); return;
@@ -3870,9 +3862,8 @@ function maRenderGreeting(){
   const name=String((adminInfo&&adminInfo.name)||'').trim();
   _maSetText('ma-greeting', name?`${part}, ${name.split(/\s+/)[0]}`:part);
   _maSetText('ma-today', new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}));
-  _maSetText('ma-menu-name', name||'Signed in');
   const ini=(name||'A').charAt(0).toUpperCase();
-  _maSetText('ma-admin-avatar', ini); _maSetText('ma-top-avatar', ini);
+  _maSetText('ma-admin-avatar', ini);
 }
 
 function _maLi(avatar,title,sub,badge,actions){
@@ -7012,7 +7003,7 @@ var AidaFaceFlow=(function(){
         html+='<div style="font-size:var(--fs-xs);color:var(--text-dim);margin-bottom:8px">Repo: '+esc(job.payload.repo)+'</div>';
       }
       html+=summaryIsRawError
-        ? '<div style="font-size:var(--fs-xs);font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--og-primary-text);background:rgba(var(--og-primary-rgb),0.051);border:1px solid rgba(var(--og-primary-rgb),0.2);border-radius:8px;padding:10px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;margin-bottom:12px">'+esc(summary)+'</div>'
+        ? '<div style="font-size:var(--fs-xs);font-family:var(--font);color:var(--og-primary-text);background:rgba(var(--og-primary-rgb),0.051);border:1px solid rgba(var(--og-primary-rgb),0.2);border-radius:8px;padding:10px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;margin-bottom:12px">'+esc(summary)+'</div>'
         : '<div style="font-size:var(--fs-sm);color:var(--text);line-height:1.5;margin-bottom:12px;white-space:pre-wrap;word-break:break-word">'+esc(summary)+'</div>';
       if(job.kind==='create_module'){
         // Two repos, two PRs, two CI checks, plus a live preview — everything
@@ -7205,7 +7196,6 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('theme-toggle');
   if (btn) btn.innerHTML = MA_THEME_ICON[theme==='dark'?'dark':'light'];
-  _maSetText('ma-menu-theme', theme==='dark' ? 'Light mode' : 'Dark mode');
   try { localStorage.setItem('og_theme', theme); } catch (e) {}
 }
 // `src` = the button clicked (the circle reveal starts at its centre; see
@@ -7223,10 +7213,9 @@ function toggleTheme(src) {
   applyTheme(saved);
 })();
 
-// ── Shell wiring: icons, profile menu, tables, chart range, Recent tabs ─────
+// ── Shell wiring: icons, tables, chart range, Recent tabs ──────────────────
 (function(){
   maHydrateIcons();
-  MaMenu.bind('ma-profile-btn','ma-profile-menu');
   MaTable.register('companies-tbody',{search:'ma-project-search',onCount:(total,shown,q)=>{
     _maSetText('ma-project-count', total ? (q?`${shown} of ${total}`:total) : (window._maCompaniesLoaded?0:'—'));
   }});
@@ -8283,7 +8272,7 @@ function aidaFlowLiteralInputHtml(schema,fieldName,stepIdx,cur,ancestorIdxs,fid)
     return '<input type="number" value="'+(cur!=null?esc(String(cur)):'')+'" onchange="setAidaFlowFieldLiteral('+stepIdx+',\''+safeField+'\',this.value===\'\'?undefined:Number(this.value))">';
   }
   if(t==='object'||t==='array'){
-    return '<textarea rows="3" style="font-family:monospace;font-size:var(--fs-2xs)" placeholder="JSON" onchange="setAidaFlowFieldLiteralJson('+stepIdx+',\''+safeField+'\',this.value)">'+(cur!=null?esc(JSON.stringify(cur)):'')+'</textarea>';
+    return '<textarea rows="3" style="font-family:var(--font);font-size:var(--fs-2xs)" placeholder="JSON" onchange="setAidaFlowFieldLiteralJson('+stepIdx+',\''+safeField+'\',this.value)">'+(cur!=null?esc(JSON.stringify(cur)):'')+'</textarea>';
   }
   // Plain string — the backend can resolve {{stepN.output.path}} tokens
   // mixed into literal text, so offer "insert a reference at the cursor"
@@ -8515,7 +8504,7 @@ function aidaFlowCompareDatasetsFormHtml(node,step,stepIdx){
 }
 function aidaFlowStepConfigFormHtml(node,step,stepIdx){
   if(!node||!node.inputSchema||!node.inputSchema.properties){
-    return '<textarea rows="4" style="width:100%;font-family:monospace;font-size:var(--fs-xs);box-sizing:border-box" placeholder="JSON config" onchange="setAidaFlowStepRawConfig('+stepIdx+',this.value)">'+esc(JSON.stringify(step.config||{},null,2))+'</textarea>';
+    return '<textarea rows="4" style="width:100%;font-family:var(--font);font-size:var(--fs-xs);box-sizing:border-box" placeholder="JSON config" onchange="setAidaFlowStepRawConfig('+stepIdx+',this.value)">'+esc(JSON.stringify(step.config||{},null,2))+'</textarea>';
   }
   var props=node.inputSchema.properties;
   var required=node.inputSchema.required||[];

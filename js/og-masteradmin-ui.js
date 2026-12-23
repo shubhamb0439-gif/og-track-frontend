@@ -12,8 +12,6 @@
               with data-search="…".
    maConfirm  centred "Are you sure?" dialog → Promise<boolean>.
                 maConfirm({title, message, confirmText, danger:true})
-   MaMenu     a button that opens a popover (profile menu): Esc / outside
-              click closes, focus returns to the button.
    ============================================================================ */
 (function(){
   'use strict';
@@ -228,41 +226,4 @@
     setTimeout(function(){ (o.danger === false ? yes : no).focus(); }, 0);
     return new Promise(function(res){ cfDone = res; });
   };
-
-  // ── MaMenu (popover) ─────────────────────────────────────────────────────
-  var openMenu = null;
-  function closeMenu(focusBtn){
-    if (!openMenu) return;
-    var m = openMenu; openMenu = null;
-    m.menu.hidden = true;
-    m.btn.setAttribute('aria-expanded', 'false');
-    if (focusBtn) m.btn.focus();
-  }
-  window.MaMenu = {
-    bind: function(btnId, menuId){
-      var btn = $(btnId), menu = $(menuId);
-      if (!btn || !menu) return;
-      btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
-      btn.addEventListener('click', function(e){
-        e.stopPropagation();
-        if (openMenu && openMenu.menu === menu){ closeMenu(false); return; }
-        closeMenu(false);
-        menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
-        openMenu = { btn: btn, menu: menu };
-        var first = menu.querySelector('button,a'); if (first) first.focus();
-      });
-      menu.addEventListener('keydown', function(e){
-        var items = Array.prototype.slice.call(menu.querySelectorAll('button,a'));
-        var i = items.indexOf(document.activeElement);
-        if (e.key === 'ArrowDown'){ e.preventDefault(); items[(i + 1) % items.length].focus(); }
-        else if (e.key === 'ArrowUp'){ e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-      });
-      menu.addEventListener('click', function(e){ if (e.target.closest('button,a')) closeMenu(false); });
-    },
-    close: closeMenu
-  };
-  document.addEventListener('click', function(e){ if (openMenu && !openMenu.menu.contains(e.target)) closeMenu(false); });
-  document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape' && openMenu){ e.preventDefault(); closeMenu(true); }
-  });
 })();

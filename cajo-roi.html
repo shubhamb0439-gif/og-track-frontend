@@ -9,7 +9,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2350BA5A'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400..800&family=Noto+Sans+Thai:wght@400..800&display=swap" rel="stylesheet">
+<!-- Bitter: the app's one font. Bitter has no Thai letters, so Thai text falls back to Noto Sans Thai. -->
+<link href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+Thai:wght@400..700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#F2F4F3;--surface:#FFFFFF;--tint:#DCEEDD;--tint2:#F3F9F3;--text:#2D2E30;--muted:#636466;--line:#DADEDC;
@@ -22,7 +23,8 @@
   --brand:#56C462;--brandText:#79D482;--grey:#9B9C9F;--onbrand:#0F1A11;--logoGrey:#D2D3D5;--logoGreen:#62C766;
   --bad:#F0827A;--badbg:#3A1F1D;--warn:#E8B451;--warnbg:#382C13;--goodbg:#1C3324;color-scheme:dark;}}
 *,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Avenir Next",Avenir,"Nunito Sans","Noto Sans Thai","Leelawadee UI",Thonburi,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45}
+button,input,select,textarea,option,optgroup,::file-selector-button{font-family:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Bitter',Georgia,"Noto Sans Thai","Leelawadee UI",Thonburi,serif;font-size:15px;line-height:1.45}
 :lang(th) body,html[lang="th"] body{line-height:1.6}
 .wrap{max-width:1240px;margin:0 auto;padding:16px 20px 40px}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
@@ -191,7 +193,7 @@ dialog::backdrop{background:rgba(20,24,22,.55)}
 
 /* report (print + PDF) – always light */
 #printArea{display:none}
-.rep{background:#fff;color:#2D2E30;font-family:"Nunito Sans","Noto Sans Thai","Leelawadee UI",Thonburi,"Segoe UI",Arial,sans-serif;font-size:11.5px;line-height:1.45;width:100%}
+.rep{background:#fff;color:#2D2E30;font-family:'Bitter',Georgia,"Noto Sans Thai","Leelawadee UI",Thonburi,serif;font-size:11.5px;line-height:1.45;width:100%}
 .rep .logo .lk{fill:#646567}.rep .logo .lg{fill:#58B25B}
 .rep-top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #50BA5A;padding-bottom:10px;margin-bottom:12px}
 .rep-top h1{font-size:20px;margin:0 0 4px;color:#2E8B39;text-transform:uppercase}
@@ -647,6 +649,7 @@ th: {
 };
 </script>
 <script src="/js/vendor/chart.umd.js"></script>
+<script>/* charts use Bitter; redraw once it has loaded */ if(window.Chart&&Chart.defaults){Chart.defaults.font.family="'Bitter',Georgia,'Noto Sans Thai',serif";} if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(window.Chart&&Chart.instances)Object.values(Chart.instances).forEach(function(c){try{c.update('none')}catch(e){}});});</script>
 <script src="/js/vendor/html2pdf.bundle.min.js"></script>
 <script>
 /* Cajo UV laser ROI calculator – conference edition (EN / FI / TH, print, email PDF) */

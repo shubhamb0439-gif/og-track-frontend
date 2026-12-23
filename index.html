@@ -279,7 +279,9 @@
 <!-- AIDA chart rendering (see AidaCharts below) — no other charting library in this project. -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
-<script>/* charts use the one font (Bitter) */ if(window.Chart&&Chart.defaults){ Chart.defaults.font.family="'Bitter',Georgia,serif"; }</script>
+<script>/* charts use the one font (Bitter); once Bitter has loaded, redraw any chart drawn with a fallback */
+if(window.Chart&&Chart.defaults){ Chart.defaults.font.family="'Bitter',Georgia,serif"; }
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ if(window.Chart&&Chart.instances) Object.values(Chart.instances).forEach(function(c){ try{ c.update('none'); }catch(e){} }); });</script>
 <script>if(typeof io==='undefined')window.io=()=>({on:()=>{},emit:()=>{}});</script>
 <style>
 /* ── LIGHT THEME (default) ── */
@@ -742,7 +744,7 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 var(--og-success);}
 .inv-dup-conf.low{background:#7F7F7F22;color:var(--og-text-2);}
 .inv-dup-items{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .inv-dup-item{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0;}
-.inv-dup-item .code{font-family:monospace;font-size:var(--fs-xs);color:var(--g3);}
+.inv-dup-item .code{font-family:var(--font);font-size:var(--fs-xs);color:var(--g3);}
 .inv-dup-item .nm{font-weight:600;overflow-wrap:anywhere;margin:2px 0 4px;}
 .inv-dup-item .meta{font-size:var(--fs-xs);color:var(--g3);display:flex;flex-wrap:wrap;gap:4px 12px;}
 .inv-dup-item .view{font-size:var(--fs-xs);font-weight:600;color:var(--og-link);cursor:pointer;background:none;border:none;padding:0;margin-top:6px;font-family:inherit;}
@@ -765,13 +767,13 @@ tr.mfg-asm-ready > td:first-child{box-shadow:inset 3px 0 0 var(--og-success);}
 .inv-mg-top{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-bottom:12px;}
 .inv-mg-label{font-size:var(--fs-2xs);font-weight:700;color:var(--g3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}
 .inv-mg-box{border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--g5);font-size:var(--fs-sm);overflow-wrap:anywhere;}
-.inv-mg-box .code{font-family:monospace;font-size:var(--fs-xs);color:var(--g3);}
+.inv-mg-box .code{font-family:var(--font);font-size:var(--fs-xs);color:var(--g3);}
 .inv-mg-pick{position:relative;}
 .inv-mg-pick input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:var(--fs-sm);background:var(--white);color:var(--dark);}
 .inv-mg-opts{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:240px;overflow-y:auto;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;}
 .inv-mg-opts button{display:block;width:100%;text-align:left;background:none;border:none;padding:7px 9px;border-radius:6px;font:inherit;font-size:var(--fs-sm);color:var(--dark);cursor:pointer;}
 .inv-mg-opts button:hover,.inv-mg-opts button.active{background:var(--g5);}
-.inv-mg-opts .code{font-family:monospace;font-size:var(--fs-xs);color:var(--g3);margin-right:6px;}
+.inv-mg-opts .code{font-family:var(--font);font-size:var(--fs-xs);color:var(--g3);margin-right:6px;}
 .inv-mg-swap{height:40px;white-space:nowrap;}
 .inv-mg-cmp{width:100%;border-collapse:collapse;font-size:var(--fs-sm);min-width:0;table-layout:fixed;margin-bottom:12px;}
 .inv-mg-cmp th,.inv-mg-cmp td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:normal;overflow-wrap:anywhere;background:none;color:inherit;font-size:var(--fs-xs);}
@@ -2260,7 +2262,7 @@ body.aida-fullscreen-modal-open .aida-launcher-btn{display:none !important;}
    rather than crashing or showing nothing. */
 .aida-code-block{
   margin:10px 0; padding:10px 12px; border-radius:8px;
-  background:rgba(0,0,0,.05); font-family:ui-monospace,Menlo,Consolas,monospace;
+  background:rgba(0,0,0,.05); font-family:var(--font);
   font-size:var(--fs-xs); line-height:1.5; white-space:pre-wrap; word-break:break-word;
   overflow-x:auto;
 }
@@ -3184,31 +3186,6 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 /* The AIDA screen has its own particle background — the app-wide hex
    texture (drawn above everything) is hidden while it's open. */
 .aida-open #bg-hex-canvas{display:none;}
-
-/* ── FONT PICKER ─────────────────────────────────────────────────────────── */
-.font-picker-panel {
-  position:fixed;top:56px;right:100px;width:240px;
-  background:var(--white);border:1px solid var(--border);
-  border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.12);
-  z-index:101;display:none;overflow:hidden;
-}
-[data-theme="dark"] .font-picker-panel{background:var(--og-surface);border-color:var(--og-border);}
-.font-picker-panel.open{display:block;animation:modalIn .2s ease both;}
-.font-picker-header{padding:10px 14px;font-size:var(--fs-xs);font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);}
-[data-theme="dark"] .font-picker-header{border-color:var(--og-border);}
-.font-option{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer;transition:background .15s;}
-.font-option:hover{background:var(--g5);}
-[data-theme="dark"] .font-option:hover{background:var(--og-tint);}
-.font-option.active{background:var(--red-light);}
-[data-theme="dark"] .font-option.active{background:rgba(var(--og-primary-rgb),.15);}
-.font-option .fname{font-size:var(--fs-base);color:var(--dark);}
-[data-theme="dark"] .font-option .fname{color:var(--og-text);}
-.font-option .fprev{font-size:var(--fs-sm);color:var(--g3);}
-.font-check{color:var(--og-primary-text);font-size:var(--fs-base);}
-#font-btn{padding:7px 10px;border-radius:7px;border:1px solid var(--border);background:none;cursor:pointer;font-size:var(--fs-sm);line-height:1;transition:all .2s;color:var(--g2);}
-#font-btn:hover{background:var(--g5);transform:scale(1.05);}
-[data-theme="dark"] #font-btn{color:var(--og-text-2);border-color:var(--og-border);}
-[data-theme="dark"] #font-btn:hover{background:var(--og-tint);}
 
 /* ── THEME TOGGLE ANIMATION ────────────────────────────────────────────────── */
 #theme-toggle { transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .2s; }
@@ -15119,7 +15096,7 @@ function invVendorsTableHtml(){
               <button onclick="toggleInvVendorExpand('${v.id}')" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;appearance:none;-webkit-appearance:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
                 ${isOpen?INV_ICONS.chevronDown:INV_ICONS.chevronRight}
               </button>
-              <span style="font-family:monospace;font-size:var(--fs-xs);color:var(--g3)">${esc(v.vendorCode||'—')}</span>
+              <span style="font-family:var(--font);font-size:var(--fs-xs);color:var(--g3)">${esc(v.vendorCode||'—')}</span>
             </div>
           </td>
           <td><strong>${esc(v.name)}</strong></td>
@@ -15295,7 +15272,7 @@ function invItemsTableHtml(){
               <button onclick="toggleInvItemExpand('${i.id}')" style="background:none;border:none;margin:0;padding:2px;cursor:pointer;color:var(--g3);flex-shrink:0;line-height:1;font:inherit;appearance:none;-webkit-appearance:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center">
                 ${isOpen?INV_ICONS.chevronDown:INV_ICONS.chevronRight}
               </button>
-              <span style="font-family:monospace;font-size:var(--fs-xs);color:var(--g3)">${esc(i.itemCode||'—')}</span>
+              <span style="font-family:var(--font);font-size:var(--fs-xs);color:var(--g3)">${esc(i.itemCode||'—')}</span>
             </div>
           </td>
           <td><strong>${esc(i.name)}</strong>${i.displayName?`<div style="font-size:var(--fs-2xs);color:var(--g3)">${esc(i.displayName)}</div>`:''}</td>

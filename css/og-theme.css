@@ -49,7 +49,7 @@
   --og-on-success:#141413; --og-on-info:#141413; --og-on-neutral:#ffffff;
   /* fonts */
   --og-font:'Bitter',Georgia,'Times New Roman',serif;
-  --og-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --og-mono:var(--og-font);   /* no monospace any more: code, IDs and JSON use Bitter too */
   /* charts: series order */
   --og-chart-1:#d97757; --og-chart-2:#788c5d; --og-chart-3:#6a9bcc; --og-chart-4:#5e5d59;
 }
@@ -144,9 +144,10 @@
 }
 
 /* ── One font ───────────────────────────────────────────────────────────── */
-html,body,button,input,select,textarea,table,th,td,h1,h2,h3,h4,h5,h6,svg text{font-family:var(--og-font);}
-/* text that must line up keeps a monospace font */
-code,pre,kbd,samp,.og-mono{font-family:var(--og-mono);}
+html,body{font-family:var(--font,var(--og-font));}
+/* form controls don't inherit the page font on their own */
+button,input,select,textarea,option,optgroup,::file-selector-button{font-family:inherit;}
+table,th,td,h1,h2,h3,h4,h5,h6,svg text,code,pre,kbd,samp,tt,var,.og-mono{font-family:var(--og-font);}
 
 /* ── Status badges: one meaning per colour ─────────────────────────────────
    error  = Open, High, Critical, Delete, errors

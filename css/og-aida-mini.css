@@ -75,7 +75,7 @@
 .amc-bubble{max-width:78%;padding:10px 14px;font-size:var(--fs-base);line-height:1.55;box-shadow:0 1px 2px rgba(24,24,27,.05);overflow-wrap:anywhere;}
 .amc-msg.aida .amc-bubble{background:var(--og-surface);border:1px solid var(--amc-border);color:var(--amc-text-2);border-radius:16px 16px 16px 4px;}
 .amc-msg.user .amc-bubble{background:var(--amc-accent);color:var(--amc-on-accent);border-radius:16px 16px 4px 16px;}
-.amc-bubble code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-xs);background:var(--amc-subtle);padding:1px 5px;border-radius:5px;}
+.amc-bubble code{font-family:var(--og-font);font-size:var(--fs-xs);background:var(--amc-subtle);padding:1px 5px;border-radius:5px;}
 .amc-bubble ul{margin:4px 0 0 18px;padding:0;}
 .amc-note{display:block;margin-top:8px;font-size:var(--fs-xs);color:var(--amc-text-3);}
 .amc-note button{border:none;background:none;padding:0;color:var(--amc-accent);font-weight:500;text-decoration:underline;text-underline-offset:2px;}
