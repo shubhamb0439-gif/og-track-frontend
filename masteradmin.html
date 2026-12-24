@@ -1871,6 +1871,7 @@ button.fcard-pill:focus-visible, .fcard-undo:focus-visible{outline:2px solid var
 <script src="/js/og-aida-orb.js"></script>
 <link rel="stylesheet" href="/css/og-aida-morph.css">
 <script src="/js/og-aida-morph.js"></script>
+<script src="/js/og-ma-overview.js"></script>
 <!-- Number inputs (every form, including ones added later): no up/down
      spinners, and the mouse wheel never changes the value — the page or
      modal just scrolls. -->
@@ -1926,7 +1927,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
     <!-- Sidebar -->
     <aside class="dash-sidenav ma-sidebar" id="ma-sidebar" aria-label="Main navigation">
       <div class="ma-brand">
-        <img class="ma-aida-logo" src="/images/AIDA_logo_master_light.svg" alt="" width="28" height="28">
+        <img class="ma-aida-logo" data-fixed src="/images/AIDA_logo_master_dark.svg" alt="" width="28" height="28">
         <img id="ma-brand-group-logo" alt="" width="28" height="28" style="display:none;width:28px;height:28px;object-fit:contain;border-radius:6px;flex:none">
         <div><div class="ma-brand-name" id="ma-brand-name">OGTrack</div><div class="ma-brand-sub" id="ma-brand-sub">Master Admin</div></div>
       </div>
@@ -1939,8 +1940,8 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
           <span class="ma-i" data-icon="workflow"></span><span>Flows</span>
         </button>
         <div class="ma-nav-label">Manage</div>
-        <button type="button" class="ma-nav-link" onclick="maJump('ma-projects')" title="Projects">
-          <span class="ma-i" data-icon="building"></span><span>Projects</span><span class="ma-count" id="ma-nav-projects-count">—</span>
+        <button type="button" class="ma-nav-link" onclick="maJump('ma-projects')" title="Companies">
+          <span class="ma-i" data-icon="building"></span><span>Companies</span><span class="ma-count" id="ma-nav-projects-count">—</span>
         </button>
         <button type="button" class="ma-nav-link" data-super-only onclick="maJump('groups-section')" title="Groups">
           <span class="ma-i" data-icon="layers"></span><span>Groups</span><span class="ma-count" id="ma-nav-groups-count">—</span>
@@ -1974,17 +1975,20 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <div class="ma-page-head">
               <div>
                 <h1>Overview</h1>
-                <p id="ma-page-sub">Tenants, provisioning and sign-ups across every OGTrack project.</p>
+                <p id="ma-clock"></p>
+                <p id="ma-page-sub" class="ma-sr">Tenants, provisioning and sign-ups across every OGTrack company.</p>
               </div>
               <div class="ma-page-actions">
-                <button class="ma-btn ma-btn-primary" onclick="openCompanyModal()"><span class="ma-i" data-icon="plus"></span>New project</button>
+                <span class="ma-updated" id="ma-updated" role="status"></span>
+                <button class="ma-btn ma-btn-secondary" onclick="maOverview.refresh(this)">Refresh</button>
+                <button class="ma-btn ma-btn-primary" onclick="openCompanyModal()"><span class="ma-i" data-icon="plus"></span>Add company</button>
               </div>
             </div>
 
             <!-- KPIs -->
             <section class="ma-kpis" aria-label="Key metrics">
               <article class="ma-card ma-kpi">
-                <div class="ma-kpi-top"><span class="ma-kpi-label">Total projects</span><span class="ma-i ma-kpi-icon" data-icon="building"></span></div>
+                <div class="ma-kpi-top"><span class="ma-kpi-label">Total companies</span><span class="ma-i ma-kpi-icon" data-icon="building"></span></div>
                 <div class="ma-kpi-value" id="stat-total">—</div>
                 <div class="ma-kpi-meta" id="ma-kpi-total-meta"><span class="ma-skel w60"></span></div>
               </article>
@@ -2005,14 +2009,48 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
               </article>
             </section>
 
+            <!-- One card per company (js/og-ma-overview.js) -->
+            <div class="ma-section-head"><div><h2>Companies at a glance</h2></div></div>
+            <section class="ma-cos" id="ma-company-cards" aria-label="Companies at a glance"><div class="ma-card ma-co"><span class="ma-skel w60"></span><span class="ma-skel w80"></span></div></section>
+
+            <div class="ma-duo">
+            <section class="ma-card ma-attention" aria-labelledby="ma-attention-title">
+              <h2 id="ma-attention-title">Needs attention <span class="ma-count" id="ma-attention-count">…</span></h2>
+              <ul id="ma-attention-list"><li><span class="ma-skel w40"></span></li></ul>
+              <button type="button" class="ma-btn ma-btn-ghost" id="ma-attention-more" hidden></button>
+            </section>
             <!-- At a glance -->
             <section class="ma-card ma-strip" aria-label="This month">
               <div class="ma-strip-title"><span class="ma-i" data-icon="calendar"></span>This month</div>
               <div class="ma-strip-items">
-                <div class="ma-strip-item"><span>New projects</span><strong id="kpi-month-companies">—</strong></div>
+                <div class="ma-strip-item"><span>New companies</span><strong id="kpi-month-companies">—</strong></div>
                 <div class="ma-strip-item" data-super-only><span>New sign-ups</span><strong id="kpi-month-pending">—</strong></div>
                 <div class="ma-strip-item" data-super-only><span>Provisioning failures</span><strong id="kpi-month-failures">—</strong></div>
-                <div class="ma-strip-item"><span>Suspended projects</span><strong id="stat-suspended">—</strong></div>
+                <div class="ma-strip-item"><span>Suspended companies</span><strong id="stat-suspended">—</strong></div>
+              </div>
+            </section>
+            </div>
+
+            <!-- Projects table -->
+            <section class="ma-card ma-table-card" id="ma-projects">
+              <div class="ma-card-head">
+                <div><h2>Companies <span class="ma-count" id="ma-project-count">—</span></h2><p>Every tenant, its database and provisioning state.</p></div>
+                <div class="ma-card-actions">
+                  <label class="ma-search"><span class="ma-i" data-icon="search"></span><input type="search" id="ma-project-search" placeholder="Search companies…" oninput="maFilterProjects()" aria-label="Search companies"></label>
+                  <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="openCompanyModal()"><span class="ma-i" data-icon="plus"></span>Add company</button>
+                </div>
+              </div>
+              <div class="ma-table-wrap">
+                <table class="ma-table">
+                  <thead>
+                    <tr>
+                      <th>Company</th><th>Database</th><th>Modules</th><th>Status</th><th>Provisioning</th><th class="right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="companies-tbody">
+                    <tr class="ma-state-row"><td colspan="6" class="ma-skel-cell"><span class="ma-skel w40"></span><span class="ma-skel w80"></span><span class="ma-skel w60"></span></td></tr>
+                  </tbody>
+                </table>
               </div>
             </section>
 
@@ -2022,15 +2060,15 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             </div>
             <div class="ma-grid">
               <section class="ma-card ma-span-8">
-                <div class="ma-card-head"><div><h3>New projects</h3><p>Projects created per month · last 6 months</p></div></div>
+                <div class="ma-card-head"><div><h3>New companies</h3><p>Companies created per month · last 6 months</p></div></div>
                 <div class="ma-card-body"><div class="ma-chart" id="chart-companies-trend"><span class="ma-skel ma-skel-chart"></span></div></div>
               </section>
               <section class="ma-card ma-span-4">
-                <div class="ma-card-head"><div><h3>Projects by status</h3><p>Current status of every tenant</p></div></div>
+                <div class="ma-card-head"><div><h3>Companies by status</h3><p>Current status of every tenant</p></div></div>
                 <div class="ma-card-body"><div class="ma-chart" id="chart-status-donut"><span class="ma-skel ma-skel-chart"></span></div></div>
               </section>
               <section class="ma-card ma-span-7">
-                <div class="ma-card-head"><div><h3>Module adoption</h3><p>Projects with each module enabled</p></div></div>
+                <div class="ma-card-head"><div><h3>Module adoption</h3><p>Companies with each module enabled</p></div></div>
                 <div class="ma-card-body"><div class="ma-chart" id="chart-module-adoption"><span class="ma-skel ma-skel-chart"></span></div></div>
               </section>
               <section class="ma-card ma-span-5">
@@ -2047,42 +2085,19 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                 </div>
               </section>
               <section class="ma-card ma-span-7" data-super-only>
-                <div class="ma-card-head"><div><h3>Pending sign-ups by project</h3><p>Users waiting for approval, grouped by project</p></div></div>
+                <div class="ma-card-head"><div><h3>Pending sign-ups by company</h3><p>Users waiting for approval, grouped by company</p></div></div>
                 <div class="ma-card-body"><div class="ma-chart sm" id="chart-pending-by-project"><span class="ma-skel ma-skel-chart"></span></div></div>
               </section>
               <section class="ma-card ma-span-5" data-super-only>
-                <div class="ma-card-head"><div><h3>Zoho Books coverage</h3><p>Zoho-enabled projects with a live connection</p></div></div>
+                <div class="ma-card-head"><div><h3>Zoho Books coverage</h3><p>Zoho-enabled companies with a live connection</p></div></div>
                 <div class="ma-card-body" id="ma-zoho-coverage"><span class="ma-skel w40"></span><span class="ma-skel"></span><span class="ma-skel w80"></span></div>
               </section>
             </div>
 
-            <!-- Projects table -->
-            <section class="ma-card ma-table-card" id="ma-projects">
-              <div class="ma-card-head">
-                <div><h2>Projects <span class="ma-count" id="ma-project-count">—</span></h2><p>Every tenant, its database and provisioning state.</p></div>
-                <div class="ma-card-actions">
-                  <label class="ma-search"><span class="ma-i" data-icon="search"></span><input type="search" id="ma-project-search" placeholder="Search projects…" oninput="maFilterProjects()" aria-label="Search projects"></label>
-                  <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="openCompanyModal()"><span class="ma-i" data-icon="plus"></span>New project</button>
-                </div>
-              </div>
-              <div class="ma-table-wrap">
-                <table class="ma-table">
-                  <thead>
-                    <tr>
-                      <th>Project</th><th>Database</th><th>Modules</th><th>Status</th><th>Provisioning</th><th class="right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="companies-tbody">
-                    <tr class="ma-state-row"><td colspan="6" class="ma-skel-cell"><span class="ma-skel w40"></span><span class="ma-skel w80"></span><span class="ma-skel w60"></span></td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
             <!-- Groups (super admin only) -->
             <section class="ma-card ma-table-card" id="groups-section" data-super-only>
               <div class="ma-card-head">
-                <div><h2>Groups <span class="ma-count" id="ma-group-count">—</span></h2><p>A group owns a set of projects and has its own admins, who manage only that group's projects.</p></div>
+                <div><h2>Groups <span class="ma-count" id="ma-group-count">—</span></h2><p>A group owns a set of companies and has its own admins, who manage only that group's companies.</p></div>
                 <div class="ma-card-actions">
                   <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="openGroupModal()"><span class="ma-i" data-icon="plus"></span>New group</button>
                 </div>
@@ -2090,7 +2105,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
               <div class="ma-table-wrap">
                 <table class="ma-table">
                   <thead>
-                    <tr><th>Group</th><th>Branding</th><th>Status</th><th>Projects</th><th class="right">Actions</th></tr>
+                    <tr><th>Group</th><th>Branding</th><th>Status</th><th>Companies</th><th class="right">Actions</th></tr>
                   </thead>
                   <tbody id="groups-tbody">
                     <tr class="ma-state-row"><td colspan="5" class="ma-skel-cell"><span class="ma-skel w40"></span><span class="ma-skel w60"></span></td></tr>
@@ -2102,7 +2117,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <!-- Pending sign-ups -->
             <section class="ma-card ma-table-card" id="pending-users-section" data-super-only>
               <div class="ma-card-head">
-                <div><h2>Pending sign-ups <span class="ma-count" id="ma-pending-count">—</span></h2><p>Accounts waiting for approval across all projects.</p></div>
+                <div><h2>Pending sign-ups <span class="ma-count" id="ma-pending-count">—</span></h2><p>Accounts waiting for approval across all companies.</p></div>
                 <div class="ma-card-actions">
                   <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="loadPendingUsers()"><span class="ma-i" data-icon="refresh"></span>Refresh</button>
                 </div>
@@ -2111,7 +2126,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                 <table class="ma-table">
                   <thead>
                     <tr>
-                      <th>Name</th><th>Email</th><th>Project</th><th>Requested role</th><th class="right">Actions</th>
+                      <th>Name</th><th>Email</th><th>Company</th><th>Requested role</th><th class="right">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="pending-users-tbody">
@@ -2124,7 +2139,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
             <!-- Zoho Books -->
             <section class="ma-card ma-table-card" id="zoho-section" data-super-only>
               <div class="ma-card-head">
-                <div><h2>Zoho Books</h2><p>Connected Zoho organisations and the projects linked to them.</p></div>
+                <div><h2>Zoho Books</h2><p>Connected Zoho organisations and the companies linked to them.</p></div>
                 <div class="ma-card-actions">
                   <button class="ma-btn ma-btn-secondary ma-btn-sm" onclick="loadZohoConnections()"><span class="ma-i" data-icon="refresh"></span>Refresh</button>
                 </div>
@@ -2133,7 +2148,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                 <table class="ma-table">
                   <thead>
                     <tr>
-                      <th>Zoho organisation</th><th>Org ID</th><th>Connected by</th><th>Connected at</th><th>Linked projects</th><th class="right">Actions</th>
+                      <th>Zoho organisation</th><th>Org ID</th><th>Connected by</th><th>Connected at</th><th>Linked companies</th><th class="right">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="zoho-connections-tbody">
@@ -2141,10 +2156,10 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
                   </tbody>
                 </table>
               </div>
-              <div class="ma-subhead"><h3>Projects awaiting connection</h3><p>Zoho Books is enabled for these projects but no organisation is linked yet.</p></div>
+              <div class="ma-subhead"><h3>Companies awaiting connection</h3><p>Zoho Books is enabled for these companies but no organisation is linked yet.</p></div>
               <div class="ma-table-wrap">
                 <table class="ma-table">
-                  <thead><tr><th>Project</th><th>Slug</th><th class="right">Action</th></tr></thead>
+                  <thead><tr><th>Company</th><th>Slug</th><th class="right">Action</th></tr></thead>
                   <tbody id="zoho-unconnected-tbody">
                     <tr class="ma-state-row"><td colspan="3" class="ma-skel-cell"><span class="ma-skel w40"></span></td></tr>
                   </tbody>
@@ -2164,12 +2179,12 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <div class="modal-overlay" id="zoho-link-modal">
   <div class="modal">
     <div class="modal-hdr">
-      <h3>Link Project to Zoho Connection</h3>
+      <h3>Link Company to Zoho Connection</h3>
       <button class="modal-close" onclick="closeModal('zoho-link-modal')">×</button>
     </div>
     <div class="modal-body">
       <div class="field">
-        <label>Project</label>
+        <label>Company</label>
         <select id="zl-company"></select>
       </div>
       <div class="field">
@@ -2177,14 +2192,14 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <select id="zl-branch"><option value="">— None / not using Locations —</option></select>
       </div>
       <div class="field">
-        <label>Or isolate by specific Zoho customer contact IDs <span style="font-weight:400;color:var(--g3)">(comma-separated, advanced — used for orgs shared across projects, e.g. Sitara)</span></label>
+        <label>Or isolate by specific Zoho customer contact IDs <span style="font-weight:400;color:var(--g3)">(comma-separated, advanced — used for orgs shared across companies, e.g. Sitara)</span></label>
         <textarea id="zl-contact-ids" rows="2" placeholder="1234567890000123456, 1234567890000123457"></textarea>
         <div style="font-size:12px;color:var(--g3);margin-top:4px">Note: there's no dedicated endpoint to set a contact-id filter yet — this field is a placeholder for a manual backend step until one exists. Branch is the only filter this form can actually submit today.</div>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="closeModal('zoho-link-modal')">Cancel</button>
-      <button class="btn-save" onclick="saveZohoLink()">Link Project</button>
+      <button class="btn-save" onclick="saveZohoLink()">Link Company</button>
     </div>
   </div>
 </div>
@@ -2193,13 +2208,13 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 <div class="modal-overlay" id="company-modal">
   <div class="modal">
     <div class="modal-hdr">
-      <h3 id="company-modal-title">New Project</h3>
+      <h3 id="company-modal-title">Add company</h3>
       <button class="modal-close" onclick="closeModal('company-modal')">×</button>
     </div>
     <div class="modal-body">
       <div class="field-row">
         <div class="field">
-          <label>Project Name *</label>
+          <label>Company Name *</label>
           <input type="text" id="cm-name" placeholder="Acme Corp"/>
         </div>
         <div class="field">
@@ -2212,16 +2227,16 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         <input type="text" id="cm-db" placeholder="OGTrack_Acme"/>
       </div>
       <div class="field" id="cm-region-field">
-        <label>Region <span style="font-weight:400;color:var(--g3)">(which Azure SQL server this project's database is created on)</span></label>
+        <label>Region <span style="font-weight:400;color:var(--g3)">(which Azure SQL server this company's database is created on)</span></label>
         <select id="cm-region"></select>
       </div>
       <div class="field" id="cm-group-field" style="display:none">
-        <label>Group <span style="font-weight:400;color:var(--g3)">(optional — the group whose admins can manage this project)</span></label>
+        <label>Group <span style="font-weight:400;color:var(--g3)">(optional — the group whose admins can manage this company)</span></label>
         <select id="cm-group"></select>
       </div>
       <div id="cm-admin-fields" class="field-row">
         <div class="field">
-          <label>Admin Name <span style="font-weight:400;color:var(--g3)">(first login for this project)</span></label>
+          <label>Admin Name <span style="font-weight:400;color:var(--g3)">(first login for this company)</span></label>
           <input type="text" id="cm-admin-name" placeholder="Admin"/>
         </div>
         <div class="field">
@@ -2244,7 +2259,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
         </div>
       </div>
       <div class="field">
-        <label>Project Logo <span style="font-weight:400;color:var(--g3)">(PNG, JPEG, or SVG — optional)</span></label>
+        <label>Company Logo <span style="font-weight:400;color:var(--g3)">(PNG, JPEG, or SVG — optional)</span></label>
         <div style="display:flex;align-items:center;gap:12px">
           <img id="cm-logo-preview" src="" alt="" style="display:none;width:48px;height:48px;object-fit:contain;background:#f5f5f5;border:1px solid var(--border);border-radius:8px"/>
           <input type="file" id="cm-logo-file" accept="image/png,image/jpeg,image/svg+xml" onchange="uploadCompanyLogo(this)"/>
@@ -2329,7 +2344,7 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
       <button class="modal-close" onclick="closeModal('group-admins-modal')">×</button>
     </div>
     <div class="modal-body">
-      <p style="font-size:13px;color:var(--g3);margin:0 0 10px">Group admins sign in on the normal master-admin login and only see this group's projects. They can't create groups or other admins.</p>
+      <p style="font-size:13px;color:var(--g3);margin:0 0 10px">Group admins sign in on the normal master-admin login and only see this group's companies. They can't create groups or other admins.</p>
       <ul class="ma-admin-list" id="ga-list"><li class="sub">Loading…</li></ul>
       <h4 style="font-size:13px;margin:0 0 8px">Add an admin</h4>
       <div class="field-row">
@@ -2496,8 +2511,8 @@ function applyAdminRoleUi(){
   document.getElementById('ma-brand-name').textContent=ga&&gName?gName:'OGTrack';
   document.getElementById('ma-brand-sub').textContent=ga?'Group Admin':'Master Admin';
   document.getElementById('ma-page-sub').textContent=ga
-    ?`Projects and provisioning for ${gName||'your group'}.`
-    :'Tenants, provisioning and sign-ups across every OGTrack project.';
+    ?`Companies and provisioning for ${gName||'your group'}.`
+    :'Tenants, provisioning and sign-ups across every OGTrack company.';
   // GET /api/masteradmin/groups returns raw DB columns: logo_url, primary_color,
   // accent_color (the camelCase logo/primaryColor shape is only the public
   // by-slug lookup used on the login page).
@@ -2568,6 +2583,7 @@ function signOut() {
   document.getElementById('main-screen').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   groups = []; maMyGroup = null; groupsLoadError = null; groupsLoaded = false;
+  companies = []; window._maCompaniesLoaded = false; window.maOverview?.reset();
   maSetBrandColor(null); maApplyLoginBranding();
 }
 
@@ -2672,6 +2688,7 @@ async function loadCompanies() {
     companies = await r.json();
     renderStats();
     renderCompanies();
+    window.maOverview?.companiesLoaded();
   } catch(e) { showToast(e.message, 'error'); }
 }
 
@@ -2686,7 +2703,7 @@ function renderCompanies() {
   const tbody = document.getElementById('companies-tbody');
   window._maCompaniesLoaded = true;
   if (!companies.length) {
-    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="6">${maEmpty('building','No projects yet','Create your first project to provision its tenant database.','<button class="ma-btn ma-btn-primary ma-btn-sm" onclick="openCompanyModal()">'+maIcon('plus')+'New project</button>')}</td></tr>`;
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="6">${maEmpty('building','No companies yet','Create your first company to provision its tenant database.','<button class="ma-btn ma-btn-primary ma-btn-sm" onclick="openCompanyModal()">'+maIcon('plus')+'Add company</button>')}</td></tr>`;
     renderDashboardSummary(); // still re-run — an empty company list is itself a real (if uneventful) input to the fallbacks
     renderZohoUnconnected();
     maFilterProjects();
@@ -2728,7 +2745,7 @@ function renderCompanies() {
   renderDashboardSummary();
   renderZohoUnconnected();
   maFilterProjects();
-  renderGroups(); // project counts per group
+  renderGroups(); // company counts per group
 }
 
 // ── Groups (super admin: create/edit groups and their admins) ───────────────
@@ -2759,7 +2776,7 @@ function renderGroups() {
     return;
   }
   if (!groups.length) {
-    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('layers','No groups yet','Create a group to give a set of projects their own admins.','<button class="ma-btn ma-btn-primary ma-btn-sm" onclick="openGroupModal()">'+maIcon('plus')+'New group</button>')}</td></tr>`;
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('layers','No groups yet','Create a group to give a set of companies their own admins.','<button class="ma-btn ma-btn-primary ma-btn-sm" onclick="openGroupModal()">'+maIcon('plus')+'New group</button>')}</td></tr>`;
     return;
   }
   const swatch = (c, label) => maHex(c) ? `<span class="ma-swatch" style="background:${c}" title="${label} ${c}"></span>` : '';
@@ -2927,6 +2944,7 @@ async function loadPendingUsers() {
     if (!r.ok) { const d = await r.json(); throw new Error(d.error); }
     const pending = await r.json();
     renderPendingUsers(pending);
+    window.maOverview?.pendingLoaded(pending);
   } catch(e) {
     document.getElementById('pending-users-tbody').innerHTML =
       `<tr class="ma-state-row"><td colspan="5">${maEmpty('alert',"Couldn't load sign-ups",esc(e.message),'',true)}</td></tr>`;
@@ -2936,7 +2954,7 @@ async function loadPendingUsers() {
 function renderPendingUsers(pending) {
   const tbody = document.getElementById('pending-users-tbody');
   if (!pending.length) {
-    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('inbox','No pending sign-ups right now','New account requests from any project will appear here.')}</td></tr>`;
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="5">${maEmpty('inbox','No pending sign-ups right now','New account requests from any company will appear here.')}</td></tr>`;
   } else {
     tbody.innerHTML = pending.map(u => `<tr>
         <td>
@@ -2978,6 +2996,7 @@ async function loadZohoConnections() {
     zohoLinks = data.links || [];
     renderZohoConnections();
     renderZohoUnconnected();
+    window.maOverview?.zohoLoaded();
   } catch(e) {
     document.getElementById('zoho-connections-tbody').innerHTML =
       `<tr class="ma-state-row"><td colspan="6">${maEmpty('alert',"Couldn't load Zoho connections",esc(e.message),'',true)}</td></tr>`;
@@ -2987,7 +3006,7 @@ async function loadZohoConnections() {
 function renderZohoConnections() {
   const tbody = document.getElementById('zoho-connections-tbody');
   if (!zohoConnections.length) {
-    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="6">${maEmpty('link','No Zoho connections yet','Connect a project below to add its Zoho Books organisation.')}</td></tr>`;
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="6">${maEmpty('link','No Zoho connections yet','Connect a company below to add its Zoho Books organisation.')}</td></tr>`;
     return;
   }
   tbody.innerHTML = zohoConnections.map(c => {
@@ -3001,7 +3020,7 @@ function renderZohoConnections() {
       <td>${esc(c.connected_by||'')}</td>
       <td style="white-space:nowrap">${c.connected_at ? new Date(c.connected_at).toLocaleString() : ''}</td>
       <td>${linkedHtml}</td>
-      <td class="right"><div class="ma-row-actions"><button class="ma-btn ma-btn-secondary ma-btn-xs" onclick="openZohoLinkModal('${c.id}')">${maIcon('link')}Link another project</button></div></td>
+      <td class="right"><div class="ma-row-actions"><button class="ma-btn ma-btn-secondary ma-btn-xs" onclick="openZohoLinkModal('${c.id}')">${maIcon('link')}Link another company</button></div></td>
     </tr>`;
   }).join('');
 }
@@ -3012,7 +3031,7 @@ function renderZohoUnconnected() {
   const candidates = companies.filter(c => (c.enabled_modules||[]).includes('zoho_books') && !linkedCompanyIds.has(c.id));
   maRenderZohoCoverage();
   if (!candidates.length) {
-    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="3">${maEmpty('circleCheck','All connected','Every project with Zoho Books enabled is already connected.')}</td></tr>`;
+    tbody.innerHTML = `<tr class="ma-state-row"><td colspan="3">${maEmpty('circleCheck','All connected','Every company with Zoho Books enabled is already connected.')}</td></tr>`;
     return;
   }
   tbody.innerHTML = candidates.map(c => `<tr>
@@ -3043,7 +3062,7 @@ function openZohoLinkModal(connectionId) {
   const sel = document.getElementById('zl-company');
   sel.innerHTML = candidates.length
     ? candidates.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.slug)})</option>`).join('')
-    : '<option value="">No eligible projects — enable Zoho Books for a project first</option>';
+    : '<option value="">No eligible companies — enable Zoho Books for a company first</option>';
   document.getElementById('zl-contact-ids').value = '';
   const branchSel = document.getElementById('zl-branch');
   branchSel.innerHTML = '<option value="">Loading branches…</option>';
@@ -3069,15 +3088,15 @@ async function saveZohoLink() {
   const connectionId = document.getElementById('zoho-link-modal').dataset.connectionId;
   const companyId = document.getElementById('zl-company').value;
   const branchId = document.getElementById('zl-branch').value || undefined;
-  if (!companyId) { showToast('Pick a project to link', 'error'); return; }
+  if (!companyId) { showToast('Pick a company to link', 'error'); return; }
   try {
     const r = await authFetch(`/api/masteradmin/zoho/connections/${connectionId}/link-company`, {
       method: 'POST',
       body: JSON.stringify({ companyId, ...(branchId ? { branchId } : {}) }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Could not link project');
-    showToast('Project linked', 'success');
+    if (!r.ok) throw new Error(d.error || 'Could not link company');
+    showToast('Company linked', 'success');
     closeModal('zoho-link-modal');
     loadZohoConnections();
   } catch(e) { showToast(e.message, 'error'); }
@@ -3086,10 +3105,21 @@ async function saveZohoLink() {
 // ── Dashboard overview (stat tiles, trend, module adoption, provisioning health) ──
 let _dashSummaryData=null; // last response from the summary endpoint, re-applied whenever `companies` changes
 
+// GET /dashboard/summary answers with pendingApprovalsCount, provisioningHealth,
+// growth and a {module:count} object. Map them to the names used below.
+function _normaliseSummary(d){
+  d=d||{}; const ma=d.moduleAdoption;
+  return Object.assign({},d,{
+    pendingApprovals:d.pendingApprovals!=null?d.pendingApprovals:d.pendingApprovalsCount,
+    provisioning:d.provisioning||d.provisioningHealth,
+    trend:d.trend||(d.growth||[]).map(g=>({month:g.key,count:g.count})),
+    moduleAdoption:Array.isArray(ma)?ma:Object.keys(ma||{}).map(k=>({module:k,count:ma[k]})),
+  });
+}
 async function loadDashboardSummary(){
   try{
     const r=await authFetch('/api/masteradmin/dashboard/summary');
-    _dashSummaryData=r.ok?await r.json():{};
+    _dashSummaryData=r.ok?_normaliseSummary(await r.json()):{};
   }catch(e){ _dashSummaryData={}; }
   renderDashboardSummary();
 }
@@ -3208,14 +3238,14 @@ function renderCompanyTrendChart(trend){
     .filter(p=>p.label)
     .slice(-6);
   if(!points.length||!points.some(p=>p.count>0)){
-    maChartEmpty('chart-companies-trend','trendUp','No new projects in the last 6 months','Projects you create will be plotted here by month.');
+    maChartEmpty('chart-companies-trend','trendUp','No new companies in the last 6 months','Companies you create will be plotted here by month.');
     return;
   }
   const accent=maAccent();
   maChart('chart-companies-trend',{
     type:'line',
     data:{labels:points.map(p=>_monthAbbrev(p.label)),datasets:[{
-      label:'Projects created',data:points.map(p=>p.count),
+      label:'Companies created',data:points.map(p=>p.count),
       borderColor:accent,borderWidth:2,pointRadius:3,pointHoverRadius:5,
       pointBackgroundColor:'#fff',pointBorderColor:accent,pointBorderWidth:2,
       cubicInterpolationMode:'monotone',tension:.35,fill:true,
@@ -3224,7 +3254,7 @@ function renderCompanyTrendChart(trend){
     }]},
     options:maChartOptions({
       scales:{x:maAxis({grid:{display:false}}),y:maAxis({beginAtZero:true,ticks:{precision:0},suggestedMax:Math.max(...points.map(p=>p.count))+1})},
-      plugins:{tooltip:{callbacks:{label:(c)=>` ${c.parsed.y} project${c.parsed.y===1?'':'s'} created`}}}
+      plugins:{tooltip:{callbacks:{label:(c)=>` ${c.parsed.y} ${c.parsed.y===1?'company':'companies'} created`}}}
     })
   });
 }
@@ -3238,13 +3268,13 @@ function renderModuleAdoptionChart(moduleAdoption){
     .filter(r=>r.name)
     .sort((a,b)=>b.count-a.count);
   if(!rows.length){
-    maChartEmpty('chart-module-adoption','layout','No modules enabled anywhere yet','Enable modules on a project to see adoption here.');
+    maChartEmpty('chart-module-adoption','layout','No modules enabled anywhere yet','Enable modules on a company to see adoption here.');
     return;
   }
   const top=rows.slice(0,10);
   maChart('chart-module-adoption',{
     type:'bar',
-    data:{labels:top.map(r=>maModuleLabel(r.name)),datasets:[{label:'Projects',data:top.map(r=>r.count),
+    data:{labels:top.map(r=>maModuleLabel(r.name)),datasets:[{label:'Companies',data:top.map(r=>r.count),
       backgroundColor:'#3F3F46',hoverBackgroundColor:maAccent(),borderRadius:4,barThickness:14,maxBarThickness:16}]},
     options:maChartOptions({
       indexAxis:'y',
@@ -3252,7 +3282,7 @@ function renderModuleAdoptionChart(moduleAdoption){
       plugins:{
         subtitle:{display:rows.length>top.length,text:`+${rows.length-top.length} more modules`,position:'bottom',align:'start',color:'#71717A',font:{size:12},padding:{top:8}},
         tooltip:{callbacks:{title:(items)=>top[items[0].dataIndex].name===items[0].label?items[0].label:`${items[0].label} (${top[items[0].dataIndex].name})`,
-          label:(c)=>` ${c.parsed.x} project${c.parsed.x===1?'':'s'}`}}
+          label:(c)=>` ${c.parsed.x} ${c.parsed.x===1?'company':'companies'}`}}
       }
     })
   });
@@ -3315,7 +3345,7 @@ function handleModuleDependency(key, checked) {
 async function openCompanyModal(id) {
   editingCompanyId = id || null;
   const company = id ? companies.find(c=>c.id===id) : null;
-  document.getElementById('company-modal-title').textContent = company ? 'Edit Project' : 'New Project';
+  document.getElementById('company-modal-title').textContent = company ? 'Edit company' : 'Add company';
   document.getElementById('company-save-btn').textContent = company ? 'Save Changes' : 'Create & Provision';
   document.getElementById('cm-name').value = company?.name || '';
   document.getElementById('cm-slug').value = company?.slug || '';
@@ -3369,7 +3399,7 @@ async function populateRegionField(company) {
       <input type="text" value="${regionLabel}" disabled style="background:var(--g5)"/>`;
   } else {
     field.innerHTML = `
-      <label>Region <span style="font-weight:400;color:var(--g3)">(which Azure SQL server this project's database is created on)</span></label>
+      <label>Region <span style="font-weight:400;color:var(--g3)">(which Azure SQL server this company's database is created on)</span></label>
       <select id="cm-region">${_sqlRegionsCache.map(r=>`<option value="${r.key}">${r.label}</option>`).join('')}</select>`;
   }
 }
@@ -3415,7 +3445,7 @@ async function saveCompany() {
   const enabled_modules = [...document.querySelectorAll('#module-checkboxes input:checked')].map(i=>i.value)
     .flatMap(v => v==='sitara_bundle' ? SITARA_MODULE_KEYS : [v]);
 
-  if (!name) { showToast('Project name is required','error'); return; }
+  if (!name) { showToast('Company name is required','error'); return; }
   // Only sent when the super admin's Group picker is showing (never for a group admin).
   const gSel = document.getElementById('cm-group');
   const groupShown = document.getElementById('cm-group-field').style.display !== 'none' && !maIsGroupAdmin();
@@ -3431,17 +3461,17 @@ async function saveCompany() {
         method:'PATCH', body: JSON.stringify({ name, status, primary_color, logo_url, enabled_modules, ...(groupChanged ? { group_id: groupVal || null } : {}) }),
       });
       if (!r.ok) { const d=await r.json(); throw new Error(d.error); }
-      showToast('Project updated ✓','success');
+      showToast('Company updated ✓','success');
     } else {
       const admin_name = document.getElementById('cm-admin-name').value.trim();
       const admin_email = document.getElementById('cm-admin-email').value.trim();
       if (!slug || !db_name) { showToast('Slug and database name are required','error'); return; }
-      if (!admin_email) { showToast('Admin email is required — it becomes this project\'s first login','error'); return; }
+      if (!admin_email) { showToast('Admin email is required — it becomes this company\'s first login','error'); return; }
       const r = await authFetch('/api/masteradmin/companies', {
         method:'POST', body: JSON.stringify({ name, slug, db_name, primary_color, logo_url, enabled_modules, admin_name, admin_email, sql_region: document.getElementById('cm-region').value, ...(groupVal ? { group_id: groupVal } : {}) }),
       });
       if (!r.ok) { const d=await r.json(); throw new Error(d.error); }
-      showToast('Project created — check the Log for the admin\'s temp password once provisioning finishes ✓','success');
+      showToast('Company created — check the Log for the admin\'s temp password once provisioning finishes ✓','success');
     }
     closeModal('company-modal');
     await loadCompanies();
@@ -3454,11 +3484,11 @@ async function saveCompany() {
 }
 
 async function deleteCompany(id, name) {
-  if (!confirm(`Delete project "${name}"?\n\nThis removes the OGCore record only. The physical database is NOT dropped.`)) return;
+  if (!confirm(`Delete company "${name}"?\n\nThis removes the OGCore record only. The physical database is NOT dropped.`)) return;
   try {
     const r = await authFetch(`/api/masteradmin/companies/${id}`, { method:'DELETE' });
     if (!r.ok) { const d=await r.json(); throw new Error(d.error); }
-    showToast('Project deleted','success');
+    showToast('Company deleted','success');
     await loadCompanies();
   } catch(e) { showToast(e.message,'error'); }
 }
@@ -3635,19 +3665,19 @@ function maRenderOverview(){
     const dir=nThis>nLast?'up':nThis<nLast?'down':'';
     _maSetHtml('ma-kpi-total-meta', nThis||nLast
       ? `<span class="ma-delta ${dir}">${dir?maIcon(dir==='up'?'trendUp':'trendDown'):''}+${nThis}</span> this month <span class="ma-muted">· ${nLast} last month</span>`
-      : 'No new projects this month');
+      : 'No new companies this month');
     const active=list.filter(c=>c.status==='active').length;
     const suspended=list.filter(c=>c.status==='suspended').length;
-    _maSetHtml('ma-kpi-active-meta', total?`${Math.round(active/total*100)}% of projects${suspended?` <span class="ma-muted">· ${suspended} suspended</span>`:''}`:'No projects yet');
+    _maSetHtml('ma-kpi-active-meta', total?`${Math.round(active/total*100)}% of companies${suspended?` <span class="ma-muted">· ${suspended} suspended</span>`:''}`:'No companies yet');
     _maSetText('ma-nav-projects-count', total);
 
     // Projects by status
-    if(!total){ maChartEmpty('chart-status-donut','pie','No projects yet','Status breakdown appears once projects exist.'); }
+    if(!total){ maChartEmpty('chart-status-donut','pie','No companies yet','Status breakdown appears once companies exist.'); }
     else{
       const counts={}; list.forEach(c=>{ const s=c.status||'unknown'; counts[s]=(counts[s]||0)+1; });
       const keys=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
       maDonut('chart-status-donut',keys.map(k=>k.charAt(0).toUpperCase()+k.slice(1)),keys.map(k=>counts[k]),
-        keys.map(k=>MA_STATUS_COLORS[k]||'#71717A'),'projects',true);
+        keys.map(k=>MA_STATUS_COLORS[k]||'#71717A'),'companies',true);
     }
   }
 
@@ -3670,7 +3700,7 @@ function maRenderOverview(){
 function maRenderPending(pending){
   _maSetText('ma-pending-count', pending.length);
   _maSetText('ma-nav-pending-count', pending.length);
-  if(!pending.length){ maChartEmpty('chart-pending-by-project','inbox','No pending sign-ups','Requests waiting for approval will be grouped by project here.'); return; }
+  if(!pending.length){ maChartEmpty('chart-pending-by-project','inbox','No pending sign-ups','Requests waiting for approval will be grouped by company here.'); return; }
   const by={}; pending.forEach(u=>{ const k=u.company_name||u.company_slug||'Unknown'; by[k]=(by[k]||0)+1; });
   const keys=Object.keys(by).sort((a,b)=>by[b]-by[a]).slice(0,10);
   maChart('chart-pending-by-project',{
@@ -3688,7 +3718,7 @@ function maRenderZohoCoverage(){
   const enabled=companies.filter(c=>(c.enabled_modules||[]).includes('zoho_books'));
   const linkedIds=new Set(zohoLinks.map(l=>l.companyId));
   const connected=enabled.filter(c=>linkedIds.has(c.id)).length;
-  if(!enabled.length){ el.innerHTML=maEmpty('book','No projects use Zoho Books','Enable the Zoho Books module on a project to track its connection here.'); return; }
+  if(!enabled.length){ el.innerHTML=maEmpty('book','No companies use Zoho Books','Enable the Zoho Books module on a company to track its connection here.'); return; }
   const pct=Math.round(connected/enabled.length*100);
   el.innerHTML=`<div class="ma-coverage-num">${connected}<small>of ${enabled.length} connected</small></div>
     <div class="ma-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
@@ -3711,7 +3741,7 @@ function maFilterProjects(){
   let none=document.getElementById('ma-project-nomatch');
   if(rows.length&&q&&!shown){
     if(!none){ none=document.createElement('tr'); none.id='ma-project-nomatch'; none.className='ma-state-row'; tbody.appendChild(none); }
-    none.innerHTML=`<td colspan="6">${maEmpty('search','No matching projects',`Nothing matches “${esc(input.value.trim())}”.`)}</td>`;
+    none.innerHTML=`<td colspan="6">${maEmpty('search','No matching companies',`Nothing matches “${esc(input.value.trim())}”.`)}</td>`;
   } else if(none){ none.remove(); }
   _maSetText('ma-project-count', rows.length ? (q?`${shown} of ${rows.length}`:rows.length) : (window._maCompaniesLoaded?0:'—'));
 }
@@ -9264,7 +9294,7 @@ async function clearAidaSessionOnLogout(){
 (function(){
   function syncAidaLogo(){
     var src='/images/AIDA_logo_master_'+(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light')+'.svg';
-    document.querySelectorAll('img.ma-aida-logo').forEach(function(i){ if(i.getAttribute('src')!==src) i.setAttribute('src',src); });
+    document.querySelectorAll('img.ma-aida-logo:not([data-fixed])').forEach(function(i){ if(i.getAttribute('src')!==src) i.setAttribute('src',src); });
     var fav=document.getElementById('ma-favicon'); if(fav&&fav.getAttribute('href')!==src) fav.setAttribute('href',src);
   }
   syncAidaLogo();
