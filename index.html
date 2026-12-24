@@ -6219,6 +6219,8 @@ function connectSocket(){
   // status / readyToBuild) change on these — refetch the purchases list.
   ['inv:purchase_updated','inv:stock_changed','mfg:assembly_updated','mfg:assembly_built','mfg:assembly_reversed','mfg:assembly_deleted']
     .forEach(ev=>socket.on(ev,()=>{ try{ invSchedulePurchasesRefresh(); }catch(e){} }));
+  // One unit's own documents changed (added / removed by anyone).
+  socket.on('mfg:assembly_unit_updated',u=>{ try{ if(u&&u.id&&u.assemblyId) mfgApplyUnitDocs(u.assemblyId,u.id,u.documents); }catch(e){} });
   // Item / Vendor rows → Inward sections: an Inward create/edit/delete fires
   // inv:item_updated (plus inv:return_updated / inv:return_deleted).
   ['inv:item_updated','inv:return_updated','inv:return_deleted']
@@ -20787,24 +20789,26 @@ function mfgAssemblyDetailHtml(assembly){
           <td>${esc(c.source||'Not tracked')}</td>
         </tr>`).join('')}</tbody>
       </table>`}
-    ${mfgAsmUnitsHtml(cached)}
+    ${mfgAsmUnitsHtml(cached,assembly.id)}
     ${mfgAsmLinkedPurchasesHtml(assembly,cached)}
     ${mfgAsmDocumentsHtml(assembly,cached)}`;
 }
 // Units of a built assembly: serial + sold / delivered status.
-function mfgAsmUnitsHtml(detail){
+function mfgAsmUnitsHtml(detail,asmId){
   const units=(Array.isArray(detail.units)?detail.units:[]).slice().sort((x,y)=>Number(x.unitNumber)-Number(y.unitNumber));
   if(!units.length) return '';
+  asmId=asmId||detail.id;
   return `
     <div class="mfg-link-section">
       <div style="font-weight:600;margin-bottom:8px">Units <span style="font-weight:500;color:var(--g3)">(${units.length})</span></div>
       <table style="width:100%;font-size:13px">
-        <thead><tr><th style="text-align:left">Unit</th><th style="text-align:left">Serial Number</th><th style="text-align:left">Status</th></tr></thead>
-        <tbody>${units.map(u=>`<tr>
+        <thead><tr><th style="text-align:left">Unit</th><th style="text-align:left">Serial Number</th><th style="text-align:left">Status</th><th style="text-align:right" title="This unit's own documents (separate from the batch's)">Documents</th></tr></thead>
+        <tbody>${units.map(u=>`<tr data-unit-row="${esc(u.id)}">
           <td>#${esc(u.unitNumber)}</td>
           <td>${u.serialNumber?esc(u.serialNumber):'<span style="color:var(--g3)">—</span>'}</td>
           <td>${mfgUnitStatusBadge(u)}</td>
-        </tr>`).join('')}</tbody>
+          <td style="text-align:right">${mfgUnitDocBtnHtml(asmId,u)}</td>
+        </tr>${mfgUnitDocs(u).length?`<tr class="mfg-unit-docs-tr"><td></td><td colspan="3" style="padding-top:0">${mfgUnitDocsListHtml(asmId,u,true)}</td></tr>`:''}`).join('')}</tbody>
       </table>
     </div>`;
 }
@@ -20912,6 +20916,114 @@ async function mfgAsmRemoveDocument(assemblyId,docId){
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||`Could not remove the document (HTTP ${r.status})`);
     mfgApplyAssemblyDocResponse(assemblyId,d);
+    showToast('Document removed','success');
+  }catch(e){ showToast(e.message,'error'); }
+}
+// ── Unit documents: paperwork for ONE serialized unit (e.g. its own
+// calibration certificate). Kept on each unit's `documents` array — never
+// mixed with the batch-level documents above. Allowed on every status.
+let mfgUnitDocTarget=null;
+const mfgUnitDocUploading={}; // unitId -> files still uploading
+function mfgUnitDocs(u){ return Array.isArray(u&&u.documents)?u.documents:[]; }
+// Every loaded copy of a unit (Traceability list, Traceability cache, Assembly page cache).
+function mfgUnitObjects(asmId,unitId){
+  const seen=new Set(), out=[];
+  const lists=[mfgTraceSelectedAssemblyId===asmId?mfgTraceUnits:null,(mfgTraceDetail[asmId]||{}).units,(mfgAssemblyDetailCache[asmId]||{}).units];
+  lists.forEach(l=>(Array.isArray(l)?l:[]).forEach(u=>{ if(u&&u.id===unitId&&!seen.has(u)){ seen.add(u); out.push(u); } }));
+  return out;
+}
+function mfgUnitDocBtnHtml(asmId,u){
+  const n=mfgUnitDocs(u).length, busy=mfgUnitDocUploading[u.id]>0;
+  return `<button type="button" class="mfg-doc-btn" data-unit-doc-btn="${esc(u.id)}" title="${busy?'Uploading…':`Add document to this unit${n?` (${n} attached)`:''}`}" onclick="event.stopPropagation();mfgUnitAddDocument('${esc(asmId)}','${esc(u.id)}')" ${busy?'disabled':''} style="background:none;border:none;cursor:pointer;padding:4px;border-radius:6px;color:${n?'#2980B9':'var(--g3)'};display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;${busy?'opacity:.5;cursor:wait':''}" onmouseover="this.style.background='var(--g5)'" onmouseout="this.style.background='none'">${MFG_ICONS.clip}${n?`<span class="mfg-doc-count">${n}</span>`:''}</button>`;
+}
+// compact = Assembly page sub-row (no heading / add button / empty state).
+function mfgUnitDocsListHtml(asmId,u,compact){
+  const docs=mfgUnitDocs(u), busy=mfgUnitDocUploading[u.id]>0;
+  const rows=docs.map(d=>`<div class="mfg-unit-doc-row" style="display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px;font-size:13px;flex-wrap:wrap;background:var(--white)">
+      <a href="${esc(d.fileUrl||'#')}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="flex:1;min-width:140px;word-break:break-all">${esc(d.fileName||'Document')}</a>
+      <span style="font-size:11px;color:var(--g3)">${esc([mfgFmtFileType(d.fileType,d.fileName),mfgFmtFileSize(d.fileSize),d.createdBy?mfgCreatedByName(d.createdBy,d):'',d.createdAt?mfgFmtDateTime(d.createdAt):''].filter(Boolean).join(' · '))}</span>
+      <button type="button" title="Remove document" onclick="event.stopPropagation();mfgUnitRemoveDocument('${esc(asmId)}','${esc(u.id)}','${esc(d.id)}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:16px;line-height:1;padding:0 4px">×</button>
+    </div>`).join('');
+  if(compact) return `<div class="mfg-unit-docs" data-unit-docs="${esc(u.id)}">${rows}</div>`;
+  return `<div class="mfg-unit-docs" data-unit-docs="${esc(u.id)}" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+      <div style="font-size:11px;font-weight:600;color:var(--g3);text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:4px">${MFG_ICONS.clip} Unit Documents (${docs.length})</div>
+      <button type="button" class="btn-sm btn-ghost" onclick="event.stopPropagation();mfgUnitAddDocument('${esc(asmId)}','${esc(u.id)}')" ${busy?'disabled':''}>${busy?'Uploading…':'+ Add Document'}</button>
+    </div>
+    ${rows||'<div style="font-size:12px;color:var(--g3)">No documents for this unit yet, e.g. its own calibration certificate.</div>'}
+  </div>`;
+}
+function mfgUnitDocRerender(asmId,unitId){
+  if(currentView==='mfg_assembly'){ mfgAsmDocRerender(asmId); return; }
+  if(currentView!=='mfg_traceability'||mfgTraceSelectedAssemblyId!==asmId) return;
+  // Patch just this unit's badge + list, so a serial being typed elsewhere in the list survives.
+  const u=mfgUnitObjects(asmId,unitId)[0]; if(!u) return;
+  const list=document.getElementById('mfg-trace-unit-list'); if(!list) return;
+  const btn=list.querySelector(`[data-unit-doc-btn="${CSS.escape(unitId)}"]`);
+  if(btn) btn.outerHTML=mfgUnitDocBtnHtml(asmId,u);
+  const box=list.querySelector(`[data-unit-docs="${CSS.escape(unitId)}"]`);
+  if(box) box.outerHTML=mfgUnitDocsListHtml(asmId,u);
+}
+// Only `documents` is taken from a unit response: it doesn't carry the
+// delivery / sale details the loaded unit has.
+function mfgApplyUnitDocs(asmId,unitId,docs){
+  if(!Array.isArray(docs)) return;
+  mfgUnitObjects(asmId,unitId).forEach(u=>{ u.documents=docs; });
+  mfgUnitDocRerender(asmId,unitId);
+}
+function mfgUnitAddDocument(asmId,unitId){
+  if(mfgUnitDocUploading[unitId]>0) return;
+  mfgUnitDocTarget={asmId,unitId};
+  let inp=document.getElementById('mfg-unit-doc-file-input');
+  if(!inp){
+    inp=document.createElement('input');
+    inp.type='file'; inp.id='mfg-unit-doc-file-input'; inp.multiple=true; inp.style.display='none';
+    inp.addEventListener('change',()=>mfgUnitDocFilesChosen(inp));
+    document.body.appendChild(inp);
+  }
+  inp.value='';
+  inp.click();
+}
+async function mfgUnitDocFilesChosen(inp){
+  const t=mfgUnitDocTarget; mfgUnitDocTarget=null;
+  const files=[...(inp.files||[])]; inp.value='';
+  if(!t||!files.length) return;
+  const {asmId,unitId}=t;
+  mfgUnitDocUploading[unitId]=(mfgUnitDocUploading[unitId]||0)+files.length;
+  mfgUnitDocRerender(asmId,unitId);
+  let ok=0;
+  for(const f of files){
+    try{
+      const form=new FormData();
+      form.append('file',f);
+      const up=await fetch('/api/upload',{method:'POST',body:form});
+      const u=await up.json().catch(()=>({}));
+      if(!up.ok||!u.url) throw new Error(u.error||`upload failed (HTTP ${up.status})`);
+      const r=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(asmId)}/units/${encodeURIComponent(unitId)}/documents`,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fileUrl:u.url,fileName:u.name||f.name,fileType:u.type||f.type||null,fileSize:u.size!=null?u.size:f.size})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||`could not attach (HTTP ${r.status})`);
+      mfgUnitDocUploading[unitId]=Math.max(0,(mfgUnitDocUploading[unitId]||1)-1);
+      mfgApplyUnitDocs(asmId,unitId,d.documents);
+      ok++;
+    }catch(e){
+      mfgUnitDocUploading[unitId]=Math.max(0,(mfgUnitDocUploading[unitId]||1)-1);
+      showToast(`${f.name}: ${e.message}`,'error');
+    }
+  }
+  mfgUnitDocUploading[unitId]=0;
+  mfgUnitDocRerender(asmId,unitId);
+  if(ok) showToast(ok===1?'Document added to the unit ✓':`${ok} documents added to the unit ✓`,'success');
+}
+async function mfgUnitRemoveDocument(asmId,unitId,docId){
+  const u=mfgUnitObjects(asmId,unitId)[0];
+  const doc=mfgUnitDocs(u).find(x=>x.id===docId);
+  if(!confirm(`Remove ${doc&&doc.fileName?`"${doc.fileName}"`:'this document'} from Unit #${u?u.unitNumber:''}?`)) return;
+  try{
+    const r=await fetch(`/api/manufacturing/assemblies/${encodeURIComponent(asmId)}/units/${encodeURIComponent(unitId)}/documents/${encodeURIComponent(docId)}`,{method:'DELETE'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||`Could not remove the document (HTTP ${r.status})`);
+    mfgApplyUnitDocs(asmId,unitId,d.documents);
     showToast('Document removed','success');
   }catch(e){ showToast(e.message,'error'); }
 }
@@ -23001,7 +23113,8 @@ function mfgTraceUnitDetailHtml(u){
     ${mfgUnitStatusBadge(u)}
     <button class="btn-sm btn-primary" onclick="saveMfgUnitSerial('${u.id}')">Save</button>
   </div>
-  ${mfgTraceComponentsUsedHtml(u)}`;
+  ${mfgTraceComponentsUsedHtml(u)}
+  ${mfgUnitDocsListHtml(u.assemblyId||mfgTraceSelectedAssemblyId,u)}`;
 }
 function mfgTraceUnitListHtml(matches){
   return matches.length?matches.map(u=>{
@@ -23009,7 +23122,7 @@ function mfgTraceUnitListHtml(matches){
     return `<div style="border-bottom:1px solid var(--border)" class="${mfgTraceHlUnitId===u.id?'mfg-trace-hl':''}">
       <div onclick="mfgTracePickUnit('${u.id}')" style="padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
         <span style="display:flex;align-items:center;gap:6px"><span style="color:var(--g3);display:inline-block;width:10px">${isOpen?'▾':'▸'}</span>Unit #${u.unitNumber}</span>
-        <span style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--g3)">${u.serialNumber?esc(u.serialNumber):'no serial'}</span>${mfgUnitStatusBadge(u,true)}</span>
+        <span style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--g3)">${u.serialNumber?esc(u.serialNumber):'no serial'}</span>${mfgUnitStatusBadge(u,true)}${mfgUnitDocBtnHtml(u.assemblyId||mfgTraceSelectedAssemblyId,u)}</span>
       </div>
       ${isOpen?`<div style="padding:10px 12px 12px 32px;background:var(--g5)">${mfgTraceUnitDetailHtml(u)}</div>`:''}
     </div>`;
